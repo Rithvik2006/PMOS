@@ -5,6 +5,7 @@ import { getNavItems, ROLE_LABEL } from "@/lib/nav-config";
 import { SidebarNav } from "@/components/shared/sidebar-nav";
 import { UserMenu } from "@/components/shared/user-menu";
 import { NotificationBell } from "@/components/shared/notification-bell";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -39,6 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <div className="md:hidden text-lg font-semibold tracking-tight">PMOS</div>
           <div className="hidden md:block" />
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <NotificationBell notifications={notifications ?? []} />
             <UserMenu fullName={user.full_name} roleLabel={ROLE_LABEL[user.role]} />
           </div>
