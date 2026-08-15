@@ -4,6 +4,9 @@ import type { Database } from "@/lib/types/database.types";
 
 const PUBLIC_PATHS = ["/login", "/reset-password", "/forgot-password", "/auth/callback"];
 
+// "/" is public separately (not folded into PUBLIC_PATHS) because these are
+// matched with startsWith — "/" would then match every path.
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -31,7 +34,7 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isPublicPath = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+  const isPublicPath = pathname === "/" || PUBLIC_PATHS.some((p) => pathname.startsWith(p));
 
   // Any redirect below must carry the cookies collected on supabaseResponse
   // (set via setAll above) — Supabase rotates refresh tokens on use, so a
