@@ -1,0 +1,73 @@
+import { z } from "zod";
+
+export const EVENT_MODES = ["offline", "online", "whatsapp"] as const;
+export type EventMode = (typeof EVENT_MODES)[number];
+
+export const EVENT_MODE_LABELS: Record<EventMode, string> = {
+  offline: "Offline",
+  online: "Online",
+  whatsapp: "WhatsApp",
+};
+
+export const EVENT_MODE_LOCATION_LABEL: Record<EventMode, string> = {
+  offline: "Place name",
+  online: "Meeting link",
+  whatsapp: "WhatsApp link / group",
+};
+
+export const EVENT_VISIBILITIES = [
+  "only_me",
+  "leadership",
+  "senior_managers",
+  "junior_managers",
+  "all_departments",
+  "everyone",
+] as const;
+export type EventVisibility = (typeof EVENT_VISIBILITIES)[number];
+
+export const EVENT_VISIBILITY_LABELS: Record<EventVisibility, string> = {
+  only_me: "Only me",
+  leadership: "Only VPs / Admin / LCP / PM Managers",
+  senior_managers: "Senior Managers",
+  junior_managers: "My team (Junior Managers)",
+  all_departments: "All departments",
+  everyone: "Everyone",
+};
+
+// Senior Managers can only pick an audience that includes themselves —
+// enforced again here for the form, and for real by RLS on insert.
+export const SM_EVENT_VISIBILITIES: EventVisibility[] = ["only_me", "junior_managers", "everyone"];
+
+export const REMINDER_OPTIONS = [
+  { value: "none", label: "No reminder", minutes: null },
+  { value: "15", label: "15 minutes before", minutes: 15 },
+  { value: "60", label: "1 hour before", minutes: 60 },
+  { value: "1440", label: "1 day before", minutes: 1440 },
+  { value: "10080", label: "1 week before", minutes: 10080 },
+] as const;
+
+export const calendarEventFormSchema = z
+  .object({
+    title: z.string().trim().min(1, "Title is required").max(200),
+    description: z.string().trim().max(2000).optional().or(z.literal("")),
+    mode: z.enum(EVENT_MODES),
+    location_detail: z.string().trim().max(500).optional().or(z.literal("")),
+    event_date: z.string().min(1, "Date is required"),
+    event_time: z.string().optional().or(z.literal("")),
+    visibility: z.enum(EVENT_VISIBILITIES),
+    remind_before_minutes: z.number().nullable(),
+  })
+  .refine((v) => v.mode !== "offline" || !!v.location_detail, {
+    message: "Place name is required for an offline event",
+    path: ["location_detail"],
+  })
+  .refine((v) => v.mode !== "online" || !!v.location_detail, {
+    message: "Meeting link is required for an online event",
+    path: ["location_detail"],
+  })
+  .refine((v) => v.mode !== "whatsapp" || !!v.location_detail, {
+    message: "WhatsApp link/group is required for a WhatsApp event",
+    path: ["location_detail"],
+  });
+
+export type CalendarEventFormValues = z.infer<typeof calendarEventFormSchema>;

@@ -1,0 +1,111 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireUser } from "@/lib/auth/guards";
+import { logActivity } from "@/lib/activity-log";
+import { createNotification } from "@/lib/notifications";
+import { calendarEventFormSchema, SM_EVENT_VISIBILITIES } from "@/lib/validation/calendar";
+
+const EVENT_CREATOR_ROLES = ["administrator", "pm_manager", "lcp", "vice_president", "senior_manager"] as const;
+
+export async function createCalendarEvent(values: unknown) {
+  const actor = await requireUser();
+  if (!EVENT_CREATOR_ROLES.includes(actor.role)) {
+    throw new Error("You don't have permission to add calendar events.");
+  }
+  const parsed = calendarEventFormSchema.parse(values);
+
+  if (actor.role === "senior_manager" && !SM_EVENT_VISIBILITIES.includes(parsed.visibility)) {
+    throw new Error("Senior Managers can only share events with themselves, their team, or everyone.");
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("calendar_events")
+    .insert({
+      title: parsed.title,
+      description: parsed.description || null,
+      mode: parsed.mode,
+      location_detail: parsed.location_detail || null,
+      event_date: parsed.event_date,
+      event_time: parsed.event_time || null,
+      visibility: parsed.visibility,
+      remind_before_minutes: parsed.remind_before_minutes,
+    })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "calendar_events",
+    recordId: data.id,
+    action: "create",
+    newValue: data,
+  });
+
+  revalidatePath("/calendar");
+  return data;
+}
+
+export async function deleteCalendarEvent(id: string) {
+  const actor = await requireUser();
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("calendar_events").select("*").eq("id", id).single();
+  if (!before) throw new Error("Event not found");
+
+  const { error } = await supabase.from("calendar_events").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "calendar_events",
+    recordId: id,
+    action: "delete",
+    previousValue: before,
+  });
+
+  revalidatePath("/calendar");
+}
+
+// Manually fans out an in-app notification to everyone currently able to
+// see this event — there's no scheduled/cron delivery yet, so this is a
+// "notify now" button rather than a real timed reminder.
+export async function sendCalendarEventReminder(id: string) {
+  const actor = await requireUser();
+
+  const supabase = await createClient();
+  const { data: event } = await supabase.from("calendar_events").select("*").eq("id", id).single();
+  if (!event) throw new Error("Event not found");
+
+  const admin = createAdminClient();
+  let recipientsQuery = admin.from("users").select("id").eq("is_active", true).neq("id", actor.id);
+
+  if (event.visibility === "only_me") {
+    recipientsQuery = recipientsQuery.eq("id", event.created_by ?? actor.id);
+  } else if (event.visibility === "leadership") {
+    recipientsQuery = recipientsQuery.in("role", ["administrator", "pm_manager", "lcp", "vice_president"]);
+  } else if (event.visibility === "senior_managers" || event.visibility === "junior_managers") {
+    recipientsQuery = recipientsQuery.eq("role", "senior_manager");
+  }
+  // all_departments / everyone: no extra filter — every active user.
+
+  const { data: recipients } = await recipientsQuery;
+
+  await Promise.all(
+    (recipients ?? []).map((r) =>
+      createNotification({
+        recipientUserId: r.id,
+        title: `Reminder: ${event.title}`,
+        body: `${event.event_date}${event.event_time ? ` at ${event.event_time}` : ""}`,
+        linkUrl: "/calendar",
+      }),
+    ),
+  );
+
+  return { notified: recipients?.length ?? 0 };
+}
