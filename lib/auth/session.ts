@@ -41,4 +41,5 @@ export const DASHBOARD_ROOT_BY_ROLE: Record<CurrentUser["role"], string> = {
   vice_president: "/dashboard",
   pm_manager: "/dashboard",
   senior_manager: "/dashboard",
+  junior_manager: "/dashboard",
 };

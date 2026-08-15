@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { ROLE_LABEL } from "@/lib/nav-config";
 import { SmDashboard } from "./sm-dashboard";
+import { JmDashboard } from "./jm-dashboard";
 
 function StatCard({ label, value, href }: { label: string; value: number; href?: string }) {
   const content = (
@@ -31,6 +32,11 @@ export default async function DashboardPage({
   if (user.role === "senior_manager") {
     const { view } = await searchParams;
     return <SmDashboard user={user} view={view === "all" ? "all" : "month"} />;
+  }
+
+  if (user.role === "junior_manager") {
+    const { view } = await searchParams;
+    return <JmDashboard user={user} view={view === "all" ? "all" : "month"} />;
   }
 
   if (user.role === "vice_president" && user.department_id) {

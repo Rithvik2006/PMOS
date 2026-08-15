@@ -54,6 +54,88 @@ export default async function AttendancePage({
   const { view: rawView, department: departmentFilter } = await searchParams;
   const view = rawView === "sm" || rawView === "jm" ? rawView : "all";
 
+  if (user.role === "junior_manager") {
+    const supabase = await createClient();
+    const [{ data: ownRecords }, { data: ownMember }] = await Promise.all([
+      user.team_member_id
+        ? supabase.from("attendance").select("*").eq("team_member_id", user.team_member_id).order("event_date", { ascending: false })
+        : Promise.resolve({ data: [] as Tables<"attendance">[] }),
+      user.team_member_id
+        ? supabase.from("team_members").select("team_id").eq("id", user.team_member_id).single()
+        : Promise.resolve({ data: null }),
+    ]);
+    const teamId = ownMember?.team_id ?? null;
+    const { data: engagementMeetings } = teamId
+      ? await supabase.from("engagement_meetings").select("id, meeting_date, engagement_type").eq("team_id", teamId)
+      : { data: [] as { id: string; meeting_date: string; engagement_type: string | null }[] };
+    const meetingIds = (engagementMeetings ?? []).map((m) => m.id);
+    const { data: engagementAttendance } =
+      meetingIds.length > 0 && user.team_member_id
+        ? await supabase
+            .from("engagement_attendance")
+            .select("*")
+            .in("engagement_meeting_id", meetingIds)
+            .eq("team_member_id", user.team_member_id)
+        : { data: [] as Tables<"engagement_attendance">[] };
+    const meetingById = new Map((engagementMeetings ?? []).map((m) => [m.id, m]));
+
+    const records: UnifiedRecord[] = [
+      ...(ownRecords ?? []).map((r) => ({ eventName: r.event_name, eventDate: r.event_date, status: r.status })),
+      ...(engagementAttendance ?? []).map((a) => {
+        const meeting = meetingById.get(a.engagement_meeting_id);
+        return {
+          eventName: meeting?.engagement_type || "Engagement meeting",
+          eventDate: meeting?.meeting_date ?? "",
+          status: a.status,
+        };
+      }),
+    ].sort((a, b) => b.eventDate.localeCompare(a.eventDate));
+
+    const pct = computePercentage(records);
+
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">My Attendance</h1>
+          <p className="text-muted-foreground">Attendance % counts Present and Late as attended</p>
+        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>{pct === null ? "No data yet" : `${pct}% attendance`}</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {records.length === 0 ? (
+              <p className="p-6 text-sm text-muted-foreground">No attendance recorded for you yet.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Event</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {records.map((r, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="font-medium">{r.eventName}</TableCell>
+                      <TableCell>{r.eventDate}</TableCell>
+                      <TableCell>
+                        <Badge variant={ATTENDANCE_STATUS_BADGE_VARIANT[r.status as keyof typeof ATTENDANCE_STATUS_BADGE_VARIANT]}>
+                          {ATTENDANCE_STATUS_LABELS[r.status as keyof typeof ATTENDANCE_STATUS_LABELS]}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   const canRecord =
     user.role === "administrator" ||
     user.role === "pm_manager" ||

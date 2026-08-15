@@ -10,3 +10,10 @@ export const teamMemberFormSchema = z.object({
 });
 
 export type TeamMemberFormValues = z.infer<typeof teamMemberFormSchema>;
+
+export const jmLoginFormSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+export type JmLoginFormValues = z.infer<typeof jmLoginFormSchema>;

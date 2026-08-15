@@ -32,15 +32,8 @@ import {
 } from "@/components/ui/select";
 import { updateUserFormSchema, type UpdateUserFormValues, USER_ROLES } from "@/lib/validation/user";
 import { updateUser } from "@/lib/actions/users";
+import { ROLE_LABEL } from "@/lib/nav-config";
 import type { Tables } from "@/lib/types/database.types";
-
-const ROLE_LABELS: Record<(typeof USER_ROLES)[number], string> = {
-  administrator: "Administrator",
-  lcp: "Local Committee President",
-  vice_president: "Vice President",
-  pm_manager: "PM Manager",
-  senior_manager: "Senior Manager / Team Leader",
-};
 
 export function EditUserDialog({
   targetUser,
@@ -112,34 +105,44 @@ export function EditUserDialog({
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="role"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Role</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select role">
-                          {(value: (typeof USER_ROLES)[number] | null) =>
-                            value ? ROLE_LABELS[value] : "Select role"
-                          }
-                        </SelectValue>
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {USER_ROLES.map((r) => (
-                        <SelectItem key={r} value={r}>
-                          {ROLE_LABELS[r]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {targetUser.role === "junior_manager" ? (
+              <FormItem>
+                <FormLabel>Role</FormLabel>
+                <Input value={ROLE_LABEL[targetUser.role]} disabled />
+                <p className="text-muted-foreground text-xs">
+                  Junior Manager logins are managed from their Senior Manager&apos;s team page.
+                </p>
+              </FormItem>
+            ) : (
+              <FormField
+                control={form.control}
+                name="role"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Role</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select role">
+                            {(value: (typeof USER_ROLES)[number] | null) =>
+                              value ? ROLE_LABEL[value] : "Select role"
+                            }
+                          </SelectValue>
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {USER_ROLES.map((r) => (
+                          <SelectItem key={r} value={r}>
+                            {ROLE_LABEL[r]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             {role !== "administrator" && role !== "lcp" && (
               <FormField
                 control={form.control}

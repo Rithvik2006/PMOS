@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AssignHierarchyDialog } from "./assign-hierarchy-dialog";
+import { OrgChart } from "./org-chart";
 
 export default async function HierarchyPage() {
   const user = await getCurrentUser();
@@ -44,6 +45,46 @@ export default async function HierarchyPage() {
     (hierarchyRows ?? []).map((h) => [h.user_id, h]),
   );
 
+  const smIds = (seniorManagers ?? []).map((sm) => sm.id);
+  const { data: teams } =
+    smIds.length > 0
+      ? await supabase.from("teams").select("id, team_leader_id").in("team_leader_id", smIds)
+      : { data: [] as { id: string; team_leader_id: string }[] };
+  const teamIds = (teams ?? []).map((t) => t.id);
+  const { data: members } =
+    teamIds.length > 0
+      ? await supabase.from("team_members").select("id, full_name, team_id").in("team_id", teamIds).eq("is_active", true).order("full_name")
+      : { data: [] as { id: string; full_name: string; team_id: string }[] };
+
+  const teamIdBySm = new Map((teams ?? []).map((t) => [t.team_leader_id, t.id]));
+  const membersByTeam = new Map<string, { id: string; full_name: string }[]>();
+  for (const m of members ?? []) {
+    const list = membersByTeam.get(m.team_id) ?? [];
+    list.push({ id: m.id, full_name: m.full_name });
+    membersByTeam.set(m.team_id, list);
+  }
+
+  function smBranch(sm: NonNullable<typeof seniorManagers>[number]) {
+    const teamId = teamIdBySm.get(sm.id);
+    return {
+      id: sm.id,
+      full_name: sm.full_name,
+      departmentName: sm.department?.name ?? null,
+      juniorManagers: teamId ? (membersByTeam.get(teamId) ?? []) : [],
+    };
+  }
+
+  const vpBranches = (vicePresidents ?? []).map((vp) => ({
+    id: vp.id,
+    full_name: vp.full_name,
+    seniorManagers: (seniorManagers ?? [])
+      .filter((sm) => currentReportsTo.get(sm.id)?.reports_to_id === vp.id)
+      .map(smBranch),
+  }));
+  const unassignedSms = (seniorManagers ?? [])
+    .filter((sm) => !currentReportsTo.get(sm.id)?.reports_to_id)
+    .map(smBranch);
+
   return (
     <div className="space-y-6">
       <div>
@@ -52,6 +93,13 @@ export default async function HierarchyPage() {
           Assign each Senior Manager / Team Leader to their reporting Vice President.
         </p>
       </div>
+
+      <Card>
+        <CardContent>
+          <h2 className="mb-4 text-sm font-medium">Org Chart</h2>
+          <OrgChart vps={vpBranches} unassigned={unassignedSms} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="p-0">

@@ -114,6 +114,13 @@ export function getNavItems(role: CurrentUser["role"]): NavItem[] {
         { label: "Activity Log", href: "/activity-log" },
         { label: "Profile", href: "/profile" },
       ];
+    case "junior_manager":
+      return [
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Team Identity", href: "/team-building" },
+        { label: "Calendar", href: "/calendar" },
+        { label: "Profile", href: "/profile" },
+      ];
   }
 }
 
@@ -123,4 +130,5 @@ export const ROLE_LABEL: Record<CurrentUser["role"], string> = {
   vice_president: "Vice President",
   pm_manager: "PM Manager",
   senior_manager: "Senior Manager / Team Leader",
+  junior_manager: "Junior Manager",
 };

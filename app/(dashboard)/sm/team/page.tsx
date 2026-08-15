@@ -11,7 +11,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AddTeamMemberDialog, EditTeamMemberDialog, RemoveTeamMemberButton } from "./team-member-dialogs";
+import {
+  AddTeamMemberDialog,
+  EditTeamMemberDialog,
+  RemoveTeamMemberButton,
+  CreateJmLoginDialog,
+} from "./team-member-dialogs";
 
 const STATUS_LABELS: Record<string, string> = {
   active: "Active",
@@ -44,6 +49,13 @@ export default async function SmTeamPage() {
 
   const activeCount = (members ?? []).filter((m) => m.is_active).length;
 
+  const memberIds = (members ?? []).map((m) => m.id);
+  const { data: logins } =
+    memberIds.length > 0
+      ? await supabase.from("users").select("id, team_member_id").in("team_member_id", memberIds)
+      : { data: [] as { id: string; team_member_id: string | null }[] };
+  const loginByMember = new Set((logins ?? []).map((u) => u.team_member_id));
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -70,6 +82,7 @@ export default async function SmTeamPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Login</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -81,6 +94,13 @@ export default async function SmTeamPage() {
                     <TableCell className="text-muted-foreground">{m.phone ?? "—"}</TableCell>
                     <TableCell>
                       <Badge variant="secondary">{STATUS_LABELS[m.membership_status]}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      {loginByMember.has(m.id) ? (
+                        <Badge variant="success">Active</Badge>
+                      ) : (
+                        <CreateJmLoginDialog teamMemberId={m.id} fullName={m.full_name} />
+                      )}
                     </TableCell>
                     <TableCell className="flex justify-end gap-1">
                       <EditTeamMemberDialog member={m} />

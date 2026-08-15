@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 function initials(name: string) {
   return name
@@ -25,9 +25,11 @@ function initials(name: string) {
 export function UserMenu({
   fullName,
   roleLabel,
+  avatarUrl,
 }: {
   fullName: string;
   roleLabel: string;
+  avatarUrl?: string | null;
 }) {
   const router = useRouter();
 
@@ -35,6 +37,7 @@ export function UserMenu({
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" className="flex items-center gap-2 px-2" />}>
         <Avatar className="size-7">
+          <AvatarImage src={avatarUrl ?? undefined} alt={fullName} />
           <AvatarFallback>{initials(fullName)}</AvatarFallback>
         </Avatar>
         <span className="hidden text-sm font-medium sm:inline">{fullName}</span>

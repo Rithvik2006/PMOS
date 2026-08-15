@@ -30,3 +30,9 @@ export const personalDetailsFormSchema = z.object({
 });
 
 export type PersonalDetailsFormValues = z.infer<typeof personalDetailsFormSchema>;
+
+export const avatarFormSchema = z.object({
+  avatar_url: z.string().trim().max(2000).optional().or(z.literal("")),
+});
+
+export type AvatarFormValues = z.infer<typeof avatarFormSchema>;

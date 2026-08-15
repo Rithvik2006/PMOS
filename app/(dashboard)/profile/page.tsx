@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ProfileForm } from "./profile-form";
+import { AvatarField } from "./avatar-field";
 import { ROLE_LABEL } from "@/lib/nav-config";
 
 export default async function ProfilePage() {
@@ -39,6 +40,15 @@ export default async function ProfilePage() {
             <div className="text-muted-foreground">Phone</div>
             <div>{user.phone ?? "—"}</div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Profile Picture</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <AvatarField fullName={user.full_name} avatarUrl={user.avatar_url} />
         </CardContent>
       </Card>
 

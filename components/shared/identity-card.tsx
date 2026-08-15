@@ -15,7 +15,7 @@ export function IdentityCard({
   name: string;
   photoUrl?: string | null;
   fields: { label: string; value: string | null | undefined }[];
-  onEdit: () => void;
+  onEdit?: () => void;
 }) {
   const populatedFields = fields.filter((f) => f.value && f.value.trim().length > 0);
 
@@ -23,9 +23,11 @@ export function IdentityCard({
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
         <h2 className="text-2xl font-semibold tracking-tight">{name || "Untitled"}</h2>
-        <Button variant="outline" size="sm" onClick={onEdit}>
-          Edit
-        </Button>
+        {onEdit && (
+          <Button variant="outline" size="sm" onClick={onEdit}>
+            Edit
+          </Button>
+        )}
       </div>
 
       {photoUrl && (

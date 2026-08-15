@@ -49,10 +49,11 @@ import type { Database } from "@/lib/types/database.types";
 
 type Role = Database["public"]["Enums"]["user_role"];
 
-export function AddEventDialog({ role }: { role: Role }) {
+export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?: string }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const visibilityOptions = role === "senior_manager" ? SM_EVENT_VISIBILITIES : EVENT_VISIBILITIES;
+  const initialDate = defaultDate ?? new Date().toISOString().slice(0, 10);
 
   const form = useForm<CalendarEventFormValues>({
     resolver: zodResolver(calendarEventFormSchema),
@@ -61,7 +62,7 @@ export function AddEventDialog({ role }: { role: Role }) {
       description: "",
       mode: "offline",
       location_detail: "",
-      event_date: new Date().toISOString().slice(0, 10),
+      event_date: initialDate,
       event_time: "",
       visibility: role === "senior_manager" ? "only_me" : "all_departments",
       remind_before_minutes: null,

@@ -2449,6 +2449,7 @@ export type Database = {
           is_active: boolean
           phone: string | null
           role: Database["public"]["Enums"]["user_role"]
+          team_member_id: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -2463,6 +2464,7 @@ export type Database = {
           is_active?: boolean
           phone?: string | null
           role: Database["public"]["Enums"]["user_role"]
+          team_member_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -2477,6 +2479,7 @@ export type Database = {
           is_active?: boolean
           phone?: string | null
           role?: Database["public"]["Enums"]["user_role"]
+          team_member_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -2493,6 +2496,13 @@ export type Database = {
             columns: ["department_id"]
             isOneToOne: false
             referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "users_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: true
+            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
           {
@@ -2606,6 +2616,7 @@ export type Database = {
         | "vice_president"
         | "pm_manager"
         | "senior_manager"
+        | "junior_manager"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2769,6 +2780,7 @@ export const Constants = {
         "vice_president",
         "pm_manager",
         "senior_manager",
+        "junior_manager",
       ],
     },
   },

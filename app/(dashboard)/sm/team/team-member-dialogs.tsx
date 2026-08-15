@@ -34,8 +34,15 @@ import {
   teamMemberFormSchema,
   type TeamMemberFormValues,
   MEMBERSHIP_STATUSES,
+  jmLoginFormSchema,
+  type JmLoginFormValues,
 } from "@/lib/validation/team-member";
-import { createTeamMember, updateTeamMember, setTeamMemberActive } from "@/lib/actions/team-members";
+import {
+  createTeamMember,
+  updateTeamMember,
+  setTeamMemberActive,
+  createJuniorManagerLogin,
+} from "@/lib/actions/team-members";
 import type { Tables } from "@/lib/types/database.types";
 
 const STATUS_LABELS: Record<(typeof MEMBERSHIP_STATUSES)[number], string> = {
@@ -200,6 +207,73 @@ export function EditTeamMemberDialog({ member }: { member: Tables<"team_members"
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 Save
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function CreateJmLoginDialog({ teamMemberId, fullName }: { teamMemberId: string; fullName: string }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const form = useForm<JmLoginFormValues>({
+    resolver: zodResolver(jmLoginFormSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  async function onSubmit(values: JmLoginFormValues) {
+    try {
+      await createJuniorManagerLogin(teamMemberId, values);
+      toast.success(`Login created for ${fullName}`);
+      setOpen(false);
+      form.reset();
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to create login");
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>Create login</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Create login for {fullName}</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl>
+                    <Input type="email" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Password</FormLabel>
+                  <FormControl>
+                    <Input type="text" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <DialogFooter>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? "Creating..." : "Create login"}
               </Button>
             </DialogFooter>
           </form>

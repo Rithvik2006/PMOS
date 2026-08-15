@@ -29,7 +29,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <>
           <ThemeToggle />
           <NotificationBell notifications={notifications ?? []} />
-          <UserMenu fullName={user.full_name} roleLabel={ROLE_LABEL[user.role]} />
+          <UserMenu fullName={user.full_name} roleLabel={ROLE_LABEL[user.role]} avatarUrl={user.avatar_url} />
         </>
       }
     >

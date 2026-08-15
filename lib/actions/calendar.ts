@@ -8,7 +8,13 @@ import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import { calendarEventFormSchema, SM_EVENT_VISIBILITIES } from "@/lib/validation/calendar";
 
-const EVENT_CREATOR_ROLES = ["administrator", "pm_manager", "lcp", "vice_president", "senior_manager"] as const;
+const EVENT_CREATOR_ROLES: readonly string[] = [
+  "administrator",
+  "pm_manager",
+  "lcp",
+  "vice_president",
+  "senior_manager",
+];
 
 export async function createCalendarEvent(values: unknown) {
   const actor = await requireUser();
