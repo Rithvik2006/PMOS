@@ -116,9 +116,7 @@ export function AttendanceDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button>Record attendance</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>Record attendance</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Record attendance</DialogTitle>
@@ -163,7 +161,7 @@ export function AttendanceDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{subjectType === "jm" ? "Junior Manager" : "Senior Manager"}</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+                  <Select value={field.value ?? ""} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger className="w-full">
                         <SelectValue placeholder="Select person">
@@ -257,7 +255,7 @@ export function AttendanceDialog({
               <Input type="file" onChange={handleFile} disabled={isUploading || !selectedId} />
               {isUploading && <p className="text-muted-foreground text-xs">Uploading…</p>}
               {!isUploading && filePath && (
-                <p className="text-xs text-green-600 dark:text-green-400">Uploaded ✓</p>
+                <p className="text-xs text-success">Uploaded ✓</p>
               )}
             </div>
             <DialogFooter>

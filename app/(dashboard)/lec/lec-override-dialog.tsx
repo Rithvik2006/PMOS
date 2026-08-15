@@ -56,11 +56,9 @@ export function LecOverrideDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           Override
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{phaseName}</DialogTitle>

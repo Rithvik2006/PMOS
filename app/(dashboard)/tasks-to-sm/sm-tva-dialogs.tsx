@@ -87,11 +87,9 @@ export function AddSmTvaDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           {existing ? "Edit" : "+ TvA"}
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{existing ? "Edit" : "Add"} Target vs Achieved</DialogTitle>

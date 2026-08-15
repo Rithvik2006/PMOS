@@ -28,11 +28,11 @@ const STATUS_LABEL: Record<string, string> = {
   resubmitted: "Resubmitted",
 };
 
-const STATUS_VARIANT: Record<string, "default" | "outline" | "secondary" | "destructive"> = {
+const STATUS_VARIANT: Record<string, "success" | "outline" | "warning" | "destructive"> = {
   not_submitted: "outline",
-  submitted: "default",
+  submitted: "success",
   correction_required: "destructive",
-  resubmitted: "secondary",
+  resubmitted: "warning",
 };
 
 export function AuditSubmissionView({
@@ -106,7 +106,7 @@ export function AuditSubmissionView({
             <div className="rounded-md border p-3 text-sm">
               <p>
                 Final result:{" "}
-                <Badge variant={releasedResult.final_result === "pass" ? "default" : "destructive"}>
+                <Badge variant={releasedResult.final_result === "pass" ? "success" : "destructive"}>
                   {releasedResult.final_result}
                 </Badge>
               </p>
@@ -119,7 +119,7 @@ export function AuditSubmissionView({
             <div className="rounded-md border p-3 text-sm">
               <p>
                 Initial result:{" "}
-                <Badge variant={initialReleasedResult.initial_result === "pass" ? "default" : "destructive"}>
+                <Badge variant={initialReleasedResult.initial_result === "pass" ? "success" : "destructive"}>
                   {initialReleasedResult.initial_result}
                 </Badge>
               </p>
@@ -152,7 +152,7 @@ export function AuditSubmissionView({
                   <span
                     className={
                       completion[key]
-                        ? "text-green-600 dark:text-green-400"
+                        ? "text-success"
                         : "text-destructive"
                     }
                   >

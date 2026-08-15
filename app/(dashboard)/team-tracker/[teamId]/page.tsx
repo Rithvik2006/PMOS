@@ -31,11 +31,18 @@ import {
 } from "@/app/(dashboard)/performance/performance-dialogs";
 import { AddMeetingDialog } from "@/app/(dashboard)/engagement/add-meeting-dialog";
 import { AttendanceStatusOverride } from "./attendance-status-select";
-import { MEETING_ATTENDANCE_LABELS } from "@/lib/validation/engagement";
 import type { Tables } from "@/lib/types/database.types";
 
 function pct(value: number | null) {
   return value !== null ? `${value}%` : "—";
+}
+
+function attendedBadgeVariant(present: number, total: number): "success" | "warning" | "destructive" | "outline" {
+  if (total === 0) return "outline";
+  const pct = (present / total) * 100;
+  if (pct >= 90) return "success";
+  if (pct >= 75) return "warning";
+  return "destructive";
 }
 
 export default async function TeamTrackerDetailPage({
@@ -382,7 +389,7 @@ export default async function TeamTrackerDetailPage({
                     <span className="font-medium">
                       {meeting.engagement_type || "Engagement"} — {meeting.meeting_date}
                     </span>
-                    <Badge variant="secondary">
+                    <Badge variant={attendedBadgeVariant(present.length, meetingAttendance.length)}>
                       {present.length}/{meetingAttendance.length} present
                     </Badge>
                   </div>

@@ -2,17 +2,17 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { ROLE_LABEL } from "@/lib/nav-config";
 import { SmDashboard } from "./sm-dashboard";
 
-async function StatCard({ label, value, href }: { label: string; value: number; href?: string }) {
+function StatCard({ label, value, href }: { label: string; value: number; href?: string }) {
   const content = (
-    <Card className="transition-colors hover:border-primary/40">
-      <CardHeader className="pb-2">
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-3xl">{value}</CardTitle>
-      </CardHeader>
+    <Card className="justify-between gap-4 p-4 transition-colors hover:border-primary/50">
+      <span className="label-caps text-muted-foreground">{label}</span>
+      <span className="font-sans text-4xl font-semibold tracking-tight text-foreground">
+        {String(value).padStart(2, "0")}
+      </span>
     </Card>
   );
   return href ? <Link href={href}>{content}</Link> : content;
@@ -61,7 +61,7 @@ export default async function DashboardPage({
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Welcome, {user.full_name}</h1>
-          <p className="text-muted-foreground">{ROLE_LABEL[user.role]} · {user.department?.name}</p>
+          <p className="label-caps mt-1 text-muted-foreground">{ROLE_LABEL[user.role]} · {user.department?.name}</p>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard label="Senior Managers" value={smCount ?? 0} href="/vp" />
@@ -87,7 +87,7 @@ export default async function DashboardPage({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Welcome, {user.full_name}</h1>
-        <p className="text-muted-foreground">{ROLE_LABEL[user.role]} · Organization-wide</p>
+        <p className="label-caps mt-1 text-muted-foreground">{ROLE_LABEL[user.role]} · Organization-wide</p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Departments" value={deptCount ?? 0} href="/organization/departments" />

@@ -9,6 +9,16 @@ export const MEETING_ATTENDANCE_LABELS: Record<(typeof MEETING_ATTENDANCE_STATUS
   unexcused_absence: "Unexcused Absence",
 };
 
+export const MEETING_ATTENDANCE_BADGE_VARIANT: Record<
+  (typeof MEETING_ATTENDANCE_STATUSES)[number],
+  "success" | "info" | "warning" | "destructive"
+> = {
+  present: "success",
+  late: "info",
+  excused_absence: "warning",
+  unexcused_absence: "destructive",
+};
+
 export const engagementMeetingFormSchema = z.object({
   team_id: z.string().uuid().optional(),
   meeting_date: z.string().min(1, "Date is required"),

@@ -60,6 +60,35 @@ export async function renameDepartment(id: string, name: string) {
   return data;
 }
 
+// Hard-deletes a department. Only succeeds if nothing references it
+// (teams, users, activity logs, etc. all use RESTRICT foreign keys) — for
+// any department that's actually been used, archive it instead.
+export async function deleteDepartment(id: string) {
+  const actor = await requireRole("administrator", "lcp", "pm_manager");
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("departments").select("*").eq("id", id).single();
+  if (!before) throw new Error("Department not found");
+
+  const { error } = await supabase.from("departments").delete().eq("id", id);
+  if (error) {
+    if (error.code === "23503") {
+      throw new Error("This department is still in use (teams, users, or records reference it) — archive it instead.");
+    }
+    throw new Error(error.message);
+  }
+
+  await logActivity({
+    actor,
+    module: "departments",
+    recordId: id,
+    action: "delete",
+    previousValue: before,
+  });
+
+  revalidatePath("/organization/departments");
+}
+
 export async function setDepartmentActive(id: string, isActive: boolean) {
   const actor = await requireRole("administrator", "lcp", "pm_manager");
 

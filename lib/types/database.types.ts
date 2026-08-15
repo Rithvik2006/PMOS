@@ -1293,6 +1293,66 @@ export type Database = {
           },
         ]
       }
+      mb_identity: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          mb_goals: string | null
+          mb_name: string | null
+          mb_picture_url: string | null
+          mb_song: string | null
+          mb_values: string | null
+          mission: string | null
+          updated_at: string
+          updated_by: string | null
+          vision: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mb_goals?: string | null
+          mb_name?: string | null
+          mb_picture_url?: string | null
+          mb_song?: string | null
+          mb_values?: string | null
+          mission?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vision?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mb_goals?: string | null
+          mb_name?: string | null
+          mb_picture_url?: string | null
+          mb_song?: string | null
+          mb_values?: string | null
+          mission?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vision?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mb_identity_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mb_identity_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       membership_status: {
         Row: {
           created_at: string
@@ -1854,6 +1914,78 @@ export type Database = {
           {
             foreignKeyName: "sm_tva_records_updated_by_fkey"
             columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      strikes: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          issued_by: string
+          reason: string
+          team_member_id: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          issued_by: string
+          reason: string
+          team_member_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          issued_by?: string
+          reason?: string
+          team_member_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "strikes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "strikes_issued_by_fkey"
+            columns: ["issued_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "strikes_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "strikes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "strikes_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,16 +18,17 @@ import {
 import { teamBuildingFormSchema, type TeamBuildingFormValues } from "@/lib/validation/team-building";
 import { upsertTeamBuilding } from "@/lib/actions/team-building";
 import { OverrideReasonField } from "@/components/shared/override-reason-field";
+import { IdentityCard } from "@/components/shared/identity-card";
 import type { Tables } from "@/lib/types/database.types";
 
-const FIELDS: { name: keyof TeamBuildingFormValues; label: string }[] = [
-  { name: "team_name", label: "Team Name" },
+const DISPLAY_FIELD_NAMES = ["team_song", "team_values", "team_goals", "vision", "mission"] as const;
+
+const FIELDS: { name: (typeof DISPLAY_FIELD_NAMES)[number]; label: string }[] = [
   { name: "team_song", label: "Team Song" },
   { name: "team_values", label: "Team Values" },
   { name: "team_goals", label: "Team Goals" },
   { name: "vision", label: "Vision" },
   { name: "mission", label: "Mission" },
-  { name: "team_picture_url", label: "Team Picture URL" },
 ];
 
 export function TeamBuildingForm({
@@ -39,6 +41,7 @@ export function TeamBuildingForm({
   isOverride?: boolean;
 }) {
   const router = useRouter();
+  const [isEditing, setIsEditing] = useState(!existing);
   const form = useForm<TeamBuildingFormValues>({
     resolver: zodResolver(teamBuildingFormSchema),
     defaultValues: {
@@ -58,15 +61,53 @@ export function TeamBuildingForm({
     try {
       await upsertTeamBuilding(values);
       toast.success("Team profile saved");
+      setIsEditing(false);
       router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to save");
     }
   }
 
+  if (!isEditing && existing) {
+    return (
+      <IdentityCard
+        name={existing.team_name ?? "Untitled Team"}
+        photoUrl={existing.team_picture_url}
+        fields={FIELDS.map(({ name, label }) => ({ label, value: existing[name] as string | null }))}
+        onEdit={() => setIsEditing(true)}
+      />
+    );
+  }
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="team_name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Team Name</FormLabel>
+              <FormControl>
+                <Input {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="team_picture_url"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Team Picture URL</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="https://..." />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {FIELDS.map(({ name, label }) => (
             <FormField
@@ -86,9 +127,16 @@ export function TeamBuildingForm({
           ))}
         </div>
         <OverrideReasonField control={form.control} name="override_reason" visible={isOverride && !!existing} />
-        <Button type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Saving..." : "Save"}
-        </Button>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting ? "Saving..." : "Save"}
+          </Button>
+          {existing && (
+            <Button type="button" variant="ghost" onClick={() => setIsEditing(false)}>
+              Cancel
+            </Button>
+          )}
+        </div>
       </form>
     </Form>
   );

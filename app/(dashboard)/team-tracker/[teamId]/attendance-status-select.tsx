@@ -60,32 +60,30 @@ export function AttendanceStatusOverride({
         if (!v) setPendingStatus(null);
       }}
     >
-      <DialogTrigger>
-        <Select
-          value={currentStatus}
-          onValueChange={(v) => {
-            if (v && v !== currentStatus) {
-              setPendingStatus(v);
-              setOpen(true);
+      <Select
+        value={currentStatus}
+        onValueChange={(v) => {
+          if (v && v !== currentStatus) {
+            setPendingStatus(v);
+            setOpen(true);
+          }
+        }}
+      >
+        <SelectTrigger className="w-44">
+          <SelectValue>
+            {(value: string | null) =>
+              value ? MEETING_ATTENDANCE_LABELS[value as keyof typeof MEETING_ATTENDANCE_LABELS] : "Status"
             }
-          }}
-        >
-          <SelectTrigger className="w-44">
-            <SelectValue>
-              {(value: string | null) =>
-                value ? MEETING_ATTENDANCE_LABELS[value as keyof typeof MEETING_ATTENDANCE_LABELS] : "Status"
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {MEETING_ATTENDANCE_STATUSES.map((s) => (
-              <SelectItem key={s} value={s}>
-                {MEETING_ATTENDANCE_LABELS[s]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </DialogTrigger>
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {MEETING_ATTENDANCE_STATUSES.map((s) => (
+            <SelectItem key={s} value={s}>
+              {MEETING_ATTENDANCE_LABELS[s]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Override attendance</DialogTitle>

@@ -89,9 +89,7 @@ export function CreateUserDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button>New user</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>New user</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create user</DialogTitle>

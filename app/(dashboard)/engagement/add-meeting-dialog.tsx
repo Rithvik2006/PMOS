@@ -75,7 +75,7 @@ function FileField({
       <FormLabel>{label}</FormLabel>
       <Input type="file" accept={accept} onChange={handleFile} disabled={isUploading} />
       {isUploading && <p className="text-muted-foreground text-xs">Uploading…</p>}
-      {!isUploading && path && <p className="text-xs text-green-600 dark:text-green-400">Uploaded ✓</p>}
+      {!isUploading && path && <p className="text-xs text-success">Uploaded ✓</p>}
     </div>
   );
 }
@@ -142,9 +142,7 @@ export function AddMeetingDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button>Record meeting</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>Record meeting</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Record engagement meeting</DialogTitle>
@@ -273,7 +271,7 @@ export function AddMeetingDialog({
                 <ul className="space-y-1">
                   {screenshotPaths.map((path) => (
                     <li key={path} className="flex items-center justify-between text-xs">
-                      <span className="text-green-600 dark:text-green-400">{path.split("/").pop()}</span>
+                      <span className="text-success">{path.split("/").pop()}</span>
                       <button
                         type="button"
                         className="text-muted-foreground hover:text-destructive"

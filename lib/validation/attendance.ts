@@ -3,6 +3,7 @@ import { MEETING_ATTENDANCE_STATUSES } from "@/lib/validation/engagement";
 
 export { MEETING_ATTENDANCE_STATUSES as ATTENDANCE_STATUSES };
 export { MEETING_ATTENDANCE_LABELS as ATTENDANCE_STATUS_LABELS } from "@/lib/validation/engagement";
+export { MEETING_ATTENDANCE_BADGE_VARIANT as ATTENDANCE_STATUS_BADGE_VARIANT } from "@/lib/validation/engagement";
 
 export const attendanceFormSchema = z
   .object({

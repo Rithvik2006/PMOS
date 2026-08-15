@@ -20,12 +20,14 @@ import { AuditCycleStatusButtons } from "./audit-cycle-status-buttons";
 import { AuditSubmissionView } from "./audit-submission-view";
 import { BulkReleaseButtons } from "./bulk-release-buttons";
 import { getModuleCompletionMap } from "@/lib/audit-completion";
+import { resultBadgeVariant } from "@/lib/status-colors";
+import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import type { AuditModuleKey } from "@/lib/audit-modules";
 import type { Json } from "@/lib/types/database.types";
 
-const STATUS_VARIANT: Record<string, "default" | "outline" | "secondary"> = {
+const STATUS_VARIANT: Record<string, "success" | "outline" | "secondary"> = {
   draft: "outline",
-  active: "default",
+  active: "success",
   closed: "secondary",
 };
 
@@ -116,6 +118,7 @@ export default async function AuditCycleConfigurePage({
     user.role === "lcp";
 
   let submissionsTable = null;
+  let resultsChart = null;
   if (user.role !== "senior_manager") {
     const [{ data: teams }, { data: submissions }] = await Promise.all([
       supabase
@@ -139,6 +142,33 @@ export default async function AuditCycleConfigurePage({
     const eligibleFinalCount = (submissions ?? []).filter(
       (s) => s.audit_results?.final_result && !s.audit_results.is_released,
     ).length;
+
+    let cyclePass = 0;
+    let cycleFail = 0;
+    let cyclePending = 0;
+    for (const s of submissions ?? []) {
+      const result = s.audit_results?.final_result ?? s.audit_results?.initial_result;
+      if (result === "pass") cyclePass += 1;
+      else if (result === "fail") cycleFail += 1;
+      else cyclePending += 1;
+    }
+
+    resultsChart = (
+      <Card>
+        <CardHeader>
+          <CardTitle>Results</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <StatusPieChart
+            data={[
+              { name: "Pass", value: cyclePass, color: "var(--success)" },
+              { name: "Fail", value: cycleFail, color: "var(--destructive)" },
+              { name: "Pending", value: cyclePending, color: "var(--warning)" },
+            ]}
+          />
+        </CardContent>
+      </Card>
+    );
 
     submissionsTable = (
       <Card>
@@ -177,7 +207,15 @@ export default async function AuditCycleConfigurePage({
                       <TableCell>
                         <Badge variant="outline">{submission?.status ?? "not_submitted"}</Badge>
                       </TableCell>
-                      <TableCell>{result?.final_result ?? result?.initial_result ?? "—"}</TableCell>
+                      <TableCell>
+                        {result?.final_result || result?.initial_result ? (
+                          <Badge variant={resultBadgeVariant(result?.final_result ?? result?.initial_result)}>
+                            {result?.final_result ?? result?.initial_result}
+                          </Badge>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
                       {canReview && (
                         <TableCell className="text-right">
                           {submission && (
@@ -264,6 +302,7 @@ export default async function AuditCycleConfigurePage({
             </CardContent>
           </Card>
 
+          {resultsChart}
           {submissionsTable}
         </>
       )}

@@ -64,9 +64,7 @@ export function CreateParameterDialog({ departments }: { departments: Tables<"de
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button>New default parameter</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>New default parameter</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create department-wide performance parameter</DialogTitle>

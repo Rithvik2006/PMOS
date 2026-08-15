@@ -63,9 +63,7 @@ export function CreateAuditCycleDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button>New audit cycle</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>New audit cycle</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create audit cycle</DialogTitle>

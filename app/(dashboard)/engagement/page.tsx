@@ -13,7 +13,15 @@ import {
 } from "@/components/ui/table";
 import { FileLink } from "@/components/shared/file-link";
 import { AddMeetingDialog } from "./add-meeting-dialog";
-import { MEETING_ATTENDANCE_LABELS } from "@/lib/validation/engagement";
+import { MEETING_ATTENDANCE_LABELS, MEETING_ATTENDANCE_BADGE_VARIANT } from "@/lib/validation/engagement";
+
+function attendedBadgeVariant(present: number, total: number): "success" | "warning" | "destructive" | "outline" {
+  if (total === 0) return "outline";
+  const pct = (present / total) * 100;
+  if (pct >= 90) return "success";
+  if (pct >= 75) return "warning";
+  return "destructive";
+}
 import type { Tables } from "@/lib/types/database.types";
 
 export default async function EngagementPage() {
@@ -155,7 +163,7 @@ export default async function EngagementPage() {
                     <span>
                       {meeting.engagement_type || "Engagement"} — {meeting.meeting_date}
                     </span>
-                    <Badge variant="secondary">
+                    <Badge variant={attendedBadgeVariant(present.length, meetingAttendance.length)}>
                       {present.length}/{meetingAttendance.length} attended
                     </Badge>
                   </CardTitle>
@@ -187,14 +195,17 @@ export default async function EngagementPage() {
                   </div>
                   <div>
                     <span className="font-medium">Attendance: </span>
-                    {meetingAttendance.length === 0
-                      ? "—"
-                      : meetingAttendance
-                          .map(
-                            (a) =>
-                              `${memberById.get(a.team_member_id) ?? "?"} (${MEETING_ATTENDANCE_LABELS[a.status]})`,
-                          )
-                          .join(", ")}
+                    {meetingAttendance.length === 0 ? (
+                      "—"
+                    ) : (
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {meetingAttendance.map((a) => (
+                          <Badge key={a.id} variant={MEETING_ATTENDANCE_BADGE_VARIANT[a.status]}>
+                            {memberById.get(a.team_member_id) ?? "?"} · {MEETING_ATTENDANCE_LABELS[a.status]}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>

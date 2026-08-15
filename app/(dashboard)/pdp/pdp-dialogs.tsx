@@ -221,9 +221,7 @@ export function AddPdpDialog({ disabled }: { disabled: boolean }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button disabled={disabled}>Add PDP</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button disabled={disabled} />}>Add PDP</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add Personal Development Plan</DialogTitle>
@@ -279,11 +277,9 @@ export function EditPdpDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           Edit
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit {pdp.pdp_name}</DialogTitle>

@@ -1,5 +1,17 @@
 import { z } from "zod";
 
+// "February 2022" through "August 2028" — AIESEC recruitment cycles run
+// twice a year, Feb and Aug intakes.
+export const RECRUITMENT_CYCLES: string[] = (() => {
+  const cycles: string[] = [];
+  for (let year = 2022; year <= 2028; year++) {
+    cycles.push(`February ${year}`, `August ${year}`);
+  }
+  return cycles;
+})();
+
+export const PREVIOUS_ROLES = ["Senior Manager", "Junior Manager", "N/A"] as const;
+
 export const personalDetailsFormSchema = z.object({
   nickname: z.string().trim().max(100).optional().or(z.literal("")),
   recruitment_cycle: z.string().trim().max(50).optional().or(z.literal("")),

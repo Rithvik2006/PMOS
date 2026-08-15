@@ -56,11 +56,9 @@ function RemoveWithReasonDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           Remove
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Remove this PDP?</DialogTitle>

@@ -12,9 +12,20 @@ import {
 } from "@/components/ui/table";
 import { currentPeriod, formatPeriod } from "@/lib/period";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/validation/membership-status";
+import { MEETING_ATTENDANCE_LABELS } from "@/lib/validation/engagement";
 import { computeTeamMetrics } from "@/lib/team-metrics";
 import { DepartmentFilter } from "./department-filter";
+import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import type { Tables } from "@/lib/types/database.types";
+
+const STATUS_COLORS = {
+  success: "var(--success)",
+  warning: "var(--warning)",
+  destructive: "var(--destructive)",
+  primary: "var(--primary)",
+  chart2: "var(--chart-2)",
+  muted: "var(--muted-foreground)",
+};
 
 const IXP_INTEREST_LABELS: Record<string, string> = { yes: "Yes", maybe: "Maybe", no: "No" };
 
@@ -268,35 +279,113 @@ export default async function AnalyticsPage({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Membership Status Distribution — {formatPeriod(period)}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {totalMembers === 0 ? (
-            <p className="text-sm text-muted-foreground">No membership status recorded this month.</p>
-          ) : (
-            Object.entries(MEMBERSHIP_STATUS_LABELS).map(([key, label]) => (
-              <BarRow key={key} label={label} count={statusCounts.get(key) ?? 0} total={totalMembers} />
-            ))
-          )}
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Membership Status Distribution — {formatPeriod(period)}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {totalMembers === 0 ? (
+              <p className="text-sm text-muted-foreground">No membership status recorded this month.</p>
+            ) : (
+              <>
+                <StatusPieChart
+                  data={Object.entries(MEMBERSHIP_STATUS_LABELS).map(([key, label]) => ({
+                    name: label,
+                    value: statusCounts.get(key) ?? 0,
+                    color: MEMBERSHIP_STATUS_COLORS[key as keyof typeof MEMBERSHIP_STATUS_COLORS],
+                  }))}
+                />
+                {Object.entries(MEMBERSHIP_STATUS_LABELS).map(([key, label]) => (
+                  <BarRow key={key} label={label} count={statusCounts.get(key) ?? 0} total={totalMembers} />
+                ))}
+              </>
+            )}
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>iXP Interest</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {totalIxp === 0 ? (
-            <p className="text-sm text-muted-foreground">No iXP tracking recorded yet.</p>
-          ) : (
-            Object.entries(IXP_INTEREST_LABELS).map(([key, label]) => (
-              <BarRow key={key} label={label} count={interestCounts.get(key) ?? 0} total={totalIxp} />
-            ))
-          )}
-        </CardContent>
-      </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>iXP Interest</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {totalIxp === 0 ? (
+              <p className="text-sm text-muted-foreground">No iXP tracking recorded yet.</p>
+            ) : (
+              <>
+                <StatusPieChart
+                  data={Object.entries(IXP_INTEREST_LABELS).map(([key, label]) => ({
+                    name: label,
+                    value: interestCounts.get(key) ?? 0,
+                    color: IXP_INTEREST_COLORS[key as keyof typeof IXP_INTEREST_COLORS],
+                  }))}
+                />
+                {Object.entries(IXP_INTEREST_LABELS).map(([key, label]) => (
+                  <BarRow key={key} label={label} count={interestCounts.get(key) ?? 0} total={totalIxp} />
+                ))}
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Audit Results</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {auditDecided === 0 ? (
+              <p className="text-sm text-muted-foreground">No audit results decided yet.</p>
+            ) : (
+              <StatusPieChart
+                data={[
+                  { name: "Pass", value: auditPass, color: STATUS_COLORS.success },
+                  { name: "Fail", value: auditDecided - auditPass, color: STATUS_COLORS.destructive },
+                ]}
+              />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Engagement Attendance Distribution</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {totalAttendance === 0 ? (
+              <p className="text-sm text-muted-foreground">No attendance recorded yet.</p>
+            ) : (
+              <StatusPieChart
+                data={Object.entries(MEETING_ATTENDANCE_LABELS).map(([key, label]) => ({
+                  name: label,
+                  value: (attendance ?? []).filter((a) => a.status === key).length,
+                  color: ATTENDANCE_STATUS_COLORS[key as keyof typeof ATTENDANCE_STATUS_COLORS],
+                }))}
+              />
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
+
+const MEMBERSHIP_STATUS_COLORS = {
+  hehp: "var(--success)",
+  help: "var(--warning)",
+  lehp: "var(--warning)",
+  lelp: "var(--destructive)",
+  na: "var(--muted-foreground)",
+};
+
+const IXP_INTEREST_COLORS = {
+  yes: "var(--success)",
+  maybe: "var(--warning)",
+  no: "var(--destructive)",
+};
+
+const ATTENDANCE_STATUS_COLORS = {
+  present: "var(--success)",
+  late: "var(--info)",
+  excused_absence: "var(--warning)",
+  unexcused_absence: "var(--destructive)",
+};

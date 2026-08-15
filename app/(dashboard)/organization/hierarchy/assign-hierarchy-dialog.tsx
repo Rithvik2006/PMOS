@@ -65,11 +65,9 @@ export function AssignHierarchyDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           {currentReportsToId ? "Reassign" : "Assign VP"}
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Assign {seniorManager.full_name} to a Vice President</DialogTitle>

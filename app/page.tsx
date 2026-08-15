@@ -8,7 +8,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 const FEATURES = [
@@ -52,9 +52,14 @@ const FEATURES = [
 
 export default function RootPage() {
   return (
-    <div className="flex min-h-screen w-full flex-col">
-      <header className="flex h-16 shrink-0 items-center justify-between border-b px-4 md:px-6">
-        <span className="text-lg font-semibold tracking-tight">PMOS</span>
+    <div className="bg-dot-grid flex min-h-screen w-full flex-col">
+      <header className="bg-background/80 flex h-14 shrink-0 items-center justify-between border-b px-4 backdrop-blur md:px-6">
+        <div className="flex items-center gap-2">
+          <div className="flex size-7 items-center justify-center border border-border bg-primary/10">
+            <span className="label-caps text-primary">P</span>
+          </div>
+          <span className="label-caps text-foreground">PMOS_Bengaluru</span>
+        </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <Button render={<Link href="/login" />}>Sign in</Button>
@@ -63,9 +68,7 @@ export default function RootPage() {
 
       <main className="flex-1">
         <section className="mx-auto flex max-w-3xl flex-col items-center gap-4 px-4 py-20 text-center md:py-28">
-          <span className="text-sm font-medium text-muted-foreground">
-            AIESEC in Bengaluru
-          </span>
+          <span className="label-caps text-primary">AIESEC in Bengaluru</span>
           <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">
             People Management, all in one place
           </h1>
@@ -81,21 +84,19 @@ export default function RootPage() {
         <section className="mx-auto max-w-5xl px-4 pb-20 md:px-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, title, description }) => (
-              <Card key={title}>
-                <CardHeader>
-                  <Icon className="mb-2 size-6 text-muted-foreground" />
-                  <CardTitle className="text-base">{title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground">{description}</p>
-                </CardContent>
+              <Card key={title} className="bg-card/80 gap-3 p-4">
+                <div className="flex size-8 items-center justify-center border border-border bg-primary/10">
+                  <Icon className="size-4 text-primary" />
+                </div>
+                <CardTitle className="text-base">{title}</CardTitle>
+                <p className="text-sm text-muted-foreground">{description}</p>
               </Card>
             ))}
           </div>
         </section>
       </main>
 
-      <footer className="border-t px-4 py-6 text-center text-sm text-muted-foreground md:px-6">
+      <footer className="label-caps border-t px-4 py-6 text-center text-muted-foreground md:px-6">
         PMOS — People Management Operating System · AIESEC in Bengaluru
       </footer>
     </div>

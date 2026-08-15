@@ -10,11 +10,10 @@ export default async function ProfilePage() {
   if (!user) redirect("/login");
 
   const supabase = await createClient();
-  const { data: personalDetails } = await supabase
-    .from("personal_details")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const [{ data: personalDetails }, { data: departments }] = await Promise.all([
+    supabase.from("personal_details").select("*").eq("user_id", user.id).maybeSingle(),
+    supabase.from("departments").select("id, name").eq("is_active", true).order("name"),
+  ]);
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -29,7 +28,7 @@ export default async function ProfilePage() {
       <Card>
         <CardHeader>
           <CardTitle>Account</CardTitle>
-          <CardDescription>Managed by your Administrator, LCP, or PM Manager.</CardDescription>
+          <CardDescription>Managed by your LCP, VPPM, or PM Managers.</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
           <div>
@@ -49,7 +48,7 @@ export default async function ProfilePage() {
           <CardDescription>You can edit these yourself.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ProfileForm existing={personalDetails ?? null} />
+          <ProfileForm existing={personalDetails ?? null} departments={departments ?? []} />
         </CardContent>
       </Card>
     </div>

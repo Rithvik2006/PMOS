@@ -78,11 +78,9 @@ export function LeadershipDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           {current ? "Edit" : "Set stage"}
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>

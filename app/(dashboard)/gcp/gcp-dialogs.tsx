@@ -56,9 +56,7 @@ export function AddGcpDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button>Submit GCP</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>Submit GCP</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Submit Good Case Practice</DialogTitle>

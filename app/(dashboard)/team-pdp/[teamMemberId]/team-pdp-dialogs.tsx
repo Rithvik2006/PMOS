@@ -79,9 +79,7 @@ export function AddTeamPdpDialog({ teamMemberId, disabled }: { teamMemberId: str
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button disabled={disabled}>Add PDP</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button disabled={disabled} />}>Add PDP</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add PDP</DialogTitle>
@@ -262,11 +260,9 @@ export function AddActionStepDialog({ teamPdpQuarterId }: { teamPdpQuarterId: st
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="outline" size="sm">
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>
           Add action step
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add action step</DialogTitle>
@@ -331,11 +327,9 @@ export function EditActionStepDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           Edit
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit action step</DialogTitle>
@@ -411,11 +405,9 @@ export function QuarterNotesDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           {existingNotes ? "Edit notes" : "Add notes"}
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Quarter progress notes</DialogTitle>

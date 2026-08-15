@@ -15,6 +15,7 @@ import {
   CreateDepartmentDialog,
   RenameDepartmentDialog,
   ToggleDepartmentActiveButton,
+  DeleteDepartmentButton,
 } from "./department-dialogs";
 
 export default async function DepartmentsPage() {
@@ -80,6 +81,7 @@ export default async function DepartmentsPage() {
                     <TableCell className="flex justify-end gap-1">
                       <RenameDepartmentDialog department={dept} />
                       <ToggleDepartmentActiveButton department={dept} />
+                      <DeleteDepartmentButton department={dept} />
                     </TableCell>
                   </TableRow>
                 ))}

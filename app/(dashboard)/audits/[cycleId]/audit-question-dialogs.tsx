@@ -79,9 +79,7 @@ export function AddAuditQuestionDialog({ cycleId, nextOrder }: { cycleId: string
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="outline">Add question</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" />}>Add question</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add custom question</DialogTitle>

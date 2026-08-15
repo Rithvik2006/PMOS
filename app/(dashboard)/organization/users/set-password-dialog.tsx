@@ -46,11 +46,9 @@ export function SetPasswordDialog({ userId, userName }: { userId: string; userNa
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           Set password
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Set password for {userName}</DialogTitle>

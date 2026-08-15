@@ -13,10 +13,29 @@ import {
 } from "@/components/ui/table";
 import { FileLink } from "@/components/shared/file-link";
 import { AttendanceDialog } from "./attendance-dialog";
-import { ATTENDANCE_STATUS_LABELS } from "@/lib/validation/attendance";
+import { AttendanceFilters } from "./attendance-filters";
+import { StatusPieChart } from "@/components/shared/status-pie-chart";
+import {
+  ATTENDANCE_STATUSES,
+  ATTENDANCE_STATUS_LABELS,
+  ATTENDANCE_STATUS_BADGE_VARIANT,
+} from "@/lib/validation/attendance";
 import type { Tables } from "@/lib/types/database.types";
 
 type UnifiedRecord = { eventName: string; eventDate: string; status: string };
+
+const ATTENDANCE_STATUS_COLORS: Record<(typeof ATTENDANCE_STATUSES)[number], string> = {
+  present: "var(--success)",
+  late: "var(--info)",
+  excused_absence: "var(--warning)",
+  unexcused_absence: "var(--destructive)",
+};
+
+function pctBadgeVariant(pct: number): "success" | "warning" | "destructive" {
+  if (pct >= 90) return "success";
+  if (pct >= 75) return "warning";
+  return "destructive";
+}
 
 function computePercentage(records: UnifiedRecord[]) {
   if (records.length === 0) return null;
@@ -24,16 +43,29 @@ function computePercentage(records: UnifiedRecord[]) {
   return Math.round((counted / records.length) * 100);
 }
 
-export default async function AttendancePage() {
+export default async function AttendancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; department?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+
+  const { view: rawView, department: departmentFilter } = await searchParams;
+  const view = rawView === "sm" || rawView === "jm" ? rawView : "all";
 
   const canRecord =
     user.role === "administrator" ||
     user.role === "pm_manager" ||
     user.role === "lcp" ||
     user.role === "vice_president";
+  const isOrgWide =
+    user.role === "administrator" || user.role === "pm_manager" || user.role === "lcp";
   const supabase = await createClient();
+
+  const { data: allDepartments } = isOrgWide
+    ? await supabase.from("departments").select("id, name").eq("is_active", true).order("name")
+    : { data: [] as { id: string; name: string }[] };
 
   const teamsQuery = supabase.from("teams").select("*, team_leader:users!teams_team_leader_id_fkey(id, full_name)");
   const { data: teams } =
@@ -44,7 +76,9 @@ export default async function AttendancePage() {
           .eq("team_leader_id", user.id)
       : user.role === "vice_president" && user.department_id
         ? await teamsQuery.eq("department_id", user.department_id)
-        : await teamsQuery;
+        : isOrgWide && departmentFilter
+          ? await teamsQuery.eq("department_id", departmentFilter)
+          : await teamsQuery;
 
   const teamIds = (teams ?? []).map((t) => t.id);
   const { data: members } =
@@ -119,6 +153,10 @@ export default async function AttendancePage() {
     .filter((t) => t.team_leader)
     .map((t) => ({ id: t.team_leader!.id, full_name: t.team_leader!.full_name, teamId: t.id }));
 
+  const allRecords = [...recordsByMember.values(), ...recordsBySm.values()].flat();
+  const statusCounts = new Map<string, number>();
+  for (const r of allRecords) statusCounts.set(r.status, (statusCounts.get(r.status) ?? 0) + 1);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -128,6 +166,31 @@ export default async function AttendancePage() {
         </div>
         {canRecord && <AttendanceDialog jmSubjects={jmSubjects} smSubjects={smSubjects} />}
       </div>
+
+      {isOrgWide && (
+        <AttendanceFilters
+          departments={allDepartments ?? []}
+          currentView={view}
+          currentDepartment={departmentFilter ?? "all"}
+        />
+      )}
+
+      {allRecords.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Status Distribution</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <StatusPieChart
+              data={ATTENDANCE_STATUSES.map((status) => ({
+                name: ATTENDANCE_STATUS_LABELS[status],
+                value: statusCounts.get(status) ?? 0,
+                color: ATTENDANCE_STATUS_COLORS[status],
+              }))}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       {user.role === "senior_manager" && (
         <Card>
@@ -154,8 +217,8 @@ export default async function AttendancePage() {
                       <TableCell className="font-medium">{r.event_name}</TableCell>
                       <TableCell>{r.event_date}</TableCell>
                       <TableCell>
-                        <Badge variant={r.status === "present" ? "default" : "outline"}>
-                          {ATTENDANCE_STATUS_LABELS[r.status]}
+                        <Badge variant={ATTENDANCE_STATUS_BADGE_VARIANT[r.status as keyof typeof ATTENDANCE_STATUS_BADGE_VARIANT]}>
+                          {ATTENDANCE_STATUS_LABELS[r.status as keyof typeof ATTENDANCE_STATUS_LABELS]}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{r.remarks ?? "—"}</TableCell>
@@ -169,7 +232,7 @@ export default async function AttendancePage() {
         </Card>
       )}
 
-      {smSubjects.length > 0 && (
+      {smSubjects.length > 0 && view !== "jm" && (
         <Card>
           <CardHeader>
             <CardTitle>Senior Manager Attendance</CardTitle>
@@ -193,7 +256,7 @@ export default async function AttendancePage() {
                     <TableRow key={sm.id}>
                       <TableCell className="font-medium">{sm.full_name}</TableCell>
                       <TableCell>
-                        {pct === null ? <Badge variant="outline">No data</Badge> : <Badge variant="secondary">{pct}%</Badge>}
+                        {pct === null ? <Badge variant="outline">No data</Badge> : <Badge variant={pctBadgeVariant(pct)}>{pct}%</Badge>}
                       </TableCell>
                       <TableCell>{smRecords.length}</TableCell>
                       <TableCell className="text-muted-foreground">
@@ -210,7 +273,7 @@ export default async function AttendancePage() {
         </Card>
       )}
 
-      {!teams || teams.length === 0 ? (
+      {view === "sm" ? null : !teams || teams.length === 0 ? (
         <Card>
           <CardContent className="p-6 text-sm text-muted-foreground">No teams found.</CardContent>
         </Card>
@@ -245,7 +308,7 @@ export default async function AttendancePage() {
                                 {pct === null ? (
                                   <Badge variant="outline">No data</Badge>
                                 ) : (
-                                  <Badge variant="secondary">{pct}%</Badge>
+                                  <Badge variant={pctBadgeVariant(pct)}>{pct}%</Badge>
                                 )}
                               </TableCell>
                               <TableCell>{memberRecords.length}</TableCell>

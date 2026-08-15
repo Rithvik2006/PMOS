@@ -15,17 +15,23 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   personalDetailsFormSchema,
   type PersonalDetailsFormValues,
+  RECRUITMENT_CYCLES,
+  PREVIOUS_ROLES,
 } from "@/lib/validation/personal-details";
 import { upsertOwnPersonalDetails } from "@/lib/actions/personal-details";
 import type { Tables } from "@/lib/types/database.types";
 
-const FIELDS: { name: keyof PersonalDetailsFormValues; label: string; type?: string }[] = [
+const TEXT_FIELDS: { name: keyof PersonalDetailsFormValues; label: string; type?: string }[] = [
   { name: "nickname", label: "Nickname" },
-  { name: "recruitment_cycle", label: "Recruitment Cycle" },
-  { name: "previous_department", label: "Previous Department" },
-  { name: "previous_role", label: "Previous Role" },
   { name: "alternate_email", label: "Alternate Email", type: "email" },
   { name: "birth_date", label: "Birth Date", type: "date" },
   { name: "tshirt_size", label: "T-Shirt Size" },
@@ -40,8 +46,10 @@ const FIELDS: { name: keyof PersonalDetailsFormValues; label: string; type?: str
 
 export function ProfileForm({
   existing,
+  departments,
 }: {
   existing: Tables<"personal_details"> | null;
+  departments: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const form = useForm<PersonalDetailsFormValues>({
@@ -78,7 +86,85 @@ export function ProfileForm({
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {FIELDS.map(({ name, label, type }) => (
+          <FormField
+            control={form.control}
+            name="recruitment_cycle"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Recruitment Cycle</FormLabel>
+                <Select value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
+                  <FormControl>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select a cycle">
+                        {(value: string | null) => value || "Select a cycle"}
+                      </SelectValue>
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {RECRUITMENT_CYCLES.map((cycle) => (
+                      <SelectItem key={cycle} value={cycle}>
+                        {cycle}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="previous_department"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Previous Department</FormLabel>
+                <Select value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
+                  <FormControl>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select a department">
+                        {(value: string | null) => value || "Select a department"}
+                      </SelectValue>
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {departments.map((d) => (
+                      <SelectItem key={d.id} value={d.name}>
+                        {d.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="previous_role"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Previous Role</FormLabel>
+                <Select value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
+                  <FormControl>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select a role">
+                        {(value: string | null) => value || "Select a role"}
+                      </SelectValue>
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {PREVIOUS_ROLES.map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {role}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          {TEXT_FIELDS.map(({ name, label, type }) => (
             <FormField
               key={name}
               control={form.control}

@@ -1,0 +1,82 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SidebarNav } from "@/components/shared/sidebar-nav";
+import { cn } from "@/lib/utils";
+import type { NavItem } from "@/lib/nav-config";
+import type { ReactNode } from "react";
+
+const STORAGE_KEY = "pmos-sidebar-collapsed";
+
+export function DashboardShell({
+  navItems,
+  departmentLabel,
+  headerRight,
+  children,
+}: {
+  navItems: NavItem[];
+  departmentLabel: string;
+  headerRight: ReactNode;
+  children: ReactNode;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (localStorage.getItem(STORAGE_KEY) === "1") setCollapsed(true);
+  }, []);
+
+  function toggle() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
+      return next;
+    });
+  }
+
+  return (
+    <div className="flex min-h-screen w-full">
+      <aside
+        className={cn(
+          "hidden shrink-0 overflow-hidden border-r bg-sidebar transition-[width] duration-200 md:flex md:flex-col",
+          collapsed ? "md:w-0 md:border-r-0" : "w-60",
+        )}
+      >
+        <div className="flex h-14 w-60 shrink-0 items-center gap-2 border-b px-4">
+          <div className="flex size-7 items-center justify-center border border-border bg-primary/10">
+            <span className="label-caps text-primary">P</span>
+          </div>
+          <div className="flex flex-col leading-none">
+            <span className="label-caps text-foreground">PMOS_Bengaluru</span>
+            <span className="font-mono text-[10px] text-muted-foreground">v1.0.0</span>
+          </div>
+        </div>
+        <div className="w-60 flex-1 overflow-y-auto p-2">
+          <SidebarNav items={navItems} />
+        </div>
+        <div className="label-caps w-60 border-t p-3 text-muted-foreground">{departmentLabel}</div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-4 md:px-6">
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggle}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="hidden md:inline-flex"
+            >
+              {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+            </Button>
+            <span className="label-caps text-foreground md:hidden">PMOS</span>
+            <span className="label-caps hidden text-muted-foreground md:block">SYS.STATUS: OPERATIONAL</span>
+          </div>
+          <div className="flex items-center gap-2">{headerRight}</div>
+        </header>
+        <main className="bg-dot-grid flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}

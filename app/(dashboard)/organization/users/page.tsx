@@ -12,8 +12,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CreateUserDialog } from "./create-user-dialog";
+import { EditUserDialog } from "./edit-user-dialog";
 import { ToggleUserActiveButton } from "./toggle-user-active-button";
 import { SetPasswordDialog } from "./set-password-dialog";
+import { DeleteUserButton } from "./delete-user-button";
 import { ROLE_LABEL } from "@/lib/nav-config";
 
 export default async function UsersPage() {
@@ -80,8 +82,10 @@ export default async function UsersPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="flex justify-end gap-1">
+                      <EditUserDialog targetUser={u} departments={departments ?? []} />
                       <SetPasswordDialog userId={u.id} userName={u.full_name} />
                       <ToggleUserActiveButton id={u.id} isActive={u.is_active} />
+                      <DeleteUserButton id={u.id} fullName={u.full_name} />
                     </TableCell>
                   </TableRow>
                 ))}

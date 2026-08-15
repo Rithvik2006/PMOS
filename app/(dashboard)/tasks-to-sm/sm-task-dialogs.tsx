@@ -70,11 +70,9 @@ export function AddSmTaskDialog({ seniorManagerId }: { seniorManagerId: string }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="outline" size="sm">
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>
           + Task
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Assign a task</DialogTitle>

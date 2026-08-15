@@ -141,9 +141,7 @@ export function AddTeamMemberDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button>Add Junior Manager</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>Add Junior Manager</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add Junior Manager</DialogTitle>
@@ -189,11 +187,9 @@ export function EditTeamMemberDialog({ member }: { member: Tables<"team_members"
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           Edit
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit {member.full_name}</DialogTitle>

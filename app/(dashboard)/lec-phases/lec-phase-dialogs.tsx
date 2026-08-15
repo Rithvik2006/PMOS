@@ -188,9 +188,7 @@ export function CreateLecPhaseDialog({ departments }: { departments: Tables<"dep
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button>New LEC phase</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>New LEC phase</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create LEC phase</DialogTitle>
@@ -245,11 +243,9 @@ export function EditLecPhaseDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           Edit
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit {phase.phase_name}</DialogTitle>

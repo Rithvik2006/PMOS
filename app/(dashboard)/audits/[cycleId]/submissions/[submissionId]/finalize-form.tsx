@@ -49,7 +49,7 @@ export function FinalizeForm({
     return (
       <div className="space-y-1 text-sm">
         <p>
-          Final result: <Badge variant={result.final_result === "pass" ? "default" : "destructive"}>
+          Final result: <Badge variant={result.final_result === "pass" ? "success" : "destructive"}>
             {result.final_result}
           </Badge>
         </p>

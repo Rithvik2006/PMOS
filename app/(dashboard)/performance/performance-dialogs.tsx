@@ -63,9 +63,7 @@ export function AddCustomParameterDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="outline">Add custom parameter</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" />}>Add custom parameter</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add a custom performance parameter</DialogTitle>
@@ -147,13 +145,11 @@ export function RecordPerformanceDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           {current && (current.target !== null || current.achieved !== null)
             ? `${current.target ?? "—"} / ${current.achieved ?? "—"}`
             : "Set"}
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -241,11 +237,9 @@ export function AddWeeklyTaskDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           + Task
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add weekly task</DialogTitle>

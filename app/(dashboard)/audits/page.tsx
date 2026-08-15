@@ -15,9 +15,9 @@ import {
 import { formatPeriod } from "@/lib/period";
 import { CreateAuditCycleDialog } from "./audit-cycle-dialogs";
 
-const STATUS_VARIANT: Record<string, "default" | "outline" | "secondary"> = {
+const STATUS_VARIANT: Record<string, "success" | "outline" | "secondary"> = {
   draft: "outline",
-  active: "default",
+  active: "success",
   closed: "secondary",
 };
 
@@ -120,8 +120,8 @@ export default async function AuditsPage() {
                           <TableCell>
                             {c.submitted}/{c.totalTeams}
                           </TableCell>
-                          <TableCell>{c.pass}</TableCell>
-                          <TableCell>{c.fail}</TableCell>
+                          <TableCell className="text-success font-medium">{c.pass}</TableCell>
+                          <TableCell className="text-destructive font-medium">{c.fail}</TableCell>
                         </>
                       )}
                     </TableRow>

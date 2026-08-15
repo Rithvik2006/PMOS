@@ -63,11 +63,9 @@ export function BulkReleaseButtons({
   return (
     <div className="flex flex-wrap gap-2">
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger>
-          <Button variant="outline" disabled={isPending || eligibleInitialCount === 0}>
+        <DialogTrigger render={<Button variant="outline" disabled={isPending || eligibleInitialCount === 0} />}>
             Release initial results to all ({eligibleInitialCount})
-          </Button>
-        </DialogTrigger>
+          </DialogTrigger>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Release initial results & open correction window</DialogTitle>

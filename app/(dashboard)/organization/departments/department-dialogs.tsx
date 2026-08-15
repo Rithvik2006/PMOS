@@ -25,7 +25,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { departmentFormSchema, type DepartmentFormValues } from "@/lib/validation/department";
-import { createDepartment, renameDepartment, setDepartmentActive } from "@/lib/actions/departments";
+import { createDepartment, renameDepartment, setDepartmentActive, deleteDepartment } from "@/lib/actions/departments";
 import type { Tables } from "@/lib/types/database.types";
 
 export function CreateDepartmentDialog() {
@@ -50,9 +50,7 @@ export function CreateDepartmentDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button>New department</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button />}>New department</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create department</DialogTitle>
@@ -109,11 +107,9 @@ export function RenameDepartmentDialog({ department }: { department: Tables<"dep
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button variant="ghost" size="sm">
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
           Rename
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Rename department</DialogTitle>
@@ -169,6 +165,31 @@ export function ToggleDepartmentActiveButton({
   return (
     <Button variant="ghost" size="sm" onClick={handleClick} disabled={isPending}>
       {department.is_active ? "Archive" : "Restore"}
+    </Button>
+  );
+}
+
+export function DeleteDepartmentButton({ department }: { department: Tables<"departments"> }) {
+  const router = useRouter();
+  const [isPending, setIsPending] = useState(false);
+
+  async function handleClick() {
+    if (!window.confirm(`Permanently delete "${department.name}"? This cannot be undone.`)) return;
+    setIsPending(true);
+    try {
+      await deleteDepartment(department.id);
+      toast.success("Department deleted");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to delete department");
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <Button variant="destructive" size="sm" onClick={handleClick} disabled={isPending}>
+      Delete
     </Button>
   );
 }

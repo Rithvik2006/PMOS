@@ -16,6 +16,13 @@ import { ReviewForm } from "./review-form";
 import { FinalizeForm } from "./finalize-form";
 import type { Json } from "@/lib/types/database.types";
 
+const SUBMISSION_STATUS_VARIANT: Record<string, "success" | "outline" | "warning" | "destructive"> = {
+  not_submitted: "outline",
+  submitted: "success",
+  correction_required: "destructive",
+  resubmitted: "warning",
+};
+
 export default async function AuditSubmissionReviewPage({
   params,
 }: {
@@ -91,7 +98,9 @@ export default async function AuditSubmissionReviewPage({
         <p className="text-muted-foreground">
           {submission.department?.name} · {submission.team_leader?.email}
         </p>
-        <Badge className="mt-2">{submission.status}</Badge>
+        <Badge className="mt-2" variant={SUBMISSION_STATUS_VARIANT[submission.status] ?? "outline"}>
+          {submission.status}
+        </Badge>
       </div>
 
       <Card>
@@ -105,7 +114,7 @@ export default async function AuditSubmissionReviewPage({
               <div key={key}>
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="flex items-center gap-2">
-                    <span className={completion[key] ? "text-green-600 dark:text-green-400" : "text-destructive"}>
+                    <span className={completion[key] ? "text-success" : "text-destructive"}>
                       {completion[key] ? "✓" : "✗"}
                     </span>
                     {AUDIT_MODULE_LABELS[key]}
@@ -118,7 +127,7 @@ export default async function AuditSubmissionReviewPage({
                     {members.map((m) => (
                       <div key={m.memberId} className="flex items-center justify-between gap-2 text-sm">
                         <span className="flex items-center gap-2">
-                          <span className={m.updatedAt ? "text-green-600 dark:text-green-400" : "text-destructive"}>
+                          <span className={m.updatedAt ? "text-success" : "text-destructive"}>
                             {m.updatedAt ? "✓" : "✗"}
                           </span>
                           {m.memberName}
