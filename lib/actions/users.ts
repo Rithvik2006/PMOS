@@ -151,26 +151,25 @@ export async function setUserPassword(values: unknown) {
   return { success: true };
 }
 
-// Hard-deletes a user: the public.users row first (RESTRICT foreign keys
-// mean this only succeeds if the user has no history — activity logs,
-// submissions, records they created, etc.), then their Supabase Auth
-// login. For anyone with real history, disable them instead.
+// Hard-deletes a user: the public.users row (which cascades to everything
+// tied to them — attendance, PDPs, performance, audit history, activity log
+// entries, teams they lead and everything under those teams, etc. — see the
+// cascade_delete_users_and_departments migration), then their Supabase Auth
+// login. Uses the service-role client since the cascade fans out across
+// dozens of tables whose own DELETE policies don't all cover every role
+// this action is authorized for (e.g. LCP) — the requireRole check above is
+// the real authorization gate, not per-table RLS.
 export async function deleteUser(id: string) {
   const actor = await requireRole("administrator", "lcp", "pm_manager");
-
-  const supabase = await createClient();
-  const { data: before } = await supabase.from("users").select("*").eq("id", id).single();
-  if (!before) throw new Error("User not found");
-
-  const { error } = await supabase.from("users").delete().eq("id", id);
-  if (error) {
-    if (error.code === "23503") {
-      throw new Error("This user has existing records (submissions, logs, etc.) — disable them instead.");
-    }
-    throw new Error(error.message);
-  }
+  if (id === actor.id) throw new Error("You can't delete your own account.");
 
   const admin = createAdminClient();
+  const { data: before } = await admin.from("users").select("*").eq("id", id).single();
+  if (!before) throw new Error("User not found");
+
+  const { error } = await admin.from("users").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
   await admin.auth.admin.deleteUser(id);
 
   await logActivity({

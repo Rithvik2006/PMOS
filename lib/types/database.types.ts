@@ -656,9 +656,9 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          department_type: Database["public"]["Enums"]["department_category"]
           id: string
           is_active: boolean
-          is_people_management: boolean
           name: string
           updated_at: string
           updated_by: string | null
@@ -666,9 +666,9 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          department_type?: Database["public"]["Enums"]["department_category"]
           id?: string
           is_active?: boolean
-          is_people_management?: boolean
           name: string
           updated_at?: string
           updated_by?: string | null
@@ -676,9 +676,9 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          department_type?: Database["public"]["Enums"]["department_category"]
           id?: string
           is_active?: boolean
-          is_people_management?: boolean
           name?: string
           updated_at?: string
           updated_by?: string | null
@@ -954,7 +954,7 @@ export type Database = {
           id: string
           is_active: boolean
           problem: string | null
-          submitted_by: string
+          submitted_by: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -971,7 +971,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           problem?: string | null
-          submitted_by: string
+          submitted_by?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -988,7 +988,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           problem?: string | null
-          submitted_by?: string
+          submitted_by?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -1840,7 +1840,7 @@ export type Database = {
       }
       sm_tasks: {
         Row: {
-          assigned_by: string
+          assigned_by: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -1853,7 +1853,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
-          assigned_by: string
+          assigned_by?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1866,7 +1866,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          assigned_by?: string
+          assigned_by?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1912,7 +1912,7 @@ export type Database = {
       sm_tva_records: {
         Row: {
           achieved: number | null
-          assigned_by: string
+          assigned_by: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -1926,7 +1926,7 @@ export type Database = {
         }
         Insert: {
           achieved?: number | null
-          assigned_by: string
+          assigned_by?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1940,7 +1940,7 @@ export type Database = {
         }
         Update: {
           achieved?: number | null
-          assigned_by?: string
+          assigned_by?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1988,7 +1988,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
-          issued_by: string
+          issued_by: string | null
           reason: string
           team_member_id: string | null
           updated_at: string
@@ -1999,7 +1999,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
-          issued_by: string
+          issued_by?: string | null
           reason: string
           team_member_id?: string | null
           updated_at?: string
@@ -2010,7 +2010,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
-          issued_by?: string
+          issued_by?: string | null
           reason?: string
           team_member_id?: string | null
           updated_at?: string
@@ -2580,7 +2580,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      export_cascade_related: {
+        Args: { p_id: string; p_table: string }
+        Returns: Json
+      }
     }
     Enums: {
       attendance_status_enum: "present" | "absent" | "excused"
@@ -2599,6 +2602,7 @@ export type Database = {
         | "submitted"
         | "correction_required"
         | "resubmitted"
+      department_category: "front_office" | "back_office" | "people_management"
       ixp_interest_enum: "yes" | "maybe" | "no"
       ixp_program_enum: "ogv" | "ogt"
       meeting_attendance_status_enum:
@@ -2762,6 +2766,7 @@ export const Constants = {
         "correction_required",
         "resubmitted",
       ],
+      department_category: ["front_office", "back_office", "people_management"],
       ixp_interest_enum: ["yes", "maybe", "no"],
       ixp_program_enum: ["ogv", "ogt"],
       meeting_attendance_status_enum: [

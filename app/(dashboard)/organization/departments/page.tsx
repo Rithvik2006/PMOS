@@ -17,6 +17,7 @@ import {
   ToggleDepartmentActiveButton,
   DeleteDepartmentButton,
 } from "./department-dialogs";
+import { DEPARTMENT_TYPE_LABELS } from "@/lib/validation/department";
 
 export default async function DepartmentsPage() {
   const user = await getCurrentUser();
@@ -67,11 +68,7 @@ export default async function DepartmentsPage() {
                   <TableRow key={dept.id}>
                     <TableCell className="font-medium">{dept.name}</TableCell>
                     <TableCell>
-                      {dept.is_people_management ? (
-                        <Badge variant="secondary">People Management</Badge>
-                      ) : (
-                        <span className="text-muted-foreground">Functional</span>
-                      )}
+                      <Badge variant="secondary">{DEPARTMENT_TYPE_LABELS[dept.department_type]}</Badge>
                     </TableCell>
                     <TableCell>
                       <Badge variant={dept.is_active ? "default" : "outline"}>

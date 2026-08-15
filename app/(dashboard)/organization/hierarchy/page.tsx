@@ -25,15 +25,18 @@ export default async function HierarchyPage() {
 
   const supabase = await createClient();
 
-  const [{ data: seniorManagers }, { data: hierarchyRows }] = await Promise.all([
-    supabase
-      .from("users")
-      .select("*, department:departments!users_department_id_fkey(name)")
-      .eq("role", "senior_manager")
-      .eq("is_active", true)
-      .order("full_name"),
-    supabase.from("hierarchy").select("*, reports_to:users!hierarchy_reports_to_id_fkey(full_name)").is("effective_to", null),
-  ]);
+  const [{ data: seniorManagers }, { data: hierarchyRows }, { data: pmManagers }, { data: peopleManagementDept }] =
+    await Promise.all([
+      supabase
+        .from("users")
+        .select("*, department:departments!users_department_id_fkey(name)")
+        .eq("role", "senior_manager")
+        .eq("is_active", true)
+        .order("full_name"),
+      supabase.from("hierarchy").select("*, reports_to:users!hierarchy_reports_to_id_fkey(full_name)").is("effective_to", null),
+      supabase.from("users").select("id, full_name").eq("role", "pm_manager").eq("is_active", true).order("full_name"),
+      supabase.from("departments").select("id").eq("department_type", "people_management").maybeSingle(),
+    ]);
 
   const { data: vicePresidents } = await supabase
     .from("users")
@@ -74,13 +77,30 @@ export default async function HierarchyPage() {
     };
   }
 
-  const vpBranches = (vicePresidents ?? []).map((vp) => ({
-    id: vp.id,
-    full_name: vp.full_name,
-    seniorManagers: (seniorManagers ?? [])
-      .filter((sm) => currentReportsTo.get(sm.id)?.reports_to_id === vp.id)
-      .map(smBranch),
+  // PM Managers sit at the same tier as Senior Managers, but specifically
+  // under the VP of People Management — they don't lead a team_members
+  // roster, so they're rendered as leaf branches with no Junior Managers.
+  const pmBranches = (pmManagers ?? []).map((pm) => ({
+    id: pm.id,
+    full_name: pm.full_name,
+    departmentName: peopleManagementDept ? "People Management" : null,
+    juniorManagers: [] as { id: string; full_name: string }[],
   }));
+
+  const vpBranches = (vicePresidents ?? []).map((vp) => {
+    const isPeopleManagementVp =
+      !!vp.department_id && !!peopleManagementDept && vp.department_id === peopleManagementDept.id;
+    return {
+      id: vp.id,
+      full_name: vp.full_name,
+      seniorManagers: [
+        ...(isPeopleManagementVp ? pmBranches : []),
+        ...(seniorManagers ?? [])
+          .filter((sm) => currentReportsTo.get(sm.id)?.reports_to_id === vp.id)
+          .map(smBranch),
+      ],
+    };
+  });
   const unassignedSms = (seniorManagers ?? [])
     .filter((sm) => !currentReportsTo.get(sm.id)?.reports_to_id)
     .map(smBranch);

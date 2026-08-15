@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { departmentFormSchema } from "@/lib/validation/department";
@@ -13,7 +14,7 @@ export async function createDepartment(values: unknown) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("departments")
-    .insert({ name: parsed.name, is_people_management: parsed.is_people_management })
+    .insert({ name: parsed.name, department_type: parsed.department_type })
     .select()
     .single();
 
@@ -31,16 +32,16 @@ export async function createDepartment(values: unknown) {
   return data;
 }
 
-export async function renameDepartment(id: string, name: string) {
+export async function renameDepartment(id: string, values: unknown) {
   const actor = await requireRole("administrator", "lcp", "pm_manager");
-  const parsed = departmentFormSchema.pick({ name: true }).parse({ name });
+  const parsed = departmentFormSchema.parse(values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("departments").select("*").eq("id", id).single();
 
   const { data, error } = await supabase
     .from("departments")
-    .update({ name: parsed.name })
+    .update({ name: parsed.name, department_type: parsed.department_type })
     .eq("id", id)
     .select()
     .single();
@@ -60,23 +61,25 @@ export async function renameDepartment(id: string, name: string) {
   return data;
 }
 
-// Hard-deletes a department. Only succeeds if nothing references it
-// (teams, users, activity logs, etc. all use RESTRICT foreign keys) — for
-// any department that's actually been used, archive it instead.
+// Hard-deletes a department, cascading to everything scoped under it —
+// every user in it, and everything tied to those users in turn (teams,
+// attendance, PDPs, performance, audit history, activity log entries,
+// etc. — see the cascade_delete_users_and_departments migration). Uses the
+// service-role client for the same reason as deleteUser(): the cascade
+// fans out across tables whose own DELETE policies don't all cover every
+// role this action is authorized for.
 export async function deleteDepartment(id: string) {
   const actor = await requireRole("administrator", "lcp", "pm_manager");
+  if (id === actor.department_id) {
+    throw new Error("You can't delete your own department — it would delete your account along with it.");
+  }
 
-  const supabase = await createClient();
-  const { data: before } = await supabase.from("departments").select("*").eq("id", id).single();
+  const admin = createAdminClient();
+  const { data: before } = await admin.from("departments").select("*").eq("id", id).single();
   if (!before) throw new Error("Department not found");
 
-  const { error } = await supabase.from("departments").delete().eq("id", id);
-  if (error) {
-    if (error.code === "23503") {
-      throw new Error("This department is still in use (teams, users, or records reference it) — archive it instead.");
-    }
-    throw new Error(error.message);
-  }
+  const { error } = await admin.from("departments").delete().eq("id", id);
+  if (error) throw new Error(error.message);
 
   await logActivity({
     actor,
