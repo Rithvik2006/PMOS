@@ -1,0 +1,13 @@
+// Shared helpers for the monthly-versioning pattern used by
+// membership_status, leadership_tracking, etc. — period is always
+// stored as the first-of-month date.
+
+export function currentPeriod(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+export function formatPeriod(period: string): string {
+  const date = new Date(period + "T00:00:00");
+  return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+}

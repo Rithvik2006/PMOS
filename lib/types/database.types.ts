@@ -1,0 +1,2580 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.15"
+  }
+  public: {
+    Tables: {
+      activity_logs: {
+        Row: {
+          action: string
+          actor_role: Database["public"]["Enums"]["user_role"] | null
+          actor_user_id: string | null
+          created_at: string
+          department_id: string | null
+          id: string
+          module: string
+          new_value: Json | null
+          previous_value: Json | null
+          reason: string | null
+          record_id: string | null
+          team_leader_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_role?: Database["public"]["Enums"]["user_role"] | null
+          actor_user_id?: string | null
+          created_at?: string
+          department_id?: string | null
+          id?: string
+          module: string
+          new_value?: Json | null
+          previous_value?: Json | null
+          reason?: string | null
+          record_id?: string | null
+          team_leader_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_role?: Database["public"]["Enums"]["user_role"] | null
+          actor_user_id?: string | null
+          created_at?: string
+          department_id?: string | null
+          id?: string
+          module?: string
+          new_value?: Json | null
+          previous_value?: Json | null
+          reason?: string | null
+          record_id?: string | null
+          team_leader_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_logs_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_logs_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_logs_team_leader_id_fkey"
+            columns: ["team_leader_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          event_date: string
+          event_name: string
+          file_url: string | null
+          id: string
+          remarks: string | null
+          status: Database["public"]["Enums"]["meeting_attendance_status_enum"]
+          team_member_id: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          event_date: string
+          event_name: string
+          file_url?: string | null
+          id?: string
+          remarks?: string | null
+          status: Database["public"]["Enums"]["meeting_attendance_status_enum"]
+          team_member_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          event_date?: string
+          event_name?: string
+          file_url?: string | null
+          id?: string
+          remarks?: string | null
+          status?: Database["public"]["Enums"]["meeting_attendance_status_enum"]
+          team_member_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_cycles: {
+        Row: {
+          correction_window_end: string | null
+          correction_window_start: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          name: string
+          period: string
+          start_date: string
+          status: Database["public"]["Enums"]["audit_cycle_status_enum"]
+          submission_deadline: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          correction_window_end?: string | null
+          correction_window_start?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          name: string
+          period: string
+          start_date: string
+          status?: Database["public"]["Enums"]["audit_cycle_status_enum"]
+          submission_deadline: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          correction_window_end?: string | null
+          correction_window_start?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+          period?: string
+          start_date?: string
+          status?: Database["public"]["Enums"]["audit_cycle_status_enum"]
+          submission_deadline?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_cycles_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_cycles_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_questions: {
+        Row: {
+          audit_cycle_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_required: boolean
+          options: Json | null
+          question_order: number
+          question_text: string
+          question_type: Database["public"]["Enums"]["audit_question_type_enum"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          audit_cycle_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_required?: boolean
+          options?: Json | null
+          question_order?: number
+          question_text: string
+          question_type: Database["public"]["Enums"]["audit_question_type_enum"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          audit_cycle_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_required?: boolean
+          options?: Json | null
+          question_order?: number
+          question_text?: string
+          question_type?: Database["public"]["Enums"]["audit_question_type_enum"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_questions_audit_cycle_id_fkey"
+            columns: ["audit_cycle_id"]
+            isOneToOne: false
+            referencedRelation: "audit_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_questions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_questions_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_requirements: {
+        Row: {
+          audit_cycle_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          module_key: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          audit_cycle_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          module_key: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          audit_cycle_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          module_key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_requirements_audit_cycle_id_fkey"
+            columns: ["audit_cycle_id"]
+            isOneToOne: false
+            referencedRelation: "audit_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_requirements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_requirements_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_results: {
+        Row: {
+          audit_submission_id: string
+          correction_window_end: string | null
+          correction_window_start: string | null
+          corrections_submitted: boolean
+          created_at: string
+          created_by: string | null
+          final_remarks: string | null
+          final_result: Database["public"]["Enums"]["audit_result_enum"] | null
+          finalized_at: string | null
+          finalized_by: string | null
+          id: string
+          initial_released_at: string | null
+          initial_released_by: string | null
+          initial_remarks: string | null
+          initial_result:
+            | Database["public"]["Enums"]["audit_result_enum"]
+            | null
+          initial_reviewed_at: string | null
+          initial_reviewed_by: string | null
+          is_released: boolean
+          released_at: string | null
+          released_by: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          audit_submission_id: string
+          correction_window_end?: string | null
+          correction_window_start?: string | null
+          corrections_submitted?: boolean
+          created_at?: string
+          created_by?: string | null
+          final_remarks?: string | null
+          final_result?: Database["public"]["Enums"]["audit_result_enum"] | null
+          finalized_at?: string | null
+          finalized_by?: string | null
+          id?: string
+          initial_released_at?: string | null
+          initial_released_by?: string | null
+          initial_remarks?: string | null
+          initial_result?:
+            | Database["public"]["Enums"]["audit_result_enum"]
+            | null
+          initial_reviewed_at?: string | null
+          initial_reviewed_by?: string | null
+          is_released?: boolean
+          released_at?: string | null
+          released_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          audit_submission_id?: string
+          correction_window_end?: string | null
+          correction_window_start?: string | null
+          corrections_submitted?: boolean
+          created_at?: string
+          created_by?: string | null
+          final_remarks?: string | null
+          final_result?: Database["public"]["Enums"]["audit_result_enum"] | null
+          finalized_at?: string | null
+          finalized_by?: string | null
+          id?: string
+          initial_released_at?: string | null
+          initial_released_by?: string | null
+          initial_remarks?: string | null
+          initial_result?:
+            | Database["public"]["Enums"]["audit_result_enum"]
+            | null
+          initial_reviewed_at?: string | null
+          initial_reviewed_by?: string | null
+          is_released?: boolean
+          released_at?: string | null
+          released_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_results_audit_submission_id_fkey"
+            columns: ["audit_submission_id"]
+            isOneToOne: true
+            referencedRelation: "audit_submissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_results_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_results_finalized_by_fkey"
+            columns: ["finalized_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_results_initial_released_by_fkey"
+            columns: ["initial_released_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_results_initial_reviewed_by_fkey"
+            columns: ["initial_reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_results_released_by_fkey"
+            columns: ["released_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_results_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_submission_versions: {
+        Row: {
+          answers: Json
+          audit_submission_id: string
+          id: string
+          submitted_at: string
+          submitted_by: string | null
+          version_number: number
+        }
+        Insert: {
+          answers?: Json
+          audit_submission_id: string
+          id?: string
+          submitted_at?: string
+          submitted_by?: string | null
+          version_number: number
+        }
+        Update: {
+          answers?: Json
+          audit_submission_id?: string
+          id?: string
+          submitted_at?: string
+          submitted_by?: string | null
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_submission_versions_audit_submission_id_fkey"
+            columns: ["audit_submission_id"]
+            isOneToOne: false
+            referencedRelation: "audit_submissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_submission_versions_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_submissions: {
+        Row: {
+          audit_cycle_id: string
+          created_at: string
+          created_by: string | null
+          current_version_id: string | null
+          department_id: string
+          id: string
+          status: Database["public"]["Enums"]["audit_submission_status_enum"]
+          team_leader_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          audit_cycle_id: string
+          created_at?: string
+          created_by?: string | null
+          current_version_id?: string | null
+          department_id: string
+          id?: string
+          status?: Database["public"]["Enums"]["audit_submission_status_enum"]
+          team_leader_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          audit_cycle_id?: string
+          created_at?: string
+          created_by?: string | null
+          current_version_id?: string | null
+          department_id?: string
+          id?: string
+          status?: Database["public"]["Enums"]["audit_submission_status_enum"]
+          team_leader_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_submissions_audit_cycle_id_fkey"
+            columns: ["audit_cycle_id"]
+            isOneToOne: false
+            referencedRelation: "audit_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_submissions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_submissions_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_submissions_team_leader_id_fkey"
+            columns: ["team_leader_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_submissions_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_audit_submissions_current_version"
+            columns: ["current_version_id"]
+            isOneToOne: false
+            referencedRelation: "audit_submission_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      departments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          is_people_management: boolean
+          name: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_people_management?: boolean
+          name: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_people_management?: boolean
+          name?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_departments_created_by"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_departments_updated_by"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      engagement_attendance: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          engagement_meeting_id: string
+          id: string
+          status: Database["public"]["Enums"]["meeting_attendance_status_enum"]
+          team_member_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          engagement_meeting_id: string
+          id?: string
+          status?: Database["public"]["Enums"]["meeting_attendance_status_enum"]
+          team_member_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          engagement_meeting_id?: string
+          id?: string
+          status?: Database["public"]["Enums"]["meeting_attendance_status_enum"]
+          team_member_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "engagement_attendance_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engagement_attendance_engagement_meeting_id_fkey"
+            columns: ["engagement_meeting_id"]
+            isOneToOne: false
+            referencedRelation: "engagement_meetings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engagement_attendance_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engagement_attendance_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      engagement_meeting_screenshots: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          engagement_meeting_id: string
+          file_order: number
+          file_url: string
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          engagement_meeting_id: string
+          file_order?: number
+          file_url: string
+          id?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          engagement_meeting_id?: string
+          file_order?: number
+          file_url?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "engagement_meeting_screenshots_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engagement_meeting_screenshots_engagement_meeting_id_fkey"
+            columns: ["engagement_meeting_id"]
+            isOneToOne: false
+            referencedRelation: "engagement_meetings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      engagement_meetings: {
+        Row: {
+          agenda: string | null
+          agenda_image_url: string | null
+          created_at: string
+          created_by: string | null
+          engagement_type: string | null
+          id: string
+          meeting_date: string
+          meeting_time: string | null
+          mom_url: string | null
+          presentation_url: string | null
+          qualitative_feedback: string | null
+          team_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          agenda?: string | null
+          agenda_image_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          engagement_type?: string | null
+          id?: string
+          meeting_date: string
+          meeting_time?: string | null
+          mom_url?: string | null
+          presentation_url?: string | null
+          qualitative_feedback?: string | null
+          team_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          agenda?: string | null
+          agenda_image_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          engagement_type?: string | null
+          id?: string
+          meeting_date?: string
+          meeting_time?: string | null
+          mom_url?: string | null
+          presentation_url?: string | null
+          qualitative_feedback?: string | null
+          team_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "engagement_meetings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engagement_meetings_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engagement_meetings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      file_uploads: {
+        Row: {
+          bucket: string
+          created_at: string
+          id: string
+          is_active: boolean
+          mime_type: string | null
+          module: string | null
+          original_filename: string
+          record_id: string | null
+          size_bytes: number | null
+          storage_path: string
+          updated_at: string
+          updated_by: string | null
+          uploaded_by: string | null
+        }
+        Insert: {
+          bucket: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          mime_type?: string | null
+          module?: string | null
+          original_filename: string
+          record_id?: string | null
+          size_bytes?: number | null
+          storage_path: string
+          updated_at?: string
+          updated_by?: string | null
+          uploaded_by?: string | null
+        }
+        Update: {
+          bucket?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          mime_type?: string | null
+          module?: string | null
+          original_filename?: string
+          record_id?: string | null
+          size_bytes?: number | null
+          storage_path?: string
+          updated_at?: string
+          updated_by?: string | null
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "file_uploads_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "file_uploads_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gcp_entries: {
+        Row: {
+          about: string | null
+          additional_info: string | null
+          created_at: string
+          created_by: string | null
+          department_id: string
+          drive_link: string | null
+          explanation: string | null
+          gcp_date: string
+          gcp_name: string
+          id: string
+          is_active: boolean
+          problem: string | null
+          submitted_by: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          about?: string | null
+          additional_info?: string | null
+          created_at?: string
+          created_by?: string | null
+          department_id: string
+          drive_link?: string | null
+          explanation?: string | null
+          gcp_date?: string
+          gcp_name: string
+          id?: string
+          is_active?: boolean
+          problem?: string | null
+          submitted_by: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          about?: string | null
+          additional_info?: string | null
+          created_at?: string
+          created_by?: string | null
+          department_id?: string
+          drive_link?: string | null
+          explanation?: string | null
+          gcp_date?: string
+          gcp_name?: string
+          id?: string
+          is_active?: boolean
+          problem?: string | null
+          submitted_by?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gcp_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gcp_entries_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gcp_entries_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gcp_entries_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hierarchy: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          department_id: string
+          effective_from: string
+          effective_to: string | null
+          id: string
+          reports_to_id: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          department_id: string
+          effective_from?: string
+          effective_to?: string | null
+          id?: string
+          reports_to_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          department_id?: string
+          effective_from?: string
+          effective_to?: string | null
+          id?: string
+          reports_to_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hierarchy_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hierarchy_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hierarchy_reports_to_id_fkey"
+            columns: ["reports_to_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hierarchy_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hierarchy_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ixp_tracking: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          interest: Database["public"]["Enums"]["ixp_interest_enum"]
+          program_type: Database["public"]["Enums"]["ixp_program_enum"] | null
+          team_member_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          interest?: Database["public"]["Enums"]["ixp_interest_enum"]
+          program_type?: Database["public"]["Enums"]["ixp_program_enum"] | null
+          team_member_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          interest?: Database["public"]["Enums"]["ixp_interest_enum"]
+          program_type?: Database["public"]["Enums"]["ixp_program_enum"] | null
+          team_member_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ixp_tracking_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ixp_tracking_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: true
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ixp_tracking_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leadership_tracking: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          period: string
+          remarks: string
+          stage: number
+          team_member_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period: string
+          remarks: string
+          stage: number
+          team_member_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period?: string
+          remarks?: string
+          stage?: number
+          team_member_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leadership_tracking_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leadership_tracking_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leadership_tracking_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lec_implementation: {
+        Row: {
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          is_completed: boolean
+          lec_phase_id: string
+          team_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_completed?: boolean
+          lec_phase_id: string
+          team_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_completed?: boolean
+          lec_phase_id?: string
+          team_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lec_implementation_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lec_implementation_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lec_implementation_lec_phase_id_fkey"
+            columns: ["lec_phase_id"]
+            isOneToOne: false
+            referencedRelation: "lec_phases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lec_implementation_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lec_implementation_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lec_phases: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          department_id: string
+          id: string
+          instructions: string | null
+          is_active: boolean
+          phase_name: string
+          phase_order: number
+          resources: string | null
+          tl_gb_instructions: string | null
+          updated_at: string
+          updated_by: string | null
+          vp_mb_instructions: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          department_id: string
+          id?: string
+          instructions?: string | null
+          is_active?: boolean
+          phase_name: string
+          phase_order?: number
+          resources?: string | null
+          tl_gb_instructions?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vp_mb_instructions?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          department_id?: string
+          id?: string
+          instructions?: string | null
+          is_active?: boolean
+          phase_name?: string
+          phase_order?: number
+          resources?: string | null
+          tl_gb_instructions?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vp_mb_instructions?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lec_phases_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lec_phases_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lec_phases_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      membership_status: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          period: string
+          remarks: string
+          status: Database["public"]["Enums"]["membership_status_matrix_enum"]
+          team_member_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period: string
+          remarks: string
+          status?: Database["public"]["Enums"]["membership_status_matrix_enum"]
+          team_member_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period?: string
+          remarks?: string
+          status?: Database["public"]["Enums"]["membership_status_matrix_enum"]
+          team_member_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membership_status_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_status_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_status_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          channel: Database["public"]["Enums"]["notification_channel"]
+          created_at: string
+          created_by: string | null
+          id: string
+          is_read: boolean
+          link_url: string | null
+          read_at: string | null
+          recipient_user_id: string
+          title: string
+        }
+        Insert: {
+          body?: string | null
+          channel?: Database["public"]["Enums"]["notification_channel"]
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_read?: boolean
+          link_url?: string | null
+          read_at?: string | null
+          recipient_user_id: string
+          title: string
+        }
+        Update: {
+          body?: string | null
+          channel?: Database["public"]["Enums"]["notification_channel"]
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_read?: boolean
+          link_url?: string | null
+          read_at?: string | null
+          recipient_user_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_recipient_user_id_fkey"
+            columns: ["recipient_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      performance_parameters: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          department_id: string
+          id: string
+          is_active: boolean
+          parameter_name: string
+          team_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          department_id: string
+          id?: string
+          is_active?: boolean
+          parameter_name: string
+          team_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          department_id?: string
+          id?: string
+          is_active?: boolean
+          parameter_name?: string
+          team_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_parameters_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_parameters_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_parameters_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_parameters_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      performance_records: {
+        Row: {
+          achieved: number | null
+          created_at: string
+          created_by: string | null
+          id: string
+          parameter_id: string
+          target: number | null
+          team_member_id: string
+          updated_at: string
+          updated_by: string | null
+          week_start_date: string
+        }
+        Insert: {
+          achieved?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          parameter_id: string
+          target?: number | null
+          team_member_id: string
+          updated_at?: string
+          updated_by?: string | null
+          week_start_date: string
+        }
+        Update: {
+          achieved?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          parameter_id?: string
+          target?: number | null
+          team_member_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          week_start_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_records_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_records_parameter_id_fkey"
+            columns: ["parameter_id"]
+            isOneToOne: false
+            referencedRelation: "performance_parameters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_records_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_records_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      personal_details: {
+        Row: {
+          alternate_email: string | null
+          area_of_study: string | null
+          birth_date: string | null
+          college: string | null
+          conferences_attended: string | null
+          countries_visited: string | null
+          created_at: string
+          created_by: string | null
+          exchange: string | null
+          extra: Json
+          id: string
+          instagram: string | null
+          nickname: string | null
+          previous_department: string | null
+          previous_role: string | null
+          recruitment_cycle: string | null
+          team_member_id: string | null
+          tshirt_size: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string | null
+          year_of_studies: string | null
+        }
+        Insert: {
+          alternate_email?: string | null
+          area_of_study?: string | null
+          birth_date?: string | null
+          college?: string | null
+          conferences_attended?: string | null
+          countries_visited?: string | null
+          created_at?: string
+          created_by?: string | null
+          exchange?: string | null
+          extra?: Json
+          id?: string
+          instagram?: string | null
+          nickname?: string | null
+          previous_department?: string | null
+          previous_role?: string | null
+          recruitment_cycle?: string | null
+          team_member_id?: string | null
+          tshirt_size?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string | null
+          year_of_studies?: string | null
+        }
+        Update: {
+          alternate_email?: string | null
+          area_of_study?: string | null
+          birth_date?: string | null
+          college?: string | null
+          conferences_attended?: string | null
+          countries_visited?: string | null
+          created_at?: string
+          created_by?: string | null
+          exchange?: string | null
+          extra?: Json
+          id?: string
+          instagram?: string | null
+          nickname?: string | null
+          previous_department?: string | null
+          previous_role?: string | null
+          recruitment_cycle?: string | null
+          team_member_id?: string | null
+          tshirt_size?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string | null
+          year_of_studies?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "personal_details_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personal_details_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personal_details_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personal_details_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      personal_pdps: {
+        Row: {
+          action_steps: string | null
+          completion_percentage: number
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_active: boolean
+          is_custom: boolean
+          pdp_name: string
+          status: Database["public"]["Enums"]["pdp_status_enum"]
+          target_date: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          action_steps?: string | null
+          completion_percentage?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          is_custom?: boolean
+          pdp_name: string
+          status?: Database["public"]["Enums"]["pdp_status_enum"]
+          target_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          action_steps?: string | null
+          completion_percentage?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          is_custom?: boolean
+          pdp_name?: string
+          status?: Database["public"]["Enums"]["pdp_status_enum"]
+          target_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "personal_pdps_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personal_pdps_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personal_pdps_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sm_tasks: {
+        Row: {
+          assigned_by: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_completed: boolean
+          period_date: string
+          period_type: string
+          senior_manager_id: string
+          task_text: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          assigned_by: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_completed?: boolean
+          period_date?: string
+          period_type?: string
+          senior_manager_id: string
+          task_text: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          assigned_by?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_completed?: boolean
+          period_date?: string
+          period_type?: string
+          senior_manager_id?: string
+          task_text?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sm_tasks_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_tasks_senior_manager_id_fkey"
+            columns: ["senior_manager_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_tasks_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sm_tva_records: {
+        Row: {
+          achieved: number | null
+          assigned_by: string
+          created_at: string
+          created_by: string | null
+          id: string
+          parameter_name: string
+          period_date: string
+          period_type: string
+          senior_manager_id: string
+          target: number | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          achieved?: number | null
+          assigned_by: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          parameter_name: string
+          period_date: string
+          period_type?: string
+          senior_manager_id: string
+          target?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          achieved?: number | null
+          assigned_by?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          parameter_name?: string
+          period_date?: string
+          period_type?: string
+          senior_manager_id?: string
+          target?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sm_tva_records_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_tva_records_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_tva_records_senior_manager_id_fkey"
+            columns: ["senior_manager_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_tva_records_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_building: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          mission: string | null
+          team_goals: string | null
+          team_id: string
+          team_name: string | null
+          team_picture_url: string | null
+          team_song: string | null
+          team_values: string | null
+          updated_at: string
+          updated_by: string | null
+          vision: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mission?: string | null
+          team_goals?: string | null
+          team_id: string
+          team_name?: string | null
+          team_picture_url?: string | null
+          team_song?: string | null
+          team_values?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vision?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mission?: string | null
+          team_goals?: string | null
+          team_id?: string
+          team_name?: string | null
+          team_picture_url?: string | null
+          team_song?: string | null
+          team_values?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vision?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_building_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_building_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: true
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_building_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_members: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          email: string | null
+          full_name: string
+          id: string
+          is_active: boolean
+          joined_at: string
+          left_at: string | null
+          membership_status: Database["public"]["Enums"]["membership_status_enum"]
+          phone: string | null
+          team_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          full_name: string
+          id?: string
+          is_active?: boolean
+          joined_at?: string
+          left_at?: string | null
+          membership_status?: Database["public"]["Enums"]["membership_status_enum"]
+          phone?: string | null
+          team_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          full_name?: string
+          id?: string
+          is_active?: boolean
+          joined_at?: string
+          left_at?: string | null
+          membership_status?: Database["public"]["Enums"]["membership_status_enum"]
+          phone?: string | null
+          team_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_members_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_members_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_members_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_pdp_action_steps: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_completed: boolean
+          kpi: string | null
+          measure_of_success: string | null
+          step_order: number
+          step_text: string
+          team_pdp_quarter_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_completed?: boolean
+          kpi?: string | null
+          measure_of_success?: string | null
+          step_order?: number
+          step_text: string
+          team_pdp_quarter_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_completed?: boolean
+          kpi?: string | null
+          measure_of_success?: string | null
+          step_order?: number
+          step_text?: string
+          team_pdp_quarter_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_pdp_action_steps_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_pdp_action_steps_team_pdp_quarter_id_fkey"
+            columns: ["team_pdp_quarter_id"]
+            isOneToOne: false
+            referencedRelation: "team_pdp_quarters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_pdp_action_steps_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_pdp_quarters: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          progress_notes: string | null
+          quarter: number
+          team_pdp_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          progress_notes?: string | null
+          quarter: number
+          team_pdp_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          progress_notes?: string | null
+          quarter?: number
+          team_pdp_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_pdp_quarters_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_pdp_quarters_team_pdp_id_fkey"
+            columns: ["team_pdp_id"]
+            isOneToOne: false
+            referencedRelation: "team_pdps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_pdp_quarters_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_pdps: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          is_custom: boolean
+          pdp_name: string
+          team_member_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_custom?: boolean
+          pdp_name: string
+          team_member_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_custom?: boolean
+          pdp_name?: string
+          team_member_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_pdps_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_pdps_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_pdps_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teams: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          department_id: string
+          id: string
+          is_active: boolean
+          name: string | null
+          team_leader_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          department_id: string
+          id?: string
+          is_active?: boolean
+          name?: string | null
+          team_leader_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          department_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string | null
+          team_leader_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teams_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teams_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teams_team_leader_id_fkey"
+            columns: ["team_leader_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teams_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      users: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          created_by: string | null
+          department_id: string | null
+          email: string
+          full_name: string
+          id: string
+          is_active: boolean
+          phone: string | null
+          role: Database["public"]["Enums"]["user_role"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          department_id?: string | null
+          email: string
+          full_name: string
+          id: string
+          is_active?: boolean
+          phone?: string | null
+          role: Database["public"]["Enums"]["user_role"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          department_id?: string | null
+          email?: string
+          full_name?: string
+          id?: string
+          is_active?: boolean
+          phone?: string | null
+          role?: Database["public"]["Enums"]["user_role"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "users_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "users_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "users_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      weekly_tasks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_completed: boolean
+          task_order: number
+          task_text: string
+          team_member_id: string
+          updated_at: string
+          updated_by: string | null
+          week_start_date: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_completed?: boolean
+          task_order?: number
+          task_text: string
+          team_member_id: string
+          updated_at?: string
+          updated_by?: string | null
+          week_start_date: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_completed?: boolean
+          task_order?: number
+          task_text?: string
+          team_member_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          week_start_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_tasks_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_tasks_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      attendance_status_enum: "present" | "absent" | "excused"
+      audit_cycle_status_enum: "draft" | "active" | "closed"
+      audit_question_type_enum:
+        | "short_answer"
+        | "long_answer"
+        | "number"
+        | "dropdown"
+        | "multiple_choice"
+        | "checkbox"
+        | "file_upload"
+      audit_result_enum: "pass" | "fail"
+      audit_submission_status_enum:
+        | "not_submitted"
+        | "submitted"
+        | "correction_required"
+        | "resubmitted"
+      ixp_interest_enum: "yes" | "maybe" | "no"
+      ixp_program_enum: "ogv" | "ogt"
+      meeting_attendance_status_enum:
+        | "present"
+        | "late"
+        | "excused_absence"
+        | "unexcused_absence"
+      membership_status_enum: "active" | "inactive" | "alumni" | "on_leave"
+      membership_status_matrix_enum: "hehp" | "help" | "lehp" | "lelp" | "na"
+      notification_channel: "in_app" | "email"
+      pdp_status_enum: "not_started" | "ongoing" | "completed" | "on_hold"
+      user_role:
+        | "administrator"
+        | "lcp"
+        | "vice_president"
+        | "pm_manager"
+        | "senior_manager"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      attendance_status_enum: ["present", "absent", "excused"],
+      audit_cycle_status_enum: ["draft", "active", "closed"],
+      audit_question_type_enum: [
+        "short_answer",
+        "long_answer",
+        "number",
+        "dropdown",
+        "multiple_choice",
+        "checkbox",
+        "file_upload",
+      ],
+      audit_result_enum: ["pass", "fail"],
+      audit_submission_status_enum: [
+        "not_submitted",
+        "submitted",
+        "correction_required",
+        "resubmitted",
+      ],
+      ixp_interest_enum: ["yes", "maybe", "no"],
+      ixp_program_enum: ["ogv", "ogt"],
+      meeting_attendance_status_enum: [
+        "present",
+        "late",
+        "excused_absence",
+        "unexcused_absence",
+      ],
+      membership_status_enum: ["active", "inactive", "alumni", "on_leave"],
+      membership_status_matrix_enum: ["hehp", "help", "lehp", "lelp", "na"],
+      notification_channel: ["in_app", "email"],
+      pdp_status_enum: ["not_started", "ongoing", "completed", "on_hold"],
+      user_role: [
+        "administrator",
+        "lcp",
+        "vice_president",
+        "pm_manager",
+        "senior_manager",
+      ],
+    },
+  },
+} as const

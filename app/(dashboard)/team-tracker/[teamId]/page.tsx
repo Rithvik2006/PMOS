@@ -1,0 +1,429 @@
+import { redirect, notFound } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { currentPeriod, formatPeriod } from "@/lib/period";
+import { weeksInMonth, formatWeekLabel } from "@/lib/week";
+import { computeTeamMetrics } from "@/lib/team-metrics";
+import { FileLink } from "@/components/shared/file-link";
+import { TeamBuildingForm } from "@/app/(dashboard)/team-building/team-building-form";
+import {
+  AddTeamPdpDialog,
+  RemoveTeamPdpButton,
+  AddActionStepDialog,
+  EditActionStepDialog,
+  QuarterNotesDialog,
+} from "@/app/(dashboard)/team-pdp/[teamMemberId]/team-pdp-dialogs";
+import {
+  RecordPerformanceDialog,
+  AddWeeklyTaskDialog,
+  WeeklyTaskCheckbox,
+  RemoveWeeklyTaskButton,
+} from "@/app/(dashboard)/performance/performance-dialogs";
+import { AddMeetingDialog } from "@/app/(dashboard)/engagement/add-meeting-dialog";
+import { AttendanceStatusOverride } from "./attendance-status-select";
+import { MEETING_ATTENDANCE_LABELS } from "@/lib/validation/engagement";
+import type { Tables } from "@/lib/types/database.types";
+
+function pct(value: number | null) {
+  return value !== null ? `${value}%` : "—";
+}
+
+export default async function TeamTrackerDetailPage({
+  params,
+}: {
+  params: Promise<{ teamId: string }>;
+}) {
+  const { teamId } = await params;
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role === "senior_manager") redirect("/dashboard");
+
+  const canDelete = user.role === "administrator" || user.role === "pm_manager";
+
+  const supabase = await createClient();
+  const { data: team } = await supabase
+    .from("teams")
+    .select(
+      "*, team_leader:users!teams_team_leader_id_fkey(full_name, email), department:departments!teams_department_id_fkey(name)",
+    )
+    .eq("id", teamId)
+    .maybeSingle();
+
+  if (!team) notFound();
+
+  const period = currentPeriod();
+  const weeks = weeksInMonth(period);
+
+  const [{ data: members }, { data: building }] = await Promise.all([
+    supabase.from("team_members").select("*").eq("team_id", teamId).eq("is_active", true).order("full_name"),
+    supabase.from("team_building").select("*").eq("team_id", teamId).maybeSingle(),
+  ]);
+
+  const metrics = await computeTeamMetrics(supabase, teamId, members ?? [], period);
+  const memberIds = (members ?? []).map((m) => m.id);
+
+  // Team PDP detail
+  const { data: pdps } =
+    memberIds.length > 0
+      ? await supabase.from("team_pdps").select("*").in("team_member_id", memberIds).eq("is_active", true).order("created_at")
+      : { data: [] as Tables<"team_pdps">[] };
+  const pdpIds = (pdps ?? []).map((p) => p.id);
+  const { data: quarters } =
+    pdpIds.length > 0
+      ? await supabase.from("team_pdp_quarters").select("*").in("team_pdp_id", pdpIds).order("quarter")
+      : { data: [] as Tables<"team_pdp_quarters">[] };
+  const quarterIds = (quarters ?? []).map((q) => q.id);
+  const { data: actionSteps } =
+    quarterIds.length > 0
+      ? await supabase.from("team_pdp_action_steps").select("*").in("team_pdp_quarter_id", quarterIds).order("step_order")
+      : { data: [] as Tables<"team_pdp_action_steps">[] };
+
+  const pdpsByMember = new Map<string, Tables<"team_pdps">[]>();
+  for (const p of pdps ?? []) {
+    const list = pdpsByMember.get(p.team_member_id) ?? [];
+    list.push(p);
+    pdpsByMember.set(p.team_member_id, list);
+  }
+  const quartersByPdp = new Map<string, Tables<"team_pdp_quarters">[]>();
+  for (const q of quarters ?? []) {
+    const list = quartersByPdp.get(q.team_pdp_id) ?? [];
+    list.push(q);
+    quartersByPdp.set(q.team_pdp_id, list);
+  }
+  const stepsByQuarter = new Map<string, Tables<"team_pdp_action_steps">[]>();
+  for (const s of actionSteps ?? []) {
+    const list = stepsByQuarter.get(s.team_pdp_quarter_id) ?? [];
+    list.push(s);
+    stepsByQuarter.set(s.team_pdp_quarter_id, list);
+  }
+
+  // Performance detail
+  const [{ data: parameters }, { data: records }, { data: tasks }] = await Promise.all([
+    supabase
+      .from("performance_parameters")
+      .select("*")
+      .eq("is_active", true)
+      .or(`team_id.eq.${teamId},and(team_id.is.null,department_id.eq.${team.department_id})`)
+      .order("parameter_name"),
+    memberIds.length > 0
+      ? supabase.from("performance_records").select("*").in("team_member_id", memberIds).in("week_start_date", weeks)
+      : Promise.resolve({ data: [] as Tables<"performance_records">[] }),
+    memberIds.length > 0
+      ? supabase.from("weekly_tasks").select("*").in("team_member_id", memberIds).in("week_start_date", weeks).order("task_order")
+      : Promise.resolve({ data: [] as Tables<"weekly_tasks">[] }),
+  ]);
+
+  const recordKey = (memberId: string, parameterId: string, week: string) => `${memberId}|${parameterId}|${week}`;
+  const recordByKey = new Map((records ?? []).map((r) => [recordKey(r.team_member_id, r.parameter_id, r.week_start_date), r]));
+  const tasksByMemberWeek = new Map<string, Tables<"weekly_tasks">[]>();
+  for (const t of tasks ?? []) {
+    const key = `${t.team_member_id}|${t.week_start_date}`;
+    const list = tasksByMemberWeek.get(key) ?? [];
+    list.push(t);
+    tasksByMemberWeek.set(key, list);
+  }
+
+  // Engagement detail
+  const { data: meetings } = await supabase
+    .from("engagement_meetings")
+    .select("*")
+    .eq("team_id", teamId)
+    .order("meeting_date", { ascending: false });
+  const meetingIds = (meetings ?? []).map((m) => m.id);
+  const [{ data: attendance }, { data: screenshots }] = await Promise.all([
+    meetingIds.length > 0
+      ? supabase.from("engagement_attendance").select("*").in("engagement_meeting_id", meetingIds)
+      : Promise.resolve({ data: [] as Tables<"engagement_attendance">[] }),
+    meetingIds.length > 0
+      ? supabase.from("engagement_meeting_screenshots").select("*").in("engagement_meeting_id", meetingIds).order("file_order")
+      : Promise.resolve({ data: [] as Tables<"engagement_meeting_screenshots">[] }),
+  ]);
+  const attendanceByMeeting = new Map<string, Tables<"engagement_attendance">[]>();
+  for (const a of attendance ?? []) {
+    const list = attendanceByMeeting.get(a.engagement_meeting_id) ?? [];
+    list.push(a);
+    attendanceByMeeting.set(a.engagement_meeting_id, list);
+  }
+  const screenshotsByMeeting = new Map<string, Tables<"engagement_meeting_screenshots">[]>();
+  for (const s of screenshots ?? []) {
+    const list = screenshotsByMeeting.get(s.engagement_meeting_id) ?? [];
+    list.push(s);
+    screenshotsByMeeting.set(s.engagement_meeting_id, list);
+  }
+  const memberById = new Map((members ?? []).map((m) => [m.id, m.full_name]));
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{team.team_leader?.full_name}</h1>
+        <p className="text-muted-foreground">
+          {team.department?.name} · {team.team_leader?.email}
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Team Dashboard — {formatPeriod(period)}</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Junior Manager</TableHead>
+                <TableHead>PDP Completion</TableHead>
+                <TableHead>Target vs Achieved</TableHead>
+                <TableHead>Efficiency</TableHead>
+                <TableHead>Engagement</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {metrics.byMember.map(({ member, pdpPct, performancePct, efficiencyPct, engagementPct }) => (
+                <TableRow key={member.id}>
+                  <TableCell className="font-medium">{member.full_name}</TableCell>
+                  <TableCell>{pct(pdpPct)}</TableCell>
+                  <TableCell>{pct(performancePct)}</TableCell>
+                  <TableCell>{pct(efficiencyPct)}</TableCell>
+                  <TableCell>{pct(engagementPct)}</TableCell>
+                </TableRow>
+              ))}
+              <TableRow className="font-medium">
+                <TableCell>Team Average</TableCell>
+                <TableCell>{pct(metrics.teamPdpPct)}</TableCell>
+                <TableCell>{pct(metrics.teamPerformancePct)}</TableCell>
+                <TableCell>{pct(metrics.teamEfficiencyPct)}</TableCell>
+                <TableCell>{pct(metrics.teamEngagementPct)}</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Team Building</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <TeamBuildingForm existing={building ?? null} teamId={teamId} isOverride />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Team PDP</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {(members ?? []).map((member) => {
+            const memberPdps = pdpsByMember.get(member.id) ?? [];
+            return (
+              <div key={member.id} className="space-y-3 rounded-lg border p-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-medium">{member.full_name}</h3>
+                  <AddTeamPdpDialog teamMemberId={member.id} disabled={memberPdps.length >= 2} />
+                </div>
+                {memberPdps.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">No PDPs added yet.</p>
+                ) : (
+                  memberPdps.map((pdp) => {
+                    const pdpQuarters = quartersByPdp.get(pdp.id) ?? [];
+                    return (
+                      <div key={pdp.id} className="space-y-2 rounded-md border p-3">
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium">{pdp.pdp_name}</span>
+                          {canDelete && <RemoveTeamPdpButton id={pdp.id} />}
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                          {pdpQuarters.map((quarter) => {
+                            const steps = stepsByQuarter.get(quarter.id) ?? [];
+                            return (
+                              <div key={quarter.id} className="space-y-2 rounded-md border p-2 text-sm">
+                                <span className="font-medium">Q{quarter.quarter}</span>
+                                {steps.length === 0 ? (
+                                  <p className="text-muted-foreground text-xs">No action steps yet.</p>
+                                ) : (
+                                  steps.map((step) => (
+                                    <div key={step.id} className="rounded border p-2">
+                                      <p className={step.is_completed ? "line-through opacity-70" : undefined}>
+                                        {step.step_text}
+                                      </p>
+                                      {step.kpi && (
+                                        <p className="text-muted-foreground text-xs">
+                                          <span className="font-medium">KPI:</span> {step.kpi}
+                                        </p>
+                                      )}
+                                      <div className="mt-1 flex justify-end">
+                                        <EditActionStepDialog step={step} isOverride />
+                                      </div>
+                                    </div>
+                                  ))
+                                )}
+                                <div className="flex items-center justify-between pt-1">
+                                  <AddActionStepDialog teamPdpQuarterId={quarter.id} />
+                                  <QuarterNotesDialog
+                                    teamPdpQuarterId={quarter.id}
+                                    existingNotes={quarter.progress_notes}
+                                    isOverride
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Performance — {formatPeriod(period)}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {!parameters || parameters.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No performance parameters configured.</p>
+          ) : (
+            (members ?? []).map((member) => (
+              <div key={member.id} className="space-y-4 rounded-lg border p-4">
+                <h3 className="font-medium">{member.full_name}</h3>
+                {weeks.map((week) => {
+                  const weekTasks = tasksByMemberWeek.get(`${member.id}|${week}`) ?? [];
+                  return (
+                    <div key={week} className="space-y-2 rounded-md border p-3">
+                      <p className="text-sm font-medium">{formatWeekLabel(week)}</p>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Parameter</TableHead>
+                            <TableHead>Target / Achieved</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {parameters.map((p) => {
+                            const record = recordByKey.get(recordKey(member.id, p.id, week));
+                            return (
+                              <TableRow key={p.id}>
+                                <TableCell className="font-medium">{p.parameter_name}</TableCell>
+                                <TableCell>
+                                  <RecordPerformanceDialog
+                                    parameterId={p.id}
+                                    parameterName={p.parameter_name}
+                                    teamMemberId={member.id}
+                                    weekStartDate={week}
+                                    weekLabel={formatWeekLabel(week)}
+                                    current={record ? { target: record.target, achieved: record.achieved } : null}
+                                    isOverride
+                                  />
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium">Weekly Tasks</p>
+                          <AddWeeklyTaskDialog teamMemberId={member.id} weekStartDate={week} />
+                        </div>
+                        {weekTasks.length === 0 ? (
+                          <p className="text-muted-foreground text-xs">No tasks assigned.</p>
+                        ) : (
+                          <ul className="space-y-1">
+                            {weekTasks.map((t) => (
+                              <li key={t.id} className="flex items-center gap-2 text-sm">
+                                <WeeklyTaskCheckbox id={t.id} isCompleted={t.is_completed} />
+                                <span className={t.is_completed ? "flex-1 line-through opacity-70" : "flex-1"}>
+                                  {t.task_text}
+                                </span>
+                                {canDelete && <RemoveWeeklyTaskButton id={t.id} />}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Engagement</CardTitle>
+          <AddMeetingDialog teamId={teamId} members={(members ?? []).map((m) => ({ id: m.id, full_name: m.full_name }))} />
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!meetings || meetings.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No engagement records yet.</p>
+          ) : (
+            meetings.map((meeting) => {
+              const meetingAttendance = attendanceByMeeting.get(meeting.id) ?? [];
+              const meetingScreenshots = screenshotsByMeeting.get(meeting.id) ?? [];
+              const present = meetingAttendance.filter((a) => a.status === "present");
+              return (
+                <div key={meeting.id} className="space-y-2 rounded-lg border p-4 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">
+                      {meeting.engagement_type || "Engagement"} — {meeting.meeting_date}
+                    </span>
+                    <Badge variant="secondary">
+                      {present.length}/{meetingAttendance.length} present
+                    </Badge>
+                  </div>
+                  {meeting.agenda && (
+                    <p>
+                      <span className="font-medium">Agenda: </span>
+                      {meeting.agenda}
+                    </p>
+                  )}
+                  {meeting.qualitative_feedback && (
+                    <p>
+                      <span className="font-medium">Feedback: </span>
+                      {meeting.qualitative_feedback}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-3">
+                    {meeting.agenda_image_url && <FileLink path={meeting.agenda_image_url} label="Agenda picture" />}
+                    {meeting.presentation_url && <FileLink path={meeting.presentation_url} label="Presentation" />}
+                    {meeting.mom_url && <FileLink path={meeting.mom_url} label="Minutes of Meeting" />}
+                    {meetingScreenshots.map((s, i) => (
+                      <FileLink key={s.id} path={s.file_url} label={`Screenshot ${i + 1}`} />
+                    ))}
+                  </div>
+                  <div className="space-y-1">
+                    <span className="font-medium">Attendance:</span>
+                    {meetingAttendance.map((a) => (
+                      <div key={a.id} className="flex items-center justify-between gap-2 pl-2">
+                        <span>{memberById.get(a.team_member_id) ?? "?"}</span>
+                        <AttendanceStatusOverride attendanceId={a.id} currentStatus={a.status} />
+                      </div>
+                    ))}
+                    {meetingAttendance.length === 0 && (
+                      <p className="text-muted-foreground text-xs">No attendance recorded.</p>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,100 @@
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ROLE_LABEL } from "@/lib/nav-config";
+import { SmDashboard } from "./sm-dashboard";
+
+async function StatCard({ label, value, href }: { label: string; value: number; href?: string }) {
+  const content = (
+    <Card className="transition-colors hover:border-primary/40">
+      <CardHeader className="pb-2">
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className="text-3xl">{value}</CardTitle>
+      </CardHeader>
+    </Card>
+  );
+  return href ? <Link href={href}>{content}</Link> : content;
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const supabase = await createClient();
+
+  if (user.role === "senior_manager") {
+    const { view } = await searchParams;
+    return <SmDashboard user={user} view={view === "all" ? "all" : "month"} />;
+  }
+
+  if (user.role === "vice_president" && user.department_id) {
+    const departmentId = user.department_id;
+    const { count: smCount } = await supabase
+      .from("users")
+      .select("id", { count: "exact", head: true })
+      .eq("department_id", departmentId)
+      .eq("role", "senior_manager");
+
+    const { data: teamIds } = await supabase
+      .from("teams")
+      .select("id")
+      .eq("department_id", departmentId);
+
+    const { count: jmCount } = teamIds && teamIds.length
+      ? await supabase
+          .from("team_members")
+          .select("id", { count: "exact", head: true })
+          .in(
+            "team_id",
+            teamIds.map((t) => t.id),
+          )
+          .eq("is_active", true)
+      : { count: 0 };
+
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Welcome, {user.full_name}</h1>
+          <p className="text-muted-foreground">{ROLE_LABEL[user.role]} · {user.department?.name}</p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <StatCard label="Senior Managers" value={smCount ?? 0} href="/vp" />
+          <StatCard label="Junior Managers" value={jmCount ?? 0} href="/vp" />
+        </div>
+      </div>
+    );
+  }
+
+  // administrator / lcp / pm_manager — org-wide summary
+  const [{ count: deptCount }, { count: userCount }, { count: teamCount }, { count: jmCount }] =
+    await Promise.all([
+      supabase.from("departments").select("id", { count: "exact", head: true }).eq("is_active", true),
+      supabase.from("users").select("id", { count: "exact", head: true }).eq("is_active", true),
+      supabase.from("teams").select("id", { count: "exact", head: true }),
+      supabase
+        .from("team_members")
+        .select("id", { count: "exact", head: true })
+        .eq("is_active", true),
+    ]);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome, {user.full_name}</h1>
+        <p className="text-muted-foreground">{ROLE_LABEL[user.role]} · Organization-wide</p>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Departments" value={deptCount ?? 0} href="/organization/departments" />
+        <StatCard label="Users" value={userCount ?? 0} href="/organization/users" />
+        <StatCard label="Teams" value={teamCount ?? 0} href="/organization/hierarchy" />
+        <StatCard label="Junior Managers" value={jmCount ?? 0} />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,112 @@
+import type { CurrentUser } from "@/lib/auth/session";
+
+export type NavItem = {
+  label: string;
+  href: string;
+};
+
+const PHASE2_ORG_WIDE: NavItem[] = [
+  { label: "Personal PDP", href: "/pdp" },
+  { label: "Membership Status", href: "/membership-status" },
+  { label: "Leadership", href: "/leadership" },
+  { label: "LEC Phases", href: "/lec-phases" },
+  { label: "LEC Implementation", href: "/lec" },
+  { label: "iXP", href: "/ixp" },
+  { label: "Good Case Practices", href: "/gcp" },
+  { label: "Attendance", href: "/attendance" },
+];
+
+export function getNavItems(role: CurrentUser["role"]): NavItem[] {
+  switch (role) {
+    case "administrator":
+      return [
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Departments", href: "/organization/departments" },
+        { label: "Users", href: "/organization/users" },
+        { label: "Hierarchy", href: "/organization/hierarchy" },
+        { label: "Team Tracker", href: "/team-tracker" },
+        { label: "Audits", href: "/audits" },
+        { label: "SM Profiles", href: "/organization/senior-managers" },
+        { label: "Tasks to SM", href: "/tasks-to-sm" },
+        ...PHASE2_ORG_WIDE,
+        { label: "Performance Parameters", href: "/performance-parameters" },
+        { label: "Analytics", href: "/analytics" },
+        { label: "Activity Log", href: "/activity-log" },
+        { label: "Profile", href: "/profile" },
+      ];
+    case "lcp":
+      return [
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Departments", href: "/organization/departments" },
+        { label: "Users", href: "/organization/users" },
+        { label: "Hierarchy", href: "/organization/hierarchy" },
+        { label: "Team Tracker", href: "/team-tracker" },
+        { label: "Audits", href: "/audits" },
+        { label: "SM Profiles", href: "/organization/senior-managers" },
+        { label: "Tasks to SM", href: "/tasks-to-sm" },
+        ...PHASE2_ORG_WIDE,
+        { label: "Analytics", href: "/analytics" },
+        { label: "Activity Log", href: "/activity-log" },
+        { label: "Profile", href: "/profile" },
+      ];
+    case "pm_manager":
+      return [
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Departments", href: "/organization/departments" },
+        { label: "Users", href: "/organization/users" },
+        { label: "Hierarchy", href: "/organization/hierarchy" },
+        { label: "Team Tracker", href: "/team-tracker" },
+        { label: "Audits", href: "/audits" },
+        { label: "SM Profiles", href: "/organization/senior-managers" },
+        { label: "Tasks to SM", href: "/tasks-to-sm" },
+        ...PHASE2_ORG_WIDE,
+        { label: "Performance Parameters", href: "/performance-parameters" },
+        { label: "Analytics", href: "/analytics" },
+        { label: "Activity Log", href: "/activity-log" },
+        { label: "Profile", href: "/profile" },
+      ];
+    case "vice_president":
+      return [
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "My Department", href: "/vp" },
+        { label: "Team Tracker", href: "/team-tracker" },
+        { label: "Audits", href: "/audits" },
+        { label: "SM Profiles", href: "/organization/senior-managers" },
+        { label: "Tasks to SM", href: "/tasks-to-sm" },
+        ...PHASE2_ORG_WIDE,
+        { label: "Analytics", href: "/analytics" },
+        { label: "Activity Log", href: "/activity-log" },
+        { label: "Profile", href: "/profile" },
+      ];
+    case "senior_manager":
+      return [
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "My Team", href: "/sm/team" },
+        { label: "My Tasks", href: "/my-tasks" },
+        { label: "Team Building", href: "/team-building" },
+        { label: "Team PDP", href: "/team-pdp" },
+        { label: "Performance", href: "/performance" },
+        { label: "Engagement", href: "/engagement" },
+        { label: "Audits", href: "/audits" },
+        { label: "SM Directory", href: "/directory" },
+        { label: "Personal PDP", href: "/pdp" },
+        { label: "Membership Status", href: "/membership-status" },
+        { label: "Leadership", href: "/leadership" },
+        { label: "LEC Phases", href: "/lec-phases" },
+        { label: "LEC Implementation", href: "/lec" },
+        { label: "iXP", href: "/ixp" },
+        { label: "Good Case Practices", href: "/gcp" },
+        { label: "Attendance", href: "/attendance" },
+        { label: "Activity Log", href: "/activity-log" },
+        { label: "Profile", href: "/profile" },
+      ];
+  }
+}
+
+export const ROLE_LABEL: Record<CurrentUser["role"], string> = {
+  administrator: "Administrator",
+  lcp: "Local Committee President",
+  vice_president: "Vice President",
+  pm_manager: "PM Manager",
+  senior_manager: "Senior Manager / Team Leader",
+};

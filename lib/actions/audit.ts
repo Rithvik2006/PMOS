@@ -1,0 +1,159 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { requireRole, requireUser } from "@/lib/auth/guards";
+import { logActivity } from "@/lib/activity-log";
+import {
+  auditCycleFormSchema,
+  auditRequirementFormSchema,
+  auditQuestionFormSchema,
+} from "@/lib/validation/audit";
+
+const CYCLE_MANAGER_ROLES = ["administrator", "pm_manager", "vice_president"] as const;
+
+export async function createAuditCycle(values: unknown) {
+  const actor = await requireRole(...CYCLE_MANAGER_ROLES);
+  const parsed = auditCycleFormSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("audit_cycles")
+    .insert({
+      name: parsed.name,
+      period: parsed.period,
+      description: parsed.description,
+      start_date: parsed.start_date,
+      submission_deadline: parsed.submission_deadline,
+      correction_window_start: parsed.correction_window_start,
+      correction_window_end: parsed.correction_window_end,
+      status: "draft",
+    })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "audit_cycles", recordId: data.id, action: "create", newValue: data });
+
+  revalidatePath("/audits");
+  return data;
+}
+
+export async function setAuditCycleStatus(id: string, status: "draft" | "active" | "closed") {
+  const actor = await requireRole(...CYCLE_MANAGER_ROLES);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("audit_cycles").select("*").eq("id", id).single();
+
+  const { data, error } = await supabase
+    .from("audit_cycles")
+    .update({ status })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "audit_cycles",
+    recordId: id,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+
+  revalidatePath("/audits");
+  revalidatePath(`/audits/${id}`);
+  return data;
+}
+
+export async function addAuditRequirement(values: unknown) {
+  const actor = await requireRole(...CYCLE_MANAGER_ROLES);
+  const parsed = auditRequirementFormSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("audit_requirements")
+    .insert({ audit_cycle_id: parsed.audit_cycle_id, module_key: parsed.module_key })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "audit_requirements", recordId: data.id, action: "create", newValue: data });
+
+  revalidatePath(`/audits/${parsed.audit_cycle_id}`);
+  return data;
+}
+
+export async function removeAuditRequirement(id: string, cycleId: string) {
+  const actor = await requireRole(...CYCLE_MANAGER_ROLES);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("audit_requirements").select("*").eq("id", id).single();
+  const { error } = await supabase.from("audit_requirements").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "audit_requirements",
+    recordId: id,
+    action: "delete",
+    previousValue: before,
+  });
+
+  revalidatePath(`/audits/${cycleId}`);
+}
+
+export async function addAuditQuestion(values: unknown) {
+  const actor = await requireRole(...CYCLE_MANAGER_ROLES);
+  const parsed = auditQuestionFormSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("audit_questions")
+    .insert({
+      audit_cycle_id: parsed.audit_cycle_id,
+      question_text: parsed.question_text,
+      question_type: parsed.question_type,
+      options: parsed.options,
+      is_required: parsed.is_required,
+      question_order: parsed.question_order,
+    })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "audit_questions", recordId: data.id, action: "create", newValue: data });
+
+  revalidatePath(`/audits/${parsed.audit_cycle_id}`);
+  return data;
+}
+
+export async function removeAuditQuestion(id: string, cycleId: string) {
+  const actor = await requireRole(...CYCLE_MANAGER_ROLES);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("audit_questions").select("*").eq("id", id).single();
+  const { error } = await supabase.from("audit_questions").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "audit_questions",
+    recordId: id,
+    action: "delete",
+    previousValue: before,
+  });
+
+  revalidatePath(`/audits/${cycleId}`);
+}
+
+// Any authenticated user may look up a cycle's requirements/questions —
+// used by both the configure UI and the SM submission checklist.
+export async function ensureViewerCanSeeAudits() {
+  await requireUser();
+}

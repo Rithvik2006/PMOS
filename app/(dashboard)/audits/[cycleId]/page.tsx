@@ -1,0 +1,272 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatPeriod } from "@/lib/period";
+import { AUDIT_QUESTION_TYPE_LABELS } from "@/lib/validation/audit";
+import { AuditRequirementsChecklist } from "./audit-requirements-checklist";
+import { AddAuditQuestionDialog, RemoveAuditQuestionButton } from "./audit-question-dialogs";
+import { AuditCycleStatusButtons } from "./audit-cycle-status-buttons";
+import { AuditSubmissionView } from "./audit-submission-view";
+import { BulkReleaseButtons } from "./bulk-release-buttons";
+import { getModuleCompletionMap } from "@/lib/audit-completion";
+import type { AuditModuleKey } from "@/lib/audit-modules";
+import type { Json } from "@/lib/types/database.types";
+
+const STATUS_VARIANT: Record<string, "default" | "outline" | "secondary"> = {
+  draft: "outline",
+  active: "default",
+  closed: "secondary",
+};
+
+export default async function AuditCycleConfigurePage({
+  params,
+}: {
+  params: Promise<{ cycleId: string }>;
+}) {
+  const { cycleId } = await params;
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const canManage =
+    user.role === "administrator" || user.role === "pm_manager" || user.role === "vice_president";
+
+  const supabase = await createClient();
+  const [{ data: cycle }, { data: requirements }, { data: questions }] = await Promise.all([
+    supabase.from("audit_cycles").select("*").eq("id", cycleId).maybeSingle(),
+    supabase.from("audit_requirements").select("*").eq("audit_cycle_id", cycleId),
+    supabase
+      .from("audit_questions")
+      .select("*")
+      .eq("audit_cycle_id", cycleId)
+      .order("question_order"),
+  ]);
+
+  if (!cycle) notFound();
+
+  const nextOrder = (questions ?? []).reduce((max, q) => Math.max(max, q.question_order), 0) + 1;
+
+  let submissionSection = null;
+  if (user.role === "senior_manager") {
+    const moduleKeys = (requirements ?? []).map((r) => r.module_key as AuditModuleKey);
+    const [completion, { data: submission }] = await Promise.all([
+      getModuleCompletionMap(supabase, moduleKeys, user.id, cycle.period),
+      supabase
+        .from("audit_submissions")
+        .select("*, current_version:audit_submission_versions!fk_audit_submissions_current_version(answers)")
+        .eq("audit_cycle_id", cycleId)
+        .eq("team_leader_id", user.id)
+        .maybeSingle(),
+    ]);
+
+    const initialAnswers = (submission?.current_version?.answers as Record<string, Json> | null) ?? {};
+
+    const { data: result } = submission
+      ? await supabase
+          .from("audit_results")
+          .select(
+            "final_result, final_remarks, is_released, initial_result, initial_remarks, initial_released_at, correction_window_start, correction_window_end",
+          )
+          .eq("audit_submission_id", submission.id)
+          .maybeSingle()
+      : { data: null };
+
+    const releasedResult = result?.is_released
+      ? { final_result: result.final_result, final_remarks: result.final_remarks }
+      : null;
+    const initialReleasedResult =
+      result?.initial_released_at && !result.is_released
+        ? {
+            initial_result: result.initial_result,
+            initial_remarks: result.initial_remarks,
+            correction_window_start: result.correction_window_start,
+            correction_window_end: result.correction_window_end,
+          }
+        : null;
+
+    submissionSection = (
+      <AuditSubmissionView
+        cycleId={cycle.id}
+        cycleActive={cycle.status === "active"}
+        moduleKeys={moduleKeys}
+        completion={completion}
+        questions={questions ?? []}
+        submissionStatus={submission?.status ?? "not_submitted"}
+        initialAnswers={initialAnswers as Record<string, unknown>}
+        releasedResult={releasedResult}
+        initialReleasedResult={initialReleasedResult}
+      />
+    );
+  }
+
+  const canReview =
+    user.role === "administrator" ||
+    user.role === "pm_manager" ||
+    user.role === "vice_president" ||
+    user.role === "lcp";
+
+  let submissionsTable = null;
+  if (user.role !== "senior_manager") {
+    const [{ data: teams }, { data: submissions }] = await Promise.all([
+      supabase
+        .from("teams")
+        .select(
+          "id, team_leader_id, team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name)",
+        )
+        .order("team_leader_id"),
+      supabase
+        .from("audit_submissions")
+        .select(
+          "id, team_leader_id, status, audit_results(initial_result, final_result, initial_released_at, is_released)",
+        )
+        .eq("audit_cycle_id", cycleId),
+    ]);
+
+    const submissionByLeader = new Map((submissions ?? []).map((s) => [s.team_leader_id, s]));
+    const eligibleInitialCount = (submissions ?? []).filter(
+      (s) => s.audit_results?.initial_result && !s.audit_results.initial_released_at,
+    ).length;
+    const eligibleFinalCount = (submissions ?? []).filter(
+      (s) => s.audit_results?.final_result && !s.audit_results.is_released,
+    ).length;
+
+    submissionsTable = (
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Submissions</CardTitle>
+          {canReview && (
+            <BulkReleaseButtons
+              cycleId={cycleId}
+              eligibleInitialCount={eligibleInitialCount}
+              eligibleFinalCount={eligibleFinalCount}
+            />
+          )}
+        </CardHeader>
+        <CardContent className="p-0">
+          {!teams || teams.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">No teams found.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Team Leader</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Result</TableHead>
+                  {canReview && <TableHead className="text-right">Actions</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {teams.map((team) => {
+                  const submission = submissionByLeader.get(team.team_leader_id);
+                  const result = submission?.audit_results;
+                  return (
+                    <TableRow key={team.id}>
+                      <TableCell className="font-medium">{team.team_leader?.full_name}</TableCell>
+                      <TableCell>{team.department?.name}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{submission?.status ?? "not_submitted"}</Badge>
+                      </TableCell>
+                      <TableCell>{result?.final_result ?? result?.initial_result ?? "—"}</TableCell>
+                      {canReview && (
+                        <TableCell className="text-right">
+                          {submission && (
+                            <Link
+                              href={`/audits/${cycleId}/submissions/${submission.id}`}
+                              className="text-primary hover:underline"
+                            >
+                              Review
+                            </Link>
+                          )}
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{cycle.name}</h1>
+            <Badge variant={STATUS_VARIANT[cycle.status]}>{cycle.status}</Badge>
+          </div>
+          <p className="text-muted-foreground">
+            {formatPeriod(cycle.period)} · Submission deadline {cycle.submission_deadline}
+          </p>
+          {cycle.description && <p className="mt-2 max-w-2xl text-sm">{cycle.description}</p>}
+        </div>
+        {canManage && <AuditCycleStatusButtons cycleId={cycle.id} status={cycle.status} />}
+      </div>
+
+      {user.role === "senior_manager" ? (
+        submissionSection
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>Required modules</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <AuditRequirementsChecklist
+                cycleId={cycle.id}
+                requirements={requirements ?? []}
+                canManage={canManage}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Custom questions</CardTitle>
+              {canManage && <AddAuditQuestionDialog cycleId={cycle.id} nextOrder={nextOrder} />}
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {!questions || questions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No custom questions added.</p>
+              ) : (
+                questions.map((q) => (
+                  <div key={q.id} className="flex items-start justify-between gap-4 rounded-md border p-3">
+                    <div>
+                      <p className="text-sm font-medium">
+                        {q.question_text}
+                        {q.is_required && <span className="text-destructive"> *</span>}
+                      </p>
+                      <p className="text-muted-foreground text-xs">
+                        {AUDIT_QUESTION_TYPE_LABELS[q.question_type]}
+                        {q.options && Array.isArray(q.options) && q.options.length > 0
+                          ? ` · ${(q.options as string[]).join(", ")}`
+                          : ""}
+                      </p>
+                    </div>
+                    {canManage && <RemoveAuditQuestionButton question={q} cycleId={cycle.id} />}
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          {submissionsTable}
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,271 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { FileLink } from "@/components/shared/file-link";
+import { AttendanceDialog } from "./attendance-dialog";
+import { ATTENDANCE_STATUS_LABELS } from "@/lib/validation/attendance";
+import type { Tables } from "@/lib/types/database.types";
+
+type UnifiedRecord = { eventName: string; eventDate: string; status: string };
+
+function computePercentage(records: UnifiedRecord[]) {
+  if (records.length === 0) return null;
+  const counted = records.filter((r) => r.status === "present" || r.status === "late").length;
+  return Math.round((counted / records.length) * 100);
+}
+
+export default async function AttendancePage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const canRecord =
+    user.role === "administrator" ||
+    user.role === "pm_manager" ||
+    user.role === "lcp" ||
+    user.role === "vice_president";
+  const supabase = await createClient();
+
+  const teamsQuery = supabase.from("teams").select("*, team_leader:users!teams_team_leader_id_fkey(id, full_name)");
+  const { data: teams } =
+    user.role === "senior_manager"
+      ? await supabase
+          .from("teams")
+          .select("*, team_leader:users!teams_team_leader_id_fkey(id, full_name)")
+          .eq("team_leader_id", user.id)
+      : user.role === "vice_president" && user.department_id
+        ? await teamsQuery.eq("department_id", user.department_id)
+        : await teamsQuery;
+
+  const teamIds = (teams ?? []).map((t) => t.id);
+  const { data: members } =
+    teamIds.length > 0
+      ? await supabase.from("team_members").select("*").in("team_id", teamIds).eq("is_active", true).order("full_name")
+      : { data: [] as Tables<"team_members">[] };
+
+  const memberIds = (members ?? []).map((m) => m.id);
+  const smUserIds = (teams ?? []).map((t) => t.team_leader?.id).filter((id): id is string => !!id);
+
+  const [{ data: jmRecords }, { data: smRecords }, { data: ownRecords }, { data: meetings }] = await Promise.all([
+    memberIds.length > 0
+      ? supabase.from("attendance").select("*").in("team_member_id", memberIds).order("event_date", { ascending: false })
+      : Promise.resolve({ data: [] as Tables<"attendance">[] }),
+    smUserIds.length > 0
+      ? supabase.from("attendance").select("*").in("user_id", smUserIds).order("event_date", { ascending: false })
+      : Promise.resolve({ data: [] as Tables<"attendance">[] }),
+    user.role === "senior_manager"
+      ? supabase.from("attendance").select("*").eq("user_id", user.id).order("event_date", { ascending: false })
+      : Promise.resolve({ data: [] as Tables<"attendance">[] }),
+    teamIds.length > 0
+      ? supabase.from("engagement_meetings").select("id, team_id, meeting_date, engagement_type").in("team_id", teamIds)
+      : Promise.resolve({ data: [] as Tables<"engagement_meetings">[] }),
+  ]);
+
+  const meetingById = new Map((meetings ?? []).map((m) => [m.id, m]));
+  const meetingIds = (meetings ?? []).map((m) => m.id);
+  const { data: engagementAttendance } =
+    meetingIds.length > 0
+      ? await supabase
+          .from("engagement_attendance")
+          .select("*")
+          .in("engagement_meeting_id", meetingIds)
+      : { data: [] as Tables<"engagement_attendance">[] };
+
+  const recordsByMember = new Map<string, UnifiedRecord[]>();
+  for (const r of jmRecords ?? []) {
+    if (!r.team_member_id) continue;
+    const list = recordsByMember.get(r.team_member_id) ?? [];
+    list.push({ eventName: r.event_name, eventDate: r.event_date, status: r.status });
+    recordsByMember.set(r.team_member_id, list);
+  }
+  for (const a of engagementAttendance ?? []) {
+    const meeting = meetingById.get(a.engagement_meeting_id);
+    if (!meeting) continue;
+    const list = recordsByMember.get(a.team_member_id) ?? [];
+    list.push({ eventName: meeting.engagement_type || "Engagement meeting", eventDate: meeting.meeting_date, status: a.status });
+    recordsByMember.set(a.team_member_id, list);
+  }
+  for (const list of recordsByMember.values()) {
+    list.sort((a, b) => b.eventDate.localeCompare(a.eventDate));
+  }
+
+  const recordsBySm = new Map<string, UnifiedRecord[]>();
+  for (const r of smRecords ?? []) {
+    if (!r.user_id) continue;
+    const list = recordsBySm.get(r.user_id) ?? [];
+    list.push({ eventName: r.event_name, eventDate: r.event_date, status: r.status });
+    recordsBySm.set(r.user_id, list);
+  }
+
+  const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
+  const membersByTeam = new Map<string, Tables<"team_members">[]>();
+  for (const m of members ?? []) {
+    const list = membersByTeam.get(m.team_id) ?? [];
+    list.push(m);
+    membersByTeam.set(m.team_id, list);
+  }
+
+  const jmSubjects = (members ?? []).map((m) => ({ id: m.id, full_name: m.full_name, teamId: m.team_id }));
+  const smSubjects = (teams ?? [])
+    .filter((t) => t.team_leader)
+    .map((t) => ({ id: t.team_leader!.id, full_name: t.team_leader!.full_name, teamId: t.id }));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Attendance</h1>
+          <p className="text-muted-foreground">Attendance % counts Present and Late as attended</p>
+        </div>
+        {canRecord && <AttendanceDialog jmSubjects={jmSubjects} smSubjects={smSubjects} />}
+      </div>
+
+      {user.role === "senior_manager" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>My Attendance</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {!ownRecords || ownRecords.length === 0 ? (
+              <p className="p-6 text-sm text-muted-foreground">No attendance recorded for you yet.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Event</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Remarks</TableHead>
+                    <TableHead>File</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {ownRecords.map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell className="font-medium">{r.event_name}</TableCell>
+                      <TableCell>{r.event_date}</TableCell>
+                      <TableCell>
+                        <Badge variant={r.status === "present" ? "default" : "outline"}>
+                          {ATTENDANCE_STATUS_LABELS[r.status]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{r.remarks ?? "—"}</TableCell>
+                      <TableCell>{r.file_url ? <FileLink path={r.file_url} label="View" /> : "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {smSubjects.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Senior Manager Attendance</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Senior Manager</TableHead>
+                  <TableHead>Attendance %</TableHead>
+                  <TableHead>Events Recorded</TableHead>
+                  <TableHead>Most Recent</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {smSubjects.map((sm) => {
+                  const smRecords = recordsBySm.get(sm.id) ?? [];
+                  const pct = computePercentage(smRecords);
+                  const mostRecent = smRecords[0];
+                  return (
+                    <TableRow key={sm.id}>
+                      <TableCell className="font-medium">{sm.full_name}</TableCell>
+                      <TableCell>
+                        {pct === null ? <Badge variant="outline">No data</Badge> : <Badge variant="secondary">{pct}%</Badge>}
+                      </TableCell>
+                      <TableCell>{smRecords.length}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {mostRecent
+                          ? `${mostRecent.eventName} (${mostRecent.eventDate}) — ${ATTENDANCE_STATUS_LABELS[mostRecent.status as keyof typeof ATTENDANCE_STATUS_LABELS]}`
+                          : "—"}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {!teams || teams.length === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-sm text-muted-foreground">No teams found.</CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-6">
+          {[...teamById.entries()].map(([teamId, team]) => {
+            const teamMembers = membersByTeam.get(teamId) ?? [];
+            if (teamMembers.length === 0) return null;
+            return (
+              <div key={teamId} className="space-y-2">
+                <h2 className="text-lg font-medium">{team.team_leader?.full_name}</h2>
+                <Card>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Junior Manager</TableHead>
+                          <TableHead>Attendance %</TableHead>
+                          <TableHead>Events Recorded</TableHead>
+                          <TableHead>Most Recent</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {teamMembers.map((m) => {
+                          const memberRecords = recordsByMember.get(m.id) ?? [];
+                          const pct = computePercentage(memberRecords);
+                          const mostRecent = memberRecords[0];
+                          return (
+                            <TableRow key={m.id}>
+                              <TableCell className="font-medium">{m.full_name}</TableCell>
+                              <TableCell>
+                                {pct === null ? (
+                                  <Badge variant="outline">No data</Badge>
+                                ) : (
+                                  <Badge variant="secondary">{pct}%</Badge>
+                                )}
+                              </TableCell>
+                              <TableCell>{memberRecords.length}</TableCell>
+                              <TableCell className="text-muted-foreground">
+                                {mostRecent
+                                  ? `${mostRecent.eventName} (${mostRecent.eventDate}) — ${ATTENDANCE_STATUS_LABELS[mostRecent.status as keyof typeof ATTENDANCE_STATUS_LABELS]}`
+                                  : "—"}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

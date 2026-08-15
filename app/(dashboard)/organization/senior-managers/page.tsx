@@ -1,0 +1,111 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { Tables } from "@/lib/types/database.types";
+
+export default async function SeniorManagerProfilesPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role === "senior_manager") redirect("/dashboard");
+
+  const supabase = await createClient();
+
+  const usersQuery = supabase
+    .from("users")
+    .select("id, full_name, email, phone, department:departments!users_department_id_fkey(name)")
+    .eq("role", "senior_manager")
+    .eq("is_active", true)
+    .order("full_name");
+  const { data: sms } =
+    user.role === "vice_president" && user.department_id
+      ? await usersQuery.eq("department_id", user.department_id)
+      : await usersQuery;
+
+  const smIds = (sms ?? []).map((s) => s.id);
+  const { data: details } =
+    smIds.length > 0
+      ? await supabase.from("personal_details").select("*").in("user_id", smIds)
+      : { data: [] as Tables<"personal_details">[] };
+
+  const detailsByUser = new Map((details ?? []).map((d) => [d.user_id, d]));
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Senior Manager Profiles</h1>
+        <p className="text-muted-foreground">Everything Senior Managers have entered on their own Profile page</p>
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
+          {!sms || sms.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">No Senior Managers found.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Nickname</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Alternate Email</TableHead>
+                    <TableHead>Birth Date</TableHead>
+                    <TableHead>Recruitment Cycle</TableHead>
+                    <TableHead>Previous Department</TableHead>
+                    <TableHead>Previous Role</TableHead>
+                    <TableHead>T-shirt Size</TableHead>
+                    <TableHead>College</TableHead>
+                    <TableHead>Year of Studies</TableHead>
+                    <TableHead>Area of Study</TableHead>
+                    <TableHead>Instagram</TableHead>
+                    <TableHead>Exchange</TableHead>
+                    <TableHead>Countries Visited</TableHead>
+                    <TableHead>Conferences Attended</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sms.map((sm) => {
+                    const d = detailsByUser.get(sm.id);
+                    return (
+                      <TableRow key={sm.id}>
+                        <TableCell className="font-medium whitespace-nowrap">{sm.full_name}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.nickname ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{sm.department?.name ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{sm.email}</TableCell>
+                        <TableCell className="whitespace-nowrap">{sm.phone ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.alternate_email ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.birth_date ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.recruitment_cycle ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.previous_department ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.previous_role ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.tshirt_size ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.college ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.year_of_studies ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.area_of_study ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.instagram ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.exchange ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.countries_visited ?? "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{d?.conferences_attended ?? "—"}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

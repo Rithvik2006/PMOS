@@ -1,0 +1,26 @@
+import { z } from "zod";
+
+export const MEETING_ATTENDANCE_STATUSES = ["present", "late", "excused_absence", "unexcused_absence"] as const;
+
+export const MEETING_ATTENDANCE_LABELS: Record<(typeof MEETING_ATTENDANCE_STATUSES)[number], string> = {
+  present: "Present",
+  late: "Late",
+  excused_absence: "Excused Absence",
+  unexcused_absence: "Unexcused Absence",
+};
+
+export const engagementMeetingFormSchema = z.object({
+  team_id: z.string().uuid().optional(),
+  meeting_date: z.string().min(1, "Date is required"),
+  meeting_time: z.string().optional().or(z.literal("")),
+  engagement_type: z.string().trim().max(150).optional().or(z.literal("")),
+  agenda: z.string().trim().max(2000).optional().or(z.literal("")),
+  qualitative_feedback: z.string().trim().max(2000).optional().or(z.literal("")),
+  agenda_image_path: z.string().trim().min(1, "Agenda picture is required"),
+  presentation_path: z.string().trim().min(1, "Presentation is required"),
+  mom_path: z.string().trim().optional().or(z.literal("")),
+  screenshot_paths: z.array(z.string().trim().min(1)).min(1, "At least one screenshot is required"),
+  attendance: z.record(z.string().uuid(), z.enum(MEETING_ATTENDANCE_STATUSES)),
+});
+
+export type EngagementMeetingFormValues = z.infer<typeof engagementMeetingFormSchema>;

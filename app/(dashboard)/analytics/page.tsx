@@ -1,0 +1,302 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { currentPeriod, formatPeriod } from "@/lib/period";
+import { MEMBERSHIP_STATUS_LABELS } from "@/lib/validation/membership-status";
+import { computeTeamMetrics } from "@/lib/team-metrics";
+import { DepartmentFilter } from "./department-filter";
+import type { Tables } from "@/lib/types/database.types";
+
+const IXP_INTEREST_LABELS: Record<string, string> = { yes: "Yes", maybe: "Maybe", no: "No" };
+
+function BarRow({ label, count, total }: { label: string; count: number; total: number }) {
+  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-sm">
+        <span>{label}</span>
+        <span className="text-muted-foreground">
+          {count} ({pct}%)
+        </span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function RateCard({ title, numerator, denominator }: { title: string; numerator: number; denominator: number }) {
+  const pct = denominator > 0 ? Math.round((numerator / denominator) * 100) : null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-3xl font-semibold tracking-tight">{pct !== null ? `${pct}%` : "—"}</p>
+        <p className="text-xs text-muted-foreground">
+          {numerator} of {denominator}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function pct(value: number | null) {
+  return value !== null ? `${value}%` : "—";
+}
+
+function avgOf(values: (number | null)[]): number | null {
+  const nums = values.filter((v): v is number => v !== null);
+  return nums.length > 0 ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : null;
+}
+
+export default async function AnalyticsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ department?: string }>;
+}) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role === "senior_manager") redirect("/dashboard");
+
+  const { department: selectedDepartmentId } = await searchParams;
+  const period = currentPeriod();
+  const supabase = await createClient();
+
+  const { data: departments } = await supabase.from("departments").select("id, name").order("name");
+
+  const teamsQuery = supabase
+    .from("teams")
+    .select(
+      "id, department_id, team_leader:users!teams_team_leader_id_fkey(id, full_name), department:departments!teams_department_id_fkey(name)",
+    );
+  const { data: teams } = selectedDepartmentId
+    ? await teamsQuery.eq("department_id", selectedDepartmentId)
+    : await teamsQuery;
+
+  const teamIds = (teams ?? []).map((t) => t.id);
+  const { data: members } =
+    teamIds.length > 0
+      ? await supabase.from("team_members").select("*").in("team_id", teamIds).eq("is_active", true)
+      : { data: [] as Tables<"team_members">[] };
+  const memberIds = (members ?? []).map((m) => m.id);
+  const membersByTeam = new Map<string, Tables<"team_members">[]>();
+  for (const m of members ?? []) {
+    const list = membersByTeam.get(m.team_id) ?? [];
+    list.push(m);
+    membersByTeam.set(m.team_id, list);
+  }
+
+  const { data: auditSubmissionIds } = selectedDepartmentId
+    ? await supabase.from("audit_submissions").select("id").eq("department_id", selectedDepartmentId)
+    : { data: null };
+
+  const [
+    { data: membershipStatuses },
+    { data: ixpEntries },
+    { data: lecImplementations },
+    { data: attendance },
+    { data: auditResults },
+    teamMetricsList,
+  ] = await Promise.all([
+    memberIds.length > 0
+      ? supabase.from("membership_status").select("status").in("team_member_id", memberIds).eq("period", period)
+      : Promise.resolve({ data: [] as { status: string }[] }),
+    memberIds.length > 0
+      ? supabase.from("ixp_tracking").select("interest").in("team_member_id", memberIds)
+      : Promise.resolve({ data: [] as { interest: string }[] }),
+    teamIds.length > 0
+      ? supabase.from("lec_implementation").select("is_completed").in("team_id", teamIds)
+      : Promise.resolve({ data: [] as { is_completed: boolean }[] }),
+    memberIds.length > 0
+      ? supabase.from("engagement_attendance").select("status").in("team_member_id", memberIds)
+      : Promise.resolve({ data: [] as { status: string }[] }),
+    selectedDepartmentId
+      ? supabase
+          .from("audit_results")
+          .select("initial_result, final_result")
+          .in("audit_submission_id", (auditSubmissionIds ?? []).map((s) => s.id))
+      : supabase.from("audit_results").select("initial_result, final_result"),
+    Promise.all(
+      (teams ?? []).map(async (team) => ({
+        team,
+        metrics: await computeTeamMetrics(supabase, team.id, membersByTeam.get(team.id) ?? [], period),
+      })),
+    ),
+  ]);
+
+  const statusCounts = new Map<string, number>();
+  for (const s of membershipStatuses ?? []) {
+    statusCounts.set(s.status, (statusCounts.get(s.status) ?? 0) + 1);
+  }
+  const totalMembers = membershipStatuses?.length ?? 0;
+
+  const interestCounts = new Map<string, number>();
+  for (const i of ixpEntries ?? []) {
+    interestCounts.set(i.interest, (interestCounts.get(i.interest) ?? 0) + 1);
+  }
+  const totalIxp = ixpEntries?.length ?? 0;
+
+  const lecCompleted = (lecImplementations ?? []).filter((l) => l.is_completed).length;
+  const lecTotal = lecImplementations?.length ?? 0;
+
+  const present = (attendance ?? []).filter((a) => a.status === "present" || a.status === "late").length;
+  const totalAttendance = attendance?.length ?? 0;
+
+  let auditPass = 0;
+  let auditDecided = 0;
+  for (const r of auditResults ?? []) {
+    const result = r.final_result ?? r.initial_result;
+    if (!result) continue;
+    auditDecided += 1;
+    if (result === "pass") auditPass += 1;
+  }
+
+  const departmentGroups = new Map<
+    string,
+    { name: string; performance: (number | null)[]; efficiency: (number | null)[]; engagement: (number | null)[] }
+  >();
+  for (const { team, metrics } of teamMetricsList) {
+    const deptId = team.department_id;
+    const group = departmentGroups.get(deptId) ?? {
+      name: team.department?.name ?? "—",
+      performance: [],
+      efficiency: [],
+      engagement: [],
+    };
+    group.performance.push(metrics.teamPerformancePct);
+    group.efficiency.push(metrics.teamEfficiencyPct);
+    group.engagement.push(metrics.teamEngagementPct);
+    departmentGroups.set(deptId, group);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
+          <p className="text-muted-foreground">Org-wide snapshot for {formatPeriod(period)}</p>
+        </div>
+        <DepartmentFilter departments={departments ?? []} current={selectedDepartmentId ?? "all"} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <RateCard title="LEC Implementation" numerator={lecCompleted} denominator={lecTotal} />
+        <RateCard title="Engagement Attendance" numerator={present} denominator={totalAttendance} />
+        <RateCard title="Audit Pass Rate" numerator={auditPass} denominator={auditDecided} />
+        <RateCard
+          title="iXP Interested (Yes)"
+          numerator={interestCounts.get("yes") ?? 0}
+          denominator={totalIxp}
+        />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Team Target vs Achieved, Efficiency, Engagement</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {teamMetricsList.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">No teams found.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Team Leader</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Target vs Achieved</TableHead>
+                  <TableHead>Efficiency</TableHead>
+                  <TableHead>Engagement</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {teamMetricsList.map(({ team, metrics }) => (
+                  <TableRow key={team.id}>
+                    <TableCell className="font-medium">{team.team_leader?.full_name}</TableCell>
+                    <TableCell>{team.department?.name}</TableCell>
+                    <TableCell>{pct(metrics.teamPerformancePct)}</TableCell>
+                    <TableCell>{pct(metrics.teamEfficiencyPct)}</TableCell>
+                    <TableCell>{pct(metrics.teamEngagementPct)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Department Averages (across Senior Managers)</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {departmentGroups.size === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">No teams found.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Avg Target vs Achieved</TableHead>
+                  <TableHead>Avg Efficiency</TableHead>
+                  <TableHead>Avg Engagement</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {[...departmentGroups.entries()].map(([deptId, group]) => (
+                  <TableRow key={deptId}>
+                    <TableCell className="font-medium">{group.name}</TableCell>
+                    <TableCell>{pct(avgOf(group.performance))}</TableCell>
+                    <TableCell>{pct(avgOf(group.efficiency))}</TableCell>
+                    <TableCell>{pct(avgOf(group.engagement))}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Membership Status Distribution — {formatPeriod(period)}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {totalMembers === 0 ? (
+            <p className="text-sm text-muted-foreground">No membership status recorded this month.</p>
+          ) : (
+            Object.entries(MEMBERSHIP_STATUS_LABELS).map(([key, label]) => (
+              <BarRow key={key} label={label} count={statusCounts.get(key) ?? 0} total={totalMembers} />
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>iXP Interest</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {totalIxp === 0 ? (
+            <p className="text-sm text-muted-foreground">No iXP tracking recorded yet.</p>
+          ) : (
+            Object.entries(IXP_INTEREST_LABELS).map(([key, label]) => (
+              <BarRow key={key} label={label} count={interestCounts.get(key) ?? 0} total={totalIxp} />
+            ))
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
