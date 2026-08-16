@@ -68,11 +68,21 @@ export default async function CalendarPage({
           <p className="text-muted-foreground">Events and meetings</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" render={<Link href={`/calendar?month=${monthKey(prev.year, prev.monthIndex)}`} />}>
+          <Button
+            variant="outline"
+            size="icon"
+            nativeButton={false}
+            render={<Link href={`/calendar?month=${monthKey(prev.year, prev.monthIndex)}`} />}
+          >
             <ChevronLeft className="size-4" />
           </Button>
           <span className="w-36 text-center font-medium">{monthLabel(year, monthIndex)}</span>
-          <Button variant="outline" size="icon" render={<Link href={`/calendar?month=${monthKey(next.year, next.monthIndex)}`} />}>
+          <Button
+            variant="outline"
+            size="icon"
+            nativeButton={false}
+            render={<Link href={`/calendar?month=${monthKey(next.year, next.monthIndex)}`} />}
+          >
             <ChevronRight className="size-4" />
           </Button>
         </div>

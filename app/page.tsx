@@ -62,7 +62,7 @@ export default function RootPage() {
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Button render={<Link href="/login" />}>Sign in</Button>
+          <Button nativeButton={false} render={<Link href="/login" />}>Sign in</Button>
         </div>
       </header>
 
@@ -76,7 +76,7 @@ export default function RootPage() {
             PMOS replaces the spreadsheets with a single system for tracking members,
             teams, audits, and performance — built for how the LC actually runs.
           </p>
-          <Button size="lg" className="mt-2" render={<Link href="/login" />}>
+          <Button size="lg" className="mt-2" nativeButton={false} render={<Link href="/login" />}>
             Sign in to PMOS
           </Button>
         </section>
