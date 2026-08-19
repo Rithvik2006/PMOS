@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requireRole } from "@/lib/auth/guards";
+import { requireOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { departmentFormSchema } from "@/lib/validation/department";
 
 export async function createDepartment(values: unknown) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
   const parsed = departmentFormSchema.parse(values);
 
   const supabase = await createClient();
@@ -33,7 +33,7 @@ export async function createDepartment(values: unknown) {
 }
 
 export async function renameDepartment(id: string, values: unknown) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
   const parsed = departmentFormSchema.parse(values);
 
   const supabase = await createClient();
@@ -69,7 +69,7 @@ export async function renameDepartment(id: string, values: unknown) {
 // fans out across tables whose own DELETE policies don't all cover every
 // role this action is authorized for.
 export async function deleteDepartment(id: string) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
   if (id === actor.department_id) {
     throw new Error("You can't delete your own department — it would delete your account along with it.");
   }
@@ -93,7 +93,7 @@ export async function deleteDepartment(id: string) {
 }
 
 export async function setDepartmentActive(id: string, isActive: boolean) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("departments").select("*").eq("id", id).single();

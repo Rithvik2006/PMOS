@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { isOrgManager } from "@/lib/auth/guards";
 import { Button } from "@/components/ui/button";
 import { MonthCalendar, type CalendarEventLite } from "./month-calendar";
 import {
@@ -43,7 +44,7 @@ export default async function CalendarPage({
 
   const eventsByDate: Record<string, CalendarEventLite[]> = {};
   for (const e of events ?? []) {
-    const canManage = e.created_by === user.id || ["administrator", "pm_manager", "lcp"].includes(user.role);
+    const canManage = e.created_by === user.id || isOrgManager(user);
     const list = eventsByDate[e.event_date] ?? [];
     list.push({
       id: e.id,

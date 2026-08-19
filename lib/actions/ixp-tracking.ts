@@ -22,7 +22,7 @@ export async function upsertIxpTracking(values: unknown) {
     .eq("team_member_id", parsed.team_member_id)
     .maybeSingle();
 
-  const isOverride = !!existing && isOrgManager(actor.role);
+  const isOverride = !!existing && isOrgManager(actor);
   if (isOverride && !parsed.override_reason) {
     throw new Error("A reason is required to overwrite a Team Leader's entry.");
   }

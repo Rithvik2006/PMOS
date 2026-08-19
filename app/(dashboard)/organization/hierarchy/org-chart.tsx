@@ -1,7 +1,17 @@
 import { Badge } from "@/components/ui/badge";
 
 type Jm = { id: string; full_name: string };
-type Sm = { id: string; full_name: string; departmentName: string | null; juniorManagers: Jm[] };
+type Sm = {
+  id: string;
+  full_name: string;
+  departmentName: string | null;
+  juniorManagers: Jm[];
+  // PM Managers are rendered through the same branch as Senior Managers
+  // (same tier, under the VP of People Management) but structurally never
+  // have a Junior Managers roster, so the "no JMs yet" placeholder — which
+  // implies they could have some — doesn't apply to them.
+  noJuniorManagersTier?: boolean;
+};
 type Vp = { id: string; full_name: string; seniorManagers: Sm[] };
 
 function SmBranch({ sm }: { sm: Sm }) {
@@ -20,7 +30,7 @@ function SmBranch({ sm }: { sm: Sm }) {
           ))}
         </div>
       )}
-      {sm.juniorManagers.length === 0 && (
+      {sm.juniorManagers.length === 0 && !sm.noJuniorManagersTier && (
         <p className="text-muted-foreground mt-1 mb-3 pl-4 text-xs">No Junior Managers yet.</p>
       )}
     </div>

@@ -123,7 +123,7 @@ export default async function PersonalPdpPage() {
     pdpsByUser.set(pdp.user_id, list);
   }
 
-  const canOverride = isOrgManager(user.role);
+  const canOverride = isOrgManager(user);
 
   return (
     <div className="space-y-6">

@@ -138,7 +138,7 @@ export default async function LeadershipPage() {
     membersByTeam.set(m.team_id, list);
   }
 
-  const canOverride = isOrgManager(user.role);
+  const canOverride = isOrgManager(user);
 
   return (
     <div className="space-y-6">

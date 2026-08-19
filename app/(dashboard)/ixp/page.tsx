@@ -137,7 +137,7 @@ export default async function IxpPage() {
     membersByTeam.set(m.team_id, list);
   }
 
-  const canOverride = isOrgManager(user.role);
+  const canOverride = isOrgManager(user);
 
   return (
     <div className="space-y-6">

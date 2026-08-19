@@ -16,7 +16,33 @@ const PHASE2_ORG_WIDE: NavItem[] = [
   { label: "Attendance", href: "/attendance" },
 ];
 
-export function getNavItems(role: CurrentUser["role"]): NavItem[] {
+const ORG_MANAGER_NAV: NavItem[] = [
+  { label: "Dashboard", href: "/dashboard" },
+  { label: "Departments", href: "/organization/departments" },
+  { label: "Users", href: "/organization/users" },
+  { label: "Hierarchy", href: "/organization/hierarchy" },
+  { label: "Team Tracker", href: "/team-tracker" },
+  { label: "Audits", href: "/audits" },
+  { label: "SM Profiles", href: "/organization/senior-managers" },
+  { label: "Tasks to SM", href: "/tasks-to-sm" },
+  { label: "MB Identity", href: "/mb-identity" },
+  { label: "Strikes", href: "/strikes" },
+  { label: "Calendar", href: "/calendar" },
+  ...PHASE2_ORG_WIDE,
+  { label: "Performance Parameters", href: "/performance-parameters" },
+  { label: "Analytics", href: "/analytics" },
+  { label: "Activity Log", href: "/activity-log" },
+  { label: "Profile", href: "/profile" },
+];
+
+export function getNavItems(user: Pick<CurrentUser, "role" | "department">): NavItem[] {
+  // The VP of the People Management department gets the same nav as a PM
+  // Manager — they have the same org-wide reach (see isOrgManager()).
+  if (user.role === "vice_president" && user.department?.department_type === "people_management") {
+    return ORG_MANAGER_NAV;
+  }
+
+  const role = user.role;
   switch (role) {
     case "administrator":
       return [
@@ -56,24 +82,7 @@ export function getNavItems(role: CurrentUser["role"]): NavItem[] {
         { label: "Profile", href: "/profile" },
       ];
     case "pm_manager":
-      return [
-        { label: "Dashboard", href: "/dashboard" },
-        { label: "Departments", href: "/organization/departments" },
-        { label: "Users", href: "/organization/users" },
-        { label: "Hierarchy", href: "/organization/hierarchy" },
-        { label: "Team Tracker", href: "/team-tracker" },
-        { label: "Audits", href: "/audits" },
-        { label: "SM Profiles", href: "/organization/senior-managers" },
-        { label: "Tasks to SM", href: "/tasks-to-sm" },
-        { label: "MB Identity", href: "/mb-identity" },
-        { label: "Strikes", href: "/strikes" },
-        { label: "Calendar", href: "/calendar" },
-        ...PHASE2_ORG_WIDE,
-        { label: "Performance Parameters", href: "/performance-parameters" },
-        { label: "Analytics", href: "/analytics" },
-        { label: "Activity Log", href: "/activity-log" },
-        { label: "Profile", href: "/profile" },
-      ];
+      return ORG_MANAGER_NAV;
     case "vice_president":
       return [
         { label: "Dashboard", href: "/dashboard" },

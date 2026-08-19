@@ -32,5 +32,24 @@ export async function requireRole(
   return user;
 }
 
-export const isOrgManager = (role: CurrentUser["role"]) =>
-  role === "administrator" || role === "lcp" || role === "pm_manager";
+// The Vice President of the People Management department has the same
+// org-wide reach as an Administrator/LCP/PM Manager (mirrors the
+// app.is_pm_manager() SQL function, which every RLS policy already relies
+// on) — so it counts them as an org manager everywhere this app-layer check
+// is used, not just their own department.
+export function isOrgManager(user: Pick<CurrentUser, "role" | "department">): boolean {
+  if (user.role === "administrator" || user.role === "lcp" || user.role === "pm_manager") return true;
+  return user.role === "vice_president" && user.department?.department_type === "people_management";
+}
+
+// Same authorization as requireRole("administrator", "lcp", "pm_manager"),
+// but also admits the Vice President of the People Management department.
+export async function requireOrgManager(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!isOrgManager(user)) {
+    throw new UnauthorizedError(
+      "This action requires an Administrator, LCP, PM Manager, or the VP of People Management.",
+    );
+  }
+  return user;
+}

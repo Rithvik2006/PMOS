@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireRole } from "@/lib/auth/guards";
+import { requireOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 
 // Reassigns a Senior Manager to a new VP / department. Closes the current
@@ -16,7 +16,7 @@ export async function reassignHierarchy(input: {
   reportsToId: string | null;
   departmentId: string;
 }) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
 
   const supabase = await createClient();
 

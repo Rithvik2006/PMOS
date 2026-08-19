@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requireUser } from "@/lib/auth/guards";
+import { requireUser, isOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { teamMemberFormSchema, jmLoginFormSchema } from "@/lib/validation/team-member";
 
@@ -108,8 +108,7 @@ export async function createJuniorManagerLogin(teamMemberId: string, values: unk
   if (memberError || !member) throw new Error("Junior Manager not found");
 
   const isOwnTeam = actor.role === "senior_manager" && member.team?.team_leader_id === actor.id;
-  const isOrgManager = actor.role === "administrator" || actor.role === "lcp" || actor.role === "pm_manager";
-  if (!isOwnTeam && !isOrgManager) {
+  if (!isOwnTeam && !isOrgManager(actor)) {
     throw new Error("Only the Senior Manager of this team can create a Junior Manager login");
   }
   if (!member.team) throw new Error("This Junior Manager has no team");

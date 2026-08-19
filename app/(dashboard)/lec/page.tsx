@@ -118,7 +118,7 @@ export default async function LecImplementationPage() {
     implByTeamAndPhase.set(`${i.team_id}:${i.lec_phase_id}`, i);
   }
 
-  const canOverride = isOrgManager(user.role);
+  const canOverride = isOrgManager(user);
 
   return (
     <div className="space-y-6">

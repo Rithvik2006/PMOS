@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requireRole } from "@/lib/auth/guards";
+import { requireOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import {
   createUserFormSchema,
@@ -20,7 +20,7 @@ import {
 // is auto-created in the same step so /sm/team never has to handle a
 // missing-team case.
 export async function createUser(values: unknown) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
   const parsed = createUserFormSchema.parse(values);
 
   const admin = createAdminClient();
@@ -88,7 +88,7 @@ export async function createUser(values: unknown) {
 }
 
 export async function updateUser(values: unknown) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
   const parsed = updateUserFormSchema.parse(values);
   const { id } = parsed;
   // reports_to_id is handled by reassignHierarchy(), not this action —
@@ -130,7 +130,7 @@ export async function updateUser(values: unknown) {
 // Administrator/LCP/PM Manager can set (or reset) any user's login
 // password directly — no email flow involved.
 export async function setUserPassword(values: unknown) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
   const parsed = setPasswordFormSchema.parse(values);
 
   const admin = createAdminClient();
@@ -160,7 +160,7 @@ export async function setUserPassword(values: unknown) {
 // this action is authorized for (e.g. LCP) — the requireRole check above is
 // the real authorization gate, not per-table RLS.
 export async function deleteUser(id: string) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
   if (id === actor.id) throw new Error("You can't delete your own account.");
 
   const admin = createAdminClient();
@@ -184,7 +184,7 @@ export async function deleteUser(id: string) {
 }
 
 export async function setUserActive(id: string, isActive: boolean) {
-  const actor = await requireRole("administrator", "lcp", "pm_manager");
+  const actor = await requireOrgManager();
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("users").select("*").eq("id", id).single();

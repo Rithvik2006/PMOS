@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireRole, requireUser } from "@/lib/auth/guards";
+import { requireRole, requireUser, requireOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { lecPhaseFormSchema } from "@/lib/validation/lec";
 
@@ -149,7 +149,7 @@ export async function overrideLecImplementation(
   isCompleted: boolean,
   overrideReason: string,
 ) {
-  const actor = await requireRole("administrator", "pm_manager", "lcp");
+  const actor = await requireOrgManager();
 
   const supabase = await createClient();
   const { data: existing } = await supabase

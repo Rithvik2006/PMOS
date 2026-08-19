@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { ROLE_LABEL } from "@/lib/nav-config";
+import { isOrgManager } from "@/lib/auth/guards";
 import { SmDashboard } from "./sm-dashboard";
 import { JmDashboard } from "./jm-dashboard";
 
@@ -39,7 +40,7 @@ export default async function DashboardPage({
     return <JmDashboard user={user} view={view === "all" ? "all" : "month"} />;
   }
 
-  if (user.role === "vice_president" && user.department_id) {
+  if (user.role === "vice_president" && user.department_id && !isOrgManager(user)) {
     const departmentId = user.department_id;
     const { count: smCount } = await supabase
       .from("users")

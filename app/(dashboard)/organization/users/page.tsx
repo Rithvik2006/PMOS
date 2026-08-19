@@ -17,13 +17,13 @@ import { ToggleUserActiveButton } from "./toggle-user-active-button";
 import { SetPasswordDialog } from "./set-password-dialog";
 import { DeleteUserButton } from "./delete-user-button";
 import { ROLE_LABEL } from "@/lib/nav-config";
+import { isOrgManager } from "@/lib/auth/guards";
 
 export default async function UsersPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const canManage =
-    user.role === "administrator" || user.role === "lcp" || user.role === "pm_manager";
+  const canManage = isOrgManager(user);
 
   if (!canManage) redirect("/dashboard");
 

@@ -68,7 +68,7 @@ export async function updatePersonalPdp(id: string, values: unknown) {
   const supabase = await createClient();
   const { data: before } = await supabase.from("personal_pdps").select("*").eq("id", id).single();
 
-  const isOverride = !!before && before.user_id !== actor.id && isOrgManager(actor.role);
+  const isOverride = !!before && before.user_id !== actor.id && isOrgManager(actor);
   if (isOverride && !parsed.override_reason) {
     throw new Error("A reason is required to overwrite a Team Leader's entry.");
   }
@@ -103,7 +103,7 @@ export async function removePersonalPdp(id: string, overrideReason?: string) {
   const supabase = await createClient();
   const { data: before } = await supabase.from("personal_pdps").select("*").eq("id", id).single();
 
-  const isOverride = !!before && before.user_id !== actor.id && isOrgManager(actor.role);
+  const isOverride = !!before && before.user_id !== actor.id && isOrgManager(actor);
   if (isOverride && !overrideReason) {
     throw new Error("A reason is required to overwrite a Team Leader's entry.");
   }

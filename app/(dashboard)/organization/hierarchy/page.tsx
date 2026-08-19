@@ -13,13 +13,13 @@ import {
 } from "@/components/ui/table";
 import { AssignHierarchyDialog } from "./assign-hierarchy-dialog";
 import { OrgChart } from "./org-chart";
+import { isOrgManager } from "@/lib/auth/guards";
 
 export default async function HierarchyPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const canManage =
-    user.role === "administrator" || user.role === "lcp" || user.role === "pm_manager";
+  const canManage = isOrgManager(user);
 
   if (!canManage) redirect("/dashboard");
 
@@ -85,6 +85,7 @@ export default async function HierarchyPage() {
     full_name: pm.full_name,
     departmentName: peopleManagementDept ? "People Management" : null,
     juniorManagers: [] as { id: string; full_name: string }[],
+    noJuniorManagersTier: true,
   }));
 
   const vpBranches = (vicePresidents ?? []).map((vp) => {

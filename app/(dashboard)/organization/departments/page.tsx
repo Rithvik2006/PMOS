@@ -18,13 +18,13 @@ import {
   DeleteDepartmentButton,
 } from "./department-dialogs";
 import { DEPARTMENT_TYPE_LABELS } from "@/lib/validation/department";
+import { isOrgManager } from "@/lib/auth/guards";
 
 export default async function DepartmentsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const canManage =
-    user.role === "administrator" || user.role === "lcp" || user.role === "pm_manager";
+  const canManage = isOrgManager(user);
 
   if (!canManage) redirect("/dashboard");
 

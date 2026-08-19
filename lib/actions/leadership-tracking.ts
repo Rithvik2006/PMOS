@@ -22,7 +22,7 @@ export async function upsertLeadershipTracking(values: unknown) {
     .eq("period", parsed.period)
     .maybeSingle();
 
-  const isOverride = !!existing && isOrgManager(actor.role);
+  const isOverride = !!existing && isOrgManager(actor);
   if (isOverride && !parsed.override_reason) {
     throw new Error("A reason is required to overwrite a Team Leader's entry.");
   }

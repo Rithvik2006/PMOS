@@ -11,7 +11,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const navItems = getNavItems(user.role);
+  const navItems = getNavItems(user);
 
   const supabase = await createClient();
   const { data: notifications } = await supabase

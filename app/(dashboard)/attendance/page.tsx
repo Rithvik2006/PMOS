@@ -20,6 +20,7 @@ import {
   ATTENDANCE_STATUS_LABELS,
   ATTENDANCE_STATUS_BADGE_VARIANT,
 } from "@/lib/validation/attendance";
+import { isOrgManager } from "@/lib/auth/guards";
 import type { Tables } from "@/lib/types/database.types";
 
 type UnifiedRecord = { eventName: string; eventDate: string; status: string };
@@ -141,8 +142,7 @@ export default async function AttendancePage({
     user.role === "pm_manager" ||
     user.role === "lcp" ||
     user.role === "vice_president";
-  const isOrgWide =
-    user.role === "administrator" || user.role === "pm_manager" || user.role === "lcp";
+  const isOrgWide = isOrgManager(user);
   const supabase = await createClient();
 
   const { data: allDepartments } = isOrgWide
@@ -156,11 +156,13 @@ export default async function AttendancePage({
           .from("teams")
           .select("*, team_leader:users!teams_team_leader_id_fkey(id, full_name)")
           .eq("team_leader_id", user.id)
-      : user.role === "vice_president" && user.department_id
-        ? await teamsQuery.eq("department_id", user.department_id)
-        : isOrgWide && departmentFilter
-          ? await teamsQuery.eq("department_id", departmentFilter)
-          : await teamsQuery;
+      : isOrgWide && departmentFilter
+        ? await teamsQuery.eq("department_id", departmentFilter)
+        : isOrgWide
+          ? await teamsQuery
+          : user.role === "vice_president" && user.department_id
+            ? await teamsQuery.eq("department_id", user.department_id)
+            : await teamsQuery;
 
   const teamIds = (teams ?? []).map((t) => t.id);
   const { data: members } =
