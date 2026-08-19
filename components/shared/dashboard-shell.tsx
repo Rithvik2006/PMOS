@@ -73,7 +73,10 @@ export function DashboardShell({
         <div className="w-60 flex-1 overflow-y-auto p-2">
           <SidebarNav items={navItems} />
         </div>
-        <div className="label-caps w-60 border-t p-3 text-muted-foreground">{departmentLabel}</div>
+        <div className="w-60 border-t p-3">
+          <p className="label-caps text-muted-foreground">{departmentLabel}</p>
+          <p className="mt-1 text-[10px] text-muted-foreground/60">Made by Rithvik A M</p>
+        </div>
       </aside>
 
       {mobileOpen && (
@@ -94,7 +97,10 @@ export function DashboardShell({
             <div id="mobile-sidebar-nav" className="flex-1 overflow-y-auto p-2">
               <SidebarNav items={navItems} />
             </div>
-            <div className="label-caps border-t p-3 text-muted-foreground">{departmentLabel}</div>
+            <div className="border-t p-3">
+              <p className="label-caps text-muted-foreground">{departmentLabel}</p>
+              <p className="mt-1 text-[10px] text-muted-foreground/60">Made by Rithvik A M</p>
+            </div>
           </div>
         </div>
       )}

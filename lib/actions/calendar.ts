@@ -24,7 +24,7 @@ export async function createCalendarEvent(values: unknown) {
   const parsed = calendarEventFormSchema.parse(values);
 
   if (actor.role === "senior_manager" && !SM_EVENT_VISIBILITIES.includes(parsed.visibility)) {
-    throw new Error("Senior Managers can only share events with themselves, their team, or everyone.");
+    throw new Error("Senior Managers can only share events with themselves or their own team.");
   }
 
   const supabase = await createClient();

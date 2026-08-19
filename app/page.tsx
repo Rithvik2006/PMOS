@@ -96,8 +96,9 @@ export default function RootPage() {
         </section>
       </main>
 
-      <footer className="label-caps border-t px-4 py-6 text-center text-muted-foreground md:px-6">
-        PMOS — People Management Operating System · AIESEC in Bengaluru
+      <footer className="label-caps space-y-1 border-t px-4 py-6 text-center text-muted-foreground md:px-6">
+        <p>PMOS — People Management Operating System · AIESEC in Bengaluru</p>
+        <p className="text-[10px] opacity-60">Made by Rithvik A M</p>
       </footer>
     </div>
   );

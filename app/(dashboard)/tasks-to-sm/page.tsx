@@ -17,16 +17,15 @@ export default async function TasksToSmPage() {
   const weeks = weeksInMonth(period);
   const supabase = await createClient();
 
-  const usersQuery = supabase
+  // Any VP can assign tasks / Target vs Achieved to any Senior Manager,
+  // not just ones in their own department — same org-wide list as
+  // admin/lcp/pm_manager get.
+  const { data: sms } = await supabase
     .from("users")
     .select("id, full_name, department:departments!users_department_id_fkey(name)")
     .eq("role", "senior_manager")
     .eq("is_active", true)
     .order("full_name");
-  const { data: sms } =
-    user.role === "vice_president" && user.department_id
-      ? await usersQuery.eq("department_id", user.department_id)
-      : await usersQuery;
 
   const smIds = (sms ?? []).map((s) => s.id);
   const [{ data: tasks }, { data: tva }] = await Promise.all([

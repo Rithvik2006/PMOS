@@ -34,9 +34,10 @@ export const EVENT_VISIBILITY_LABELS: Record<EventVisibility, string> = {
   everyone: "Everyone",
 };
 
-// Senior Managers can only pick an audience that includes themselves —
-// enforced again here for the form, and for real by RLS on insert.
-export const SM_EVENT_VISIBILITIES: EventVisibility[] = ["only_me", "junior_managers", "everyone"];
+// Senior Managers can only share an event with themselves or their own
+// team — never org-wide — enforced again here for the form, and for real
+// by RLS on insert.
+export const SM_EVENT_VISIBILITIES: EventVisibility[] = ["only_me", "junior_managers"];
 
 export const REMINDER_OPTIONS = [
   { value: "none", label: "No reminder", minutes: null },
