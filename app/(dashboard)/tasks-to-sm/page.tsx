@@ -19,11 +19,12 @@ export default async function TasksToSmPage() {
 
   // Any VP can assign tasks / Target vs Achieved to any Senior Manager,
   // not just ones in their own department — same org-wide list as
-  // admin/lcp/pm_manager get.
+  // admin/lcp/pm_manager get. PM Managers are included too — they sit at
+  // the same tier as Senior Managers under People Management.
   const { data: sms } = await supabase
     .from("users")
     .select("id, full_name, department:departments!users_department_id_fkey(name)")
-    .eq("role", "senior_manager")
+    .in("role", ["senior_manager", "pm_manager"])
     .eq("is_active", true)
     .order("full_name");
 

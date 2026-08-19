@@ -82,7 +82,14 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "department">): Nav
         { label: "Profile", href: "/profile" },
       ];
     case "pm_manager":
-      return ORG_MANAGER_NAV;
+      // PM Managers are also treated as Senior-Manager-tier recipients
+      // under People Management, so they get "My Tasks" too — unlike the
+      // People Management VP, who only assigns tasks via ORG_MANAGER_NAV.
+      return [
+        ...ORG_MANAGER_NAV.slice(0, 1),
+        { label: "My Tasks", href: "/my-tasks" },
+        ...ORG_MANAGER_NAV.slice(1),
+      ];
     case "vice_president":
       return [
         { label: "Dashboard", href: "/dashboard" },

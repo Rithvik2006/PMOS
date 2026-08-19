@@ -17,7 +17,7 @@ import { SmTaskCheckbox } from "./sm-task-checkbox";
 export default async function MyTasksPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "senior_manager") redirect("/tasks-to-sm");
+  if (user.role !== "senior_manager" && user.role !== "pm_manager") redirect("/tasks-to-sm");
 
   const period = currentPeriod();
   const weeks = weeksInMonth(period);

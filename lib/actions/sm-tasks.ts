@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole, requireUser } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import { smTaskFormSchema, smTvaFormSchema } from "@/lib/validation/sm-tasks";
@@ -48,10 +48,11 @@ export async function createSmTask(values: unknown) {
   return data;
 }
 
-// The assigned Senior Manager toggles their own task's completion; RLS
-// scopes this to rows where senior_manager_id matches the caller.
+// The assigned Senior Manager (or PM Manager, who sits at the same tier
+// under People Management) toggles their own task's completion; RLS scopes
+// this to rows where senior_manager_id matches the caller.
 export async function toggleSmTask(id: string, isCompleted: boolean) {
-  const actor = await requireRole("senior_manager");
+  const actor = await requireUser();
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("sm_tasks").select("*").eq("id", id).single();
