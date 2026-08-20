@@ -15,8 +15,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PMOS — People Management Operating System",
-  description: "AIESEC in Bengaluru — People Management Operating System",
+  title: "TEA — Talent Engagement & Analytics",
+  description: "AIESEC in Bengaluru — Talent Engagement & Analytics",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -14,10 +14,10 @@ function SidebarBrand() {
   return (
     <div className="flex h-14 w-60 shrink-0 items-center gap-2 border-b px-4">
       <div className="flex size-7 items-center justify-center border border-border bg-primary/10">
-        <span className="label-caps text-primary">P</span>
+        <span className="label-caps text-primary">T</span>
       </div>
       <div className="flex flex-col leading-none">
-        <span className="label-caps text-foreground">PMOS_Bengaluru</span>
+        <span className="label-caps text-foreground">TEA_Bengaluru</span>
         <span className="font-mono text-[10px] text-muted-foreground">v1.0.0</span>
       </div>
     </div>
@@ -86,9 +86,9 @@ export function DashboardShell({
             <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
               <div className="flex items-center gap-2">
                 <div className="flex size-7 items-center justify-center border border-border bg-primary/10">
-                  <span className="label-caps text-primary">P</span>
+                  <span className="label-caps text-primary">T</span>
                 </div>
-                <span className="label-caps text-foreground">PMOS_Bengaluru</span>
+                <span className="label-caps text-foreground">TEA_Bengaluru</span>
               </div>
               <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} aria-label="Close menu">
                 <X className="size-4" />
@@ -126,7 +126,7 @@ export function DashboardShell({
             >
               {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </Button>
-            <span className="label-caps text-foreground md:hidden">PMOS</span>
+            <span className="label-caps text-foreground md:hidden">TEA</span>
             <span className="label-caps hidden text-muted-foreground md:block">SYS.STATUS: OPERATIONAL</span>
           </div>
           <div className="flex items-center gap-2">{headerRight}</div>

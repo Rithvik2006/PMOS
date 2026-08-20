@@ -12,7 +12,7 @@ import {
 } from "@/lib/validation/user";
 
 // Creates a user: the actor sets the login email + password directly
-// (service role, no invite email — PMOS doesn't depend on Supabase's
+// (service role, no invite email — TEA doesn't depend on Supabase's
 // email sending or its free-tier rate limits), then inserts their
 // public.users profile through the RLS-enforced client so the actual
 // "who is allowed to create a user" decision is enforced by RLS, not

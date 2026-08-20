@@ -119,7 +119,7 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "/sm/team": {
     default:
-      "Your Junior Manager roster — add members, edit their details, remove them, and create their PMOS logins so they can see their own PDP, performance, and engagement.",
+      "Your Junior Manager roster — add members, edit their details, remove them, and create their TEA logins so they can see their own PDP, performance, and engagement.",
   },
   "/my-tasks": {
     default: "Tasks and Target-vs-Achieved goals assigned to you by a VP, PM Manager, LCP, or Administrator — check off tasks as you complete them.",

@@ -56,9 +56,9 @@ export default function RootPage() {
       <header className="bg-background/80 flex h-14 shrink-0 items-center justify-between border-b px-4 backdrop-blur md:px-6">
         <div className="flex items-center gap-2">
           <div className="flex size-7 items-center justify-center border border-border bg-primary/10">
-            <span className="label-caps text-primary">P</span>
+            <span className="label-caps text-primary">T</span>
           </div>
-          <span className="label-caps text-foreground">PMOS_Bengaluru</span>
+          <span className="label-caps text-foreground">TEA_Bengaluru</span>
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -73,11 +73,11 @@ export default function RootPage() {
             People Management, all in one place
           </h1>
           <p className="max-w-xl text-balance text-muted-foreground md:text-lg">
-            PMOS replaces the spreadsheets with a single system for tracking members,
+            TEA replaces the spreadsheets with a single system for tracking members,
             teams, audits, and performance — built for how the LC actually runs.
           </p>
           <Button size="lg" className="mt-2" nativeButton={false} render={<Link href="/login" />}>
-            Sign in to PMOS
+            Sign in to TEA
           </Button>
         </section>
 
@@ -97,7 +97,7 @@ export default function RootPage() {
       </main>
 
       <footer className="label-caps space-y-1 border-t px-4 py-6 text-center text-muted-foreground md:px-6">
-        <p>PMOS — People Management Operating System · AIESEC in Bengaluru</p>
+        <p>TEA — Talent Engagement &amp; Analytics · AIESEC in Bengaluru</p>
         <p className="text-[10px] opacity-60">Made by Rithvik A M</p>
       </footer>
     </div>

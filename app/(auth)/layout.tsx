@@ -8,9 +8,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </div>
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">PMOS</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">TEA</h1>
           <p className="text-sm text-muted-foreground">
-            AIESEC in Bengaluru — People Management Operating System
+            AIESEC in Bengaluru — Talent Engagement &amp; Analytics
           </p>
         </div>
         {children}
