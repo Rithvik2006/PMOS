@@ -32,6 +32,7 @@ const ORG_MANAGER_NAV: NavItem[] = [
   { label: "Performance Parameters", href: "/performance-parameters" },
   { label: "Analytics", href: "/analytics" },
   { label: "Activity Log", href: "/activity-log" },
+  { label: "Help", href: "/help" },
   { label: "Profile", href: "/profile" },
 ];
 
@@ -61,6 +62,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "department">): Nav
         { label: "Performance Parameters", href: "/performance-parameters" },
         { label: "Analytics", href: "/analytics" },
         { label: "Activity Log", href: "/activity-log" },
+        { label: "Help", href: "/help" },
         { label: "Profile", href: "/profile" },
       ];
     case "lcp":
@@ -79,6 +81,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "department">): Nav
         ...PHASE2_ORG_WIDE,
         { label: "Analytics", href: "/analytics" },
         { label: "Activity Log", href: "/activity-log" },
+        { label: "Help", href: "/help" },
         { label: "Profile", href: "/profile" },
       ];
     case "pm_manager":
@@ -104,6 +107,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "department">): Nav
         ...PHASE2_ORG_WIDE,
         { label: "Analytics", href: "/analytics" },
         { label: "Activity Log", href: "/activity-log" },
+        { label: "Help", href: "/help" },
         { label: "Profile", href: "/profile" },
       ];
     case "senior_manager":
@@ -128,6 +132,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "department">): Nav
         { label: "Good Case Practices", href: "/gcp" },
         { label: "Attendance", href: "/attendance" },
         { label: "Activity Log", href: "/activity-log" },
+        { label: "Help", href: "/help" },
         { label: "Profile", href: "/profile" },
       ];
     case "junior_manager":
@@ -135,6 +140,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "department">): Nav
         { label: "Dashboard", href: "/dashboard" },
         { label: "Team Identity", href: "/team-building" },
         { label: "Calendar", href: "/calendar" },
+        { label: "Help", href: "/help" },
         { label: "Profile", href: "/profile" },
       ];
   }

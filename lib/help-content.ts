@@ -1,0 +1,152 @@
+import type { CurrentUser } from "@/lib/auth/session";
+
+type Role = CurrentUser["role"];
+
+type HelpEntry = {
+  default: string;
+  byRole?: Partial<Record<Role, string>>;
+};
+
+// Keyed by nav href. One entry per route that appears in any role's nav
+// (see getNavItems in lib/nav-config.ts) — the Help page looks up exactly
+// the hrefs a given role's own nav returns, so this list never has to be
+// filtered separately per role.
+const HELP_CONTENT: Record<string, HelpEntry> = {
+  "/dashboard": {
+    default: "Your landing page — a snapshot of the numbers most relevant to you.",
+    byRole: {
+      administrator: "Org-wide counts (departments, users, teams, Junior Managers) with quick links into each area.",
+      lcp: "Org-wide counts (departments, users, teams, Junior Managers) with quick links into each area.",
+      pm_manager: "Org-wide counts (departments, users, teams, Junior Managers) with quick links into each area.",
+      vice_president:
+        "Your department's Senior Manager and Junior Manager counts — or, if you're VP of People Management, the full org-wide summary.",
+      senior_manager:
+        "Your team's PDP completion, Target vs Achieved, Efficiency, and Engagement — as a team average and per Junior Manager. Toggle between this month and all-time.",
+      junior_manager:
+        "Your own PDP, Target vs Achieved, Efficiency, and Engagement, plus your full PDP detail, weekly tasks, and engagement history.",
+    },
+  },
+  "/organization/departments": {
+    default:
+      "Create, rename, reclassify (Front Office / Back Office / People Management), archive, or permanently delete departments. Deleting cascades to everything under that department — you'll see a warning and can export a CSV of what's about to be removed first.",
+  },
+  "/organization/users": {
+    default:
+      "Create login accounts, edit details, reset passwords, deactivate, or permanently delete users. Deleting a user cascades to everything tied to them (same CSV-export warning as Departments).",
+  },
+  "/organization/hierarchy": {
+    default:
+      "Assign each Senior Manager (and PM Manager, under People Management) to the Vice President they report to. The org chart at the top shows the current VP → SM/PM Manager → Junior Manager structure.",
+  },
+  "/team-tracker": {
+    default:
+      "Org-wide, read-only view into every team's PDP, performance, and engagement — drill into a department, then a team, to see individual Junior Managers.",
+  },
+  "/audits": {
+    default: "Monthly audit cycles for the org.",
+    byRole: {
+      senior_manager:
+        "Complete your team's monthly audit checklist here before the deadline — you can amend it during the correction window after review.",
+      vice_president: "Review and release audit results for your department's Senior Managers.",
+    },
+  },
+  "/organization/senior-managers": {
+    default: "Browse every Senior Manager's profile — contact info and identity card.",
+  },
+  "/tasks-to-sm": {
+    default:
+      "Assign one-off tasks and Target-vs-Achieved goals to any Senior Manager or PM Manager, for the week or month. They'll see and check off what you assign on their own \"My Tasks\" page.",
+  },
+  "/mb-identity": {
+    default:
+      "The Management Body's shared identity page (name, song, values, vision) — visible to everyone, editable only by Administrator/LCP/PM Manager/VP.",
+  },
+  "/strikes": {
+    default: "Issue and view strikes recorded against members, with reasons and history.",
+  },
+  "/calendar": {
+    default:
+      "A shared month-view calendar. Click a day to see or add events. Choose who can see an event when you create it (Senior Managers can only share with themselves or their own team).",
+  },
+  "/pdp": {
+    default: "Your own Personal Development Plan — goals and progress you track for yourself.",
+  },
+  "/membership-status": {
+    default: "Track and update your own AIESEC membership status milestones.",
+  },
+  "/leadership": {
+    default: "Track your own leadership role history and development.",
+  },
+  "/lec-phases": {
+    default: "Track your progress through the LEC (Local Entity Committee) phases.",
+  },
+  "/lec": {
+    default: "Log what you've implemented from the LEC checklist for your team/department.",
+  },
+  "/ixp": {
+    default: "Track your iXP (exchange program) activity.",
+  },
+  "/gcp": {
+    default: "Log and browse Good Case Practices — what worked, so others can reuse it.",
+  },
+  "/attendance": {
+    default: "Attendance records.",
+    byRole: {
+      senior_manager: "Your own attendance history, plus your team's attendance if you record it for them.",
+      administrator: "Org-wide attendance across every department, with department and view filters.",
+      lcp: "Org-wide attendance across every department, with department and view filters.",
+      pm_manager: "Org-wide attendance across every department, with department and view filters.",
+      vice_president: "Attendance for your department (or org-wide, if you're VP of People Management).",
+    },
+  },
+  "/performance-parameters": {
+    default:
+      "Define the org-wide performance parameters (the metrics tracked on the weekly Target vs Achieved grid) — Senior Managers can still add their own team-specific ones.",
+  },
+  "/analytics": {
+    default: "Org-wide charts and dashboards — always computed live from current data.",
+  },
+  "/activity-log": {
+    default: "A read-only audit trail of who changed what, and when, across the system.",
+  },
+  "/profile": {
+    default:
+      "Your own account: profile picture, personal details, and password. Everyone lands here to manage their own info regardless of role.",
+  },
+  "/vp": {
+    default:
+      "Your department's Senior Managers and their Junior Managers, read-only — the same data Team Tracker shows org-wide, scoped to just your department.",
+  },
+  "/sm/team": {
+    default:
+      "Your Junior Manager roster — add members, edit their details, remove them, and create their PMOS logins so they can see their own PDP, performance, and engagement.",
+  },
+  "/my-tasks": {
+    default: "Tasks and Target-vs-Achieved goals assigned to you by a VP, PM Manager, LCP, or Administrator — check off tasks as you complete them.",
+  },
+  "/team-building": {
+    default: "Your team's identity — name, song, values, vision, goals, and photo.",
+    byRole: {
+      junior_manager: "Your team's identity — name, song, values, vision, goals, and photo, as set by your Senior Manager. Read-only for you.",
+    },
+  },
+  "/team-pdp": {
+    default: "Manage each Junior Manager's Personal Development Plan — up to two active PDPs per person, each with quarters and action steps.",
+  },
+  "/performance": {
+    default:
+      "Record each Junior Manager's weekly Target vs Achieved per performance parameter, and assign/track their weekly tasks.",
+  },
+  "/engagement": {
+    default: "Log team engagement meetings (agenda, attendance, screenshots) and see attendance-rate summaries per Junior Manager.",
+  },
+  "/directory": {
+    default: "Browse every other Senior Manager's profile across the org.",
+  },
+};
+
+export function getHelpText(href: string, role: Role): string | null {
+  const entry = HELP_CONTENT[href];
+  if (!entry) return null;
+  return entry.byRole?.[role] ?? entry.default;
+}
