@@ -26,7 +26,7 @@ const userFieldsSchema = z.object({
   // Only meaningful when role = vice_president: departments beyond their
   // primary one (department_id above). Every other role covers exactly
   // their primary department, same as before this feature existed.
-  extra_department_ids: z.array(z.string().uuid()).default([]),
+  extra_department_ids: z.array(z.string().uuid()),
   phone: z.string().trim().max(20).optional().or(z.literal("")),
   // Only meaningful when role = senior_manager: which VP they report to.
   reports_to_id: z.string().uuid().nullable().optional(),

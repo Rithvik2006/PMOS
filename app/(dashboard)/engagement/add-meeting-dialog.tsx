@@ -120,8 +120,8 @@ export function AddMeetingDialog({
           engagement_type: meeting.engagement_type ?? "",
           agenda: meeting.agenda ?? "",
           qualitative_feedback: meeting.qualitative_feedback ?? "",
-          agenda_image_path: meeting.agenda_image_url,
-          presentation_path: meeting.presentation_url,
+          agenda_image_path: meeting.agenda_image_url ?? "",
+          presentation_path: meeting.presentation_url ?? "",
           mom_path: meeting.mom_url ?? "",
           screenshot_paths: (existingScreenshots ?? []).map((s) => s.file_url),
           attendance: Object.fromEntries(
@@ -199,7 +199,11 @@ export function AddMeetingDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger ?? <Button />}>{trigger ? undefined : "Record meeting"}</DialogTrigger>
+      {trigger ? (
+        <DialogTrigger render={trigger} />
+      ) : (
+        <DialogTrigger render={<Button />}>Record meeting</DialogTrigger>
+      )}
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEditing ? "Edit engagement meeting" : "Record engagement meeting"}</DialogTitle>

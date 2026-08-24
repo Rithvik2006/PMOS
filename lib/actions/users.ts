@@ -181,6 +181,7 @@ export async function bulkCreateUsers(rows: unknown[]): Promise<BulkImportResult
         email: row.email,
         role,
         department_id: departmentId,
+        extra_department_ids: [],
         phone: row.phone || "",
         reports_to_id: reportsToId,
         password,
@@ -264,7 +265,7 @@ export async function updateUser(values: unknown) {
         toAdd.map((department_id) => ({ user_id: id, department_id, created_by: actor.id })),
       );
     }
-  } else if (before?.role === "vice_president" && parsed.role && parsed.role !== "vice_president") {
+  } else if (before?.role === "vice_president" && parsed.role) {
     // No longer a VP — extra departments don't apply to any other role.
     await supabase.from("user_departments").delete().eq("user_id", id);
   }
