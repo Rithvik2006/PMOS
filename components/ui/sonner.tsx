@@ -4,12 +4,18 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
+// Sonner only understands "light" | "dark" | "system", so map our extra
+// themes onto the closest of those for toast styling.
+const DARK_THEMES = new Set(["dark", "retro", "solarized-dark", "midnight-ocean"]);
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  const sonnerTheme: ToasterProps["theme"] =
+    theme === "system" ? "system" : DARK_THEMES.has(theme) ? "dark" : "light"
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={sonnerTheme}
       className="toaster group"
       icons={{
         success: (

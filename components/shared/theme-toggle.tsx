@@ -2,7 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { Sun, Moon, Monitor } from "lucide-react";
+import {
+  Sun,
+  Moon,
+  Monitor,
+  Contrast,
+  Gamepad2,
+  Minus,
+  Leaf,
+  Sunset,
+  Snowflake,
+  Waves,
+  Gem,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,6 +27,14 @@ const OPTIONS = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
   { value: "system", label: "System", icon: Monitor },
+  { value: "high-contrast", label: "High Contrast", icon: Contrast },
+  { value: "retro", label: "Retro / Vintage", icon: Gamepad2 },
+  { value: "minimalist", label: "Minimalist", icon: Minus },
+  { value: "nature", label: "Nature / Earthy", icon: Leaf },
+  { value: "solarized-dark", label: "Solarized Dark", icon: Sunset },
+  { value: "nordic-frost", label: "Nordic Frost", icon: Snowflake },
+  { value: "midnight-ocean", label: "Midnight Ocean", icon: Waves },
+  { value: "rose-quartz", label: "Rose Quartz", icon: Gem },
 ] as const;
 
 export function ThemeToggle() {
@@ -32,7 +52,7 @@ export function ThemeToggle() {
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Change theme" />}>
         <Icon className="size-4" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
+      <DropdownMenuContent align="end" className="w-48">
         {OPTIONS.map(({ value, label, icon: OptionIcon }) => (
           <DropdownMenuItem key={value} onClick={() => setTheme(value)}>
             <OptionIcon className="size-4" />

@@ -27,7 +27,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+          themes={[
+            "light",
+            "dark",
+            "high-contrast",
+            "retro",
+            "minimalist",
+            "nature",
+            "solarized-dark",
+            "nordic-frost",
+            "midnight-ocean",
+            "rose-quartz",
+          ]}
+        >
           {children}
           <Toaster />
         </ThemeProvider>
