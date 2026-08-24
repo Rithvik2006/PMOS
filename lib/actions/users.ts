@@ -1,30 +1,41 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrgManager } from "@/lib/auth/guards";
+import type { CurrentUser } from "@/lib/auth/session";
 import { logActivity } from "@/lib/activity-log";
 import {
   createUserFormSchema,
   updateUserFormSchema,
   setPasswordFormSchema,
+  bulkImportRowSchema,
+  resolveBulkImportRole,
+  type CreateUserFormValues,
+  type BulkImportResult,
 } from "@/lib/validation/user";
 
-// Creates a user: the actor sets the login email + password directly
-// (service role, no invite email — TEA doesn't depend on Supabase's
-// email sending or its free-tier rate limits), then inserts their
-// public.users profile through the RLS-enforced client so the actual
-// "who is allowed to create a user" decision is enforced by RLS, not
-// just this guard. If the new user is a senior_manager, their team row
-// is auto-created in the same step so /sm/team never has to handle a
-// missing-team case.
-export async function createUser(values: unknown) {
-  const actor = await requireOrgManager();
-  const parsed = createUserFormSchema.parse(values);
+function generateTempPassword(): string {
+  return randomBytes(9).toString("base64url");
+}
 
-  const admin = createAdminClient();
-
+// Shared by createUser() and bulkCreateUsers(): creates the Supabase Auth
+// login (service role, no invite email — TEA doesn't depend on Supabase's
+// email sending or its free-tier rate limits), then inserts the
+// public.users profile through the RLS-enforced client so the actual "who
+// is allowed to create a user" decision is enforced by RLS, not just the
+// requireOrgManager() guard. If the new user is a senior_manager, their
+// team row (and optional hierarchy row) is created in the same step so
+// /sm/team never has to handle a missing-team case. must_change_password
+// is always set — every account created here has a password the actor
+// chose or generated on the user's behalf, not one the user picked.
+async function createUserRow(
+  parsed: CreateUserFormValues,
+  actor: CurrentUser,
+  admin: ReturnType<typeof createAdminClient>,
+) {
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: parsed.email,
     password: parsed.password,
@@ -45,6 +56,7 @@ export async function createUser(values: unknown) {
       role: parsed.role,
       department_id: parsed.department_id,
       phone: parsed.phone || null,
+      must_change_password: true,
     })
     .select()
     .single();
@@ -74,6 +86,13 @@ export async function createUser(values: unknown) {
     if (hierarchyError) throw new Error(hierarchyError.message);
   }
 
+  if (parsed.role === "vice_president" && parsed.extra_department_ids.length > 0) {
+    const { error: extraDeptError } = await admin.from("user_departments").insert(
+      parsed.extra_department_ids.map((department_id) => ({ user_id: newUser.id, department_id, created_by: actor.id })),
+    );
+    if (extraDeptError) throw new Error(extraDeptError.message);
+  }
+
   await logActivity({
     actor,
     module: "users",
@@ -82,9 +101,117 @@ export async function createUser(values: unknown) {
     newValue: newUser,
   });
 
+  return newUser;
+}
+
+export async function createUser(values: unknown) {
+  const actor = await requireOrgManager();
+  const parsed = createUserFormSchema.parse(values);
+  const admin = createAdminClient();
+
+  const newUser = await createUserRow(parsed, actor, admin);
+
   revalidatePath("/organization/users");
   revalidatePath("/organization/hierarchy");
   return newUser;
+}
+
+// Bulk-creates VP/LCP/Senior Manager accounts from parsed CSV rows. Each
+// row is resolved (department name -> id, reports-to email -> VP id) and
+// validated independently, and failures don't abort the batch — the
+// caller gets a per-row result so a typo in row 12 doesn't lose rows 1-11.
+// Passwords are always generated here (never read from the CSV) so
+// plaintext credentials never sit in a spreadsheet file.
+export async function bulkCreateUsers(rows: unknown[]): Promise<BulkImportResult[]> {
+  const actor = await requireOrgManager();
+  const admin = createAdminClient();
+  const supabase = await createClient();
+
+  const [{ data: departments }, { data: existingVps }] = await Promise.all([
+    supabase.from("departments").select("id, name").eq("is_active", true),
+    supabase.from("users").select("id, email").eq("role", "vice_president"),
+  ]);
+
+  const departmentByName = new Map(
+    (departments ?? []).map((d) => [d.name.trim().toLowerCase(), d.id]),
+  );
+  const vpByEmail = new Map(
+    (existingVps ?? []).map((vp) => [vp.email.trim().toLowerCase(), vp.id]),
+  );
+
+  const results: BulkImportResult[] = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const rowNumber = i + 2; // header is row 1 in the source CSV
+    const rawRow = rows[i];
+    const rowLabel =
+      rawRow && typeof rawRow === "object" && "full_name" in rawRow
+        ? String((rawRow as { full_name?: unknown }).full_name ?? "")
+        : "";
+    const rowEmail =
+      rawRow && typeof rawRow === "object" && "email" in rawRow
+        ? String((rawRow as { email?: unknown }).email ?? "")
+        : "";
+
+    try {
+      const row = bulkImportRowSchema.parse(rawRow);
+      const role = resolveBulkImportRole(row.role);
+      if (!role) {
+        throw new Error(`Unrecognized role "${row.role}" (expected Vice President, LCP, or Senior Manager)`);
+      }
+
+      let departmentId: string | null = null;
+      if (role !== "lcp") {
+        if (!row.department) throw new Error("Department is required for this role");
+        const resolved = departmentByName.get(row.department.trim().toLowerCase());
+        if (!resolved) throw new Error(`Unknown department "${row.department}"`);
+        departmentId = resolved;
+      }
+
+      let reportsToId: string | null = null;
+      if (role === "senior_manager" && row.reports_to_email) {
+        const resolved = vpByEmail.get(row.reports_to_email.trim().toLowerCase());
+        if (!resolved) throw new Error(`No Vice President found with email "${row.reports_to_email}"`);
+        reportsToId = resolved;
+      }
+
+      const password = generateTempPassword();
+      const parsed = createUserFormSchema.parse({
+        full_name: row.full_name,
+        email: row.email,
+        role,
+        department_id: departmentId,
+        phone: row.phone || "",
+        reports_to_id: reportsToId,
+        password,
+      });
+
+      const newUser = await createUserRow(parsed, actor, admin);
+      // A newly created Senior Manager becomes eligible as a reports_to
+      // target for later rows in the same batch.
+      if (role === "vice_president") vpByEmail.set(row.email.trim().toLowerCase(), newUser.id);
+
+      results.push({
+        row: rowNumber,
+        full_name: row.full_name,
+        email: row.email,
+        status: "success",
+        generated_password: password,
+      });
+    } catch (err) {
+      results.push({
+        row: rowNumber,
+        full_name: rowLabel,
+        email: rowEmail,
+        status: "error",
+        error_message: err instanceof Error ? err.message : "Failed to create user",
+      });
+    }
+  }
+
+  revalidatePath("/organization/users");
+  revalidatePath("/organization/hierarchy");
+  return results;
 }
 
 export async function updateUser(values: unknown) {
@@ -114,6 +241,34 @@ export async function updateUser(values: unknown) {
 
   if (error) throw new Error(error.message);
 
+  // Sync extra departments (VP-only) — diff against what's already stored
+  // rather than delete-then-reinsert-everything, so unrelated created_at/by
+  // history on unchanged rows isn't churned.
+  if (parsed.role === "vice_president" || (before?.role === "vice_president" && parsed.role === undefined)) {
+    const { data: existingExtra } = await supabase
+      .from("user_departments")
+      .select("id, department_id")
+      .eq("user_id", id);
+
+    const nextIds = new Set(parsed.extra_department_ids ?? []);
+    const existingIds = new Set((existingExtra ?? []).map((r) => r.department_id));
+
+    const toRemove = (existingExtra ?? []).filter((r) => !nextIds.has(r.department_id));
+    const toAdd = [...nextIds].filter((departmentId) => !existingIds.has(departmentId));
+
+    if (toRemove.length > 0) {
+      await supabase.from("user_departments").delete().in("id", toRemove.map((r) => r.id));
+    }
+    if (toAdd.length > 0) {
+      await supabase.from("user_departments").insert(
+        toAdd.map((department_id) => ({ user_id: id, department_id, created_by: actor.id })),
+      );
+    }
+  } else if (before?.role === "vice_president" && parsed.role && parsed.role !== "vice_president") {
+    // No longer a VP — extra departments don't apply to any other role.
+    await supabase.from("user_departments").delete().eq("user_id", id);
+  }
+
   await logActivity({
     actor,
     module: "users",
@@ -139,6 +294,10 @@ export async function setUserPassword(values: unknown) {
   });
 
   if (error) throw new Error(error.message);
+
+  // An admin-driven reset still shouldn't leave the admin's chosen
+  // password in place indefinitely — force the user to set their own.
+  await admin.from("users").update({ must_change_password: true }).eq("id", parsed.id);
 
   await logActivity({
     actor,

@@ -48,7 +48,7 @@ export default async function ProfilePage() {
           <CardTitle>Profile Picture</CardTitle>
         </CardHeader>
         <CardContent>
-          <AvatarField fullName={user.full_name} avatarUrl={user.avatar_url} />
+          <AvatarField userId={user.id} fullName={user.full_name} avatarUrl={user.avatar_url} />
         </CardContent>
       </Card>
 

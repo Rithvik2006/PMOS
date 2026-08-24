@@ -32,8 +32,18 @@ export default async function ActivityLogPage({
 
   const supabase = await createClient();
 
+  // Senior Managers only see activity attributed to their own team —
+  // activity_logs.team_leader_id already tags every row with the owning
+  // SM (whether the actor was the SM or one of their Junior Managers),
+  // so this one filter covers "their own activity + their team's".
+  const scopeToOwnTeam = user.role === "senior_manager";
+
   const [{ data: modules }, logsQuery] = await Promise.all([
-    supabase.from("activity_logs").select("module").order("module"),
+    (() => {
+      let query = supabase.from("activity_logs").select("module").order("module");
+      if (scopeToOwnTeam) query = query.eq("team_leader_id", user.id);
+      return query;
+    })(),
     (async () => {
       let query = supabase
         .from("activity_logs")
@@ -43,6 +53,7 @@ export default async function ActivityLogPage({
         )
         .order("created_at", { ascending: false })
         .range(from, to);
+      if (scopeToOwnTeam) query = query.eq("team_leader_id", user.id);
       if (module) query = query.eq("module", module);
       if (record) query = query.eq("record_id", record);
       return query;

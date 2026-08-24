@@ -4,7 +4,16 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/types/database.types";
 
 export type CurrentUser = Tables<"users"> & {
+  // Their primary department (users.department_id) — unchanged meaning,
+  // still what every "home department" label in the UI shows.
   department: Tables<"departments"> | null;
+  // Primary + any extra departments from user_departments (VPs only; every
+  // other role just gets their single primary department here too, or none
+  // for administrator/lcp). Use this for any query that needs to scope by
+  // "all departments this person covers" — RLS does the same union via
+  // app.current_department_ids(), so this must stay in sync with that.
+  departments: Tables<"departments">[];
+  departmentIds: string[];
 };
 
 // Cached per-request: safe to call from multiple Server Components/layouts
@@ -21,15 +30,30 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // created_by/updated_by audit columns pointing the other way), so the
   // embed target must be named explicitly or PostgREST rejects the query
   // as ambiguous (PGRST201) on every call.
-  const { data, error } = await supabase
-    .from("users")
-    .select("*, department:departments!users_department_id_fkey(*)")
-    .eq("id", authUser.id)
-    .single();
+  const [{ data, error }, { data: extraDepartments }] = await Promise.all([
+    supabase
+      .from("users")
+      .select("*, department:departments!users_department_id_fkey(*)")
+      .eq("id", authUser.id)
+      .single(),
+    supabase
+      .from("user_departments")
+      .select("department:departments(*)")
+      .eq("user_id", authUser.id),
+  ]);
 
   if (error || !data) return null;
 
-  return data as CurrentUser;
+  const departments = [
+    ...(data.department ? [data.department] : []),
+    ...(extraDepartments ?? []).map((row) => row.department).filter((d) => d !== null),
+  ];
+
+  return {
+    ...data,
+    departments,
+    departmentIds: departments.map((d) => d.id),
+  } as CurrentUser;
 });
 
 // /dashboard itself branches by role, so every role lands there — this map

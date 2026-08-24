@@ -8,22 +8,22 @@ import type { Tables } from "@/lib/types/database.types";
 export default async function VpDepartmentPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "vice_president" || !user.department_id) redirect("/dashboard");
+  if (user.role !== "vice_president" || user.departmentIds.length === 0) redirect("/dashboard");
 
-  const departmentId = user.department_id;
+  const departmentIds = user.departmentIds;
   const supabase = await createClient();
 
   const { data: seniorManagers } = await supabase
     .from("users")
     .select("*")
     .eq("role", "senior_manager")
-    .eq("department_id", departmentId)
+    .in("department_id", departmentIds)
     .order("full_name");
 
   const { data: teams } = await supabase
     .from("teams")
     .select("*")
-    .eq("department_id", departmentId);
+    .in("department_id", departmentIds);
 
   const teamIds = (teams ?? []).map((t) => t.id);
   const { data: members } =
@@ -42,10 +42,12 @@ export default async function VpDepartmentPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{user.department?.name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {user.departments.map((d) => d.name).join(", ")}
+        </h1>
         <p className="text-muted-foreground">
           {seniorManagers?.length ?? 0} Senior Manager{seniorManagers?.length === 1 ? "" : "s"} in
-          your department
+          your department{user.departments.length === 1 ? "" : "s"}
         </p>
       </div>
 

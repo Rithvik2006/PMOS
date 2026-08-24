@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   createUserFormSchema,
   type CreateUserFormValues,
@@ -39,6 +40,7 @@ import {
 } from "@/lib/validation/user";
 import { createUser } from "@/lib/actions/users";
 import type { Tables } from "@/lib/types/database.types";
+import type { VicePresidentOption } from "./vp-option";
 
 const ROLE_LABELS: Record<(typeof USER_ROLES)[number], string> = {
   administrator: "Administrator",
@@ -53,7 +55,7 @@ export function CreateUserDialog({
   vicePresidents,
 }: {
   departments: Tables<"departments">[];
-  vicePresidents: Tables<"users">[];
+  vicePresidents: VicePresidentOption[];
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -66,6 +68,7 @@ export function CreateUserDialog({
       password: "",
       role: "senior_manager",
       department_id: null,
+      extra_department_ids: [],
       phone: "",
       reports_to_id: null,
     },
@@ -73,7 +76,8 @@ export function CreateUserDialog({
 
   const role = form.watch("role");
   const departmentId = form.watch("department_id");
-  const eligibleVps = vicePresidents.filter((vp) => vp.department_id === departmentId);
+  const extraDepartmentIds = form.watch("extra_department_ids");
+  const eligibleVps = vicePresidents.filter((vp) => vp.departmentIds.includes(departmentId ?? ""));
 
   async function onSubmit(values: CreateUserFormValues) {
     try {
@@ -177,7 +181,14 @@ export function CreateUserDialog({
                     <FormLabel>Department</FormLabel>
                     <Select
                       value={field.value ?? undefined}
-                      onValueChange={field.onChange}
+                      onValueChange={(next) => {
+                        field.onChange(next);
+                        // Primary and additional departments can't overlap.
+                        form.setValue(
+                          "extra_department_ids",
+                          extraDepartmentIds.filter((id) => id !== next),
+                        );
+                      }}
                     >
                       <FormControl>
                         <SelectTrigger className="w-full">
@@ -200,6 +211,35 @@ export function CreateUserDialog({
                   </FormItem>
                 )}
               />
+            )}
+            {role === "vice_president" && (
+              <FormItem>
+                <FormLabel>Additional departments (optional)</FormLabel>
+                <FormDescription>
+                  A VP can cover more than one department — check any others they also manage.
+                </FormDescription>
+                <div className="space-y-2 rounded-md border p-3">
+                  {departments
+                    .filter((d) => d.id !== departmentId)
+                    .map((d) => {
+                      const checked = extraDepartmentIds.includes(d.id);
+                      return (
+                        <label key={d.id} className="flex items-center gap-2 text-sm">
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={(next) => {
+                              const nextIds = next
+                                ? [...extraDepartmentIds, d.id]
+                                : extraDepartmentIds.filter((id) => id !== d.id);
+                              form.setValue("extra_department_ids", nextIds);
+                            }}
+                          />
+                          {d.name}
+                        </label>
+                      );
+                    })}
+                </div>
+              </FormItem>
             )}
             {role === "senior_manager" && (
               <FormField

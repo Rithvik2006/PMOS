@@ -5,7 +5,7 @@ import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarNav } from "@/components/shared/sidebar-nav";
 import { cn } from "@/lib/utils";
-import type { NavItem } from "@/lib/nav-config";
+import type { NavSection } from "@/lib/nav-config";
 import type { ReactNode } from "react";
 
 const STORAGE_KEY = "pmos-sidebar-collapsed";
@@ -25,12 +25,12 @@ function SidebarBrand() {
 }
 
 export function DashboardShell({
-  navItems,
+  navSections,
   departmentLabel,
   headerRight,
   children,
 }: {
-  navItems: NavItem[];
+  navSections: NavSection[];
   departmentLabel: string;
   headerRight: ReactNode;
   children: ReactNode;
@@ -71,7 +71,7 @@ export function DashboardShell({
       >
         <SidebarBrand />
         <div className="w-60 flex-1 overflow-y-auto p-2">
-          <SidebarNav items={navItems} />
+          <SidebarNav sections={navSections} />
         </div>
         <div className="w-60 border-t p-3">
           <p className="label-caps text-muted-foreground">{departmentLabel}</p>
@@ -95,7 +95,7 @@ export function DashboardShell({
               </Button>
             </div>
             <div id="mobile-sidebar-nav" className="flex-1 overflow-y-auto p-2">
-              <SidebarNav items={navItems} />
+              <SidebarNav sections={navSections} />
             </div>
             <div className="border-t p-3">
               <p className="label-caps text-muted-foreground">{departmentLabel}</p>

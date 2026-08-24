@@ -62,5 +62,23 @@ export async function updateSession(request: NextRequest) {
     return redirectWithSession(url);
   }
 
+  // Force a password change before letting a signed-in user reach anything
+  // else — new accounts (and accounts an admin just reset) start with a
+  // password someone else chose for them, not one only the user knows.
+  if (user && !isPublicPath && pathname !== "/set-password") {
+    const { data: profile } = await supabase
+      .from("users")
+      .select("must_change_password")
+      .eq("id", user.id)
+      .single();
+
+    if (profile?.must_change_password) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/set-password";
+      url.search = "";
+      return redirectWithSession(url);
+    }
+  }
+
   return supabaseResponse;
 }

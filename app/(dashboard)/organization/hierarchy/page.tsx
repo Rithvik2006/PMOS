@@ -38,11 +38,25 @@ export default async function HierarchyPage() {
       supabase.from("departments").select("id").eq("department_type", "people_management").maybeSingle(),
     ]);
 
-  const { data: vicePresidents } = await supabase
+  const { data: vpRows } = await supabase
     .from("users")
     .select("*")
     .eq("role", "vice_president")
     .eq("is_active", true);
+
+  const vpIds = (vpRows ?? []).map((vp) => vp.id);
+  const { data: extraDeptRows } =
+    vpIds.length > 0
+      ? await supabase.from("user_departments").select("user_id, department_id").in("user_id", vpIds)
+      : { data: [] as { user_id: string; department_id: string }[] };
+  const extraDeptIdsByVp = new Map<string, string[]>();
+  for (const row of extraDeptRows ?? []) {
+    extraDeptIdsByVp.set(row.user_id, [...(extraDeptIdsByVp.get(row.user_id) ?? []), row.department_id]);
+  }
+  const vicePresidents = (vpRows ?? []).map((vp) => ({
+    ...vp,
+    departmentIds: [...(vp.department_id ? [vp.department_id] : []), ...(extraDeptIdsByVp.get(vp.id) ?? [])],
+  }));
 
   const currentReportsTo = new Map(
     (hierarchyRows ?? []).map((h) => [h.user_id, h]),
@@ -88,9 +102,8 @@ export default async function HierarchyPage() {
     noJuniorManagersTier: true,
   }));
 
-  const vpBranches = (vicePresidents ?? []).map((vp) => {
-    const isPeopleManagementVp =
-      !!vp.department_id && !!peopleManagementDept && vp.department_id === peopleManagementDept.id;
+  const vpBranches = vicePresidents.map((vp) => {
+    const isPeopleManagementVp = !!peopleManagementDept && vp.departmentIds.includes(peopleManagementDept.id);
     return {
       id: vp.id,
       full_name: vp.full_name,
@@ -155,7 +168,7 @@ export default async function HierarchyPage() {
                       <TableCell className="text-right">
                         <AssignHierarchyDialog
                           seniorManager={sm}
-                          vicePresidents={vicePresidents ?? []}
+                          vicePresidents={vicePresidents}
                           currentReportsToId={current?.reports_to_id ?? null}
                         />
                       </TableCell>

@@ -16,15 +16,20 @@ export default async function StrikesPage() {
     user.role === "pm_manager" ||
     user.role === "lcp" ||
     user.role === "vice_president";
-  if (!canManage) redirect("/dashboard");
+  // Senior Managers can view (their own team's strikes only) but not
+  // issue/remove — lib/actions/strikes.ts's STRIKE_ISSUER_ROLES rejects
+  // that server-side regardless, this is just the matching read scope.
+  if (!canManage && user.role !== "senior_manager") redirect("/dashboard");
 
   const supabase = await createClient();
 
   const teamsQuery = supabase.from("teams").select("*, team_leader:users!teams_team_leader_id_fkey(id, full_name)");
   const { data: teams } =
-    user.role === "vice_president" && user.department_id
-      ? await teamsQuery.eq("department_id", user.department_id)
-      : await teamsQuery;
+    user.role === "senior_manager"
+      ? await teamsQuery.eq("team_leader_id", user.id)
+      : user.role === "vice_president" && user.departmentIds.length > 0
+        ? await teamsQuery.in("department_id", user.departmentIds)
+        : await teamsQuery;
 
   const teamIds = (teams ?? []).map((t) => t.id);
   const { data: members } =
@@ -68,9 +73,13 @@ export default async function StrikesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Strikes</h1>
-          <p className="text-muted-foreground">Issue and track strikes/penalties, with a reason for each.</p>
+          <p className="text-muted-foreground">
+            {canManage
+              ? "Issue and track strikes/penalties, with a reason for each."
+              : "Strikes against you and your team, with a reason for each."}
+          </p>
         </div>
-        <AddStrikeDialog jmSubjects={jmSubjects} smSubjects={smSubjects} />
+        {canManage && <AddStrikeDialog jmSubjects={jmSubjects} smSubjects={smSubjects} />}
       </div>
 
       <Card>
@@ -98,7 +107,7 @@ export default async function StrikesPage() {
                           <span className="text-muted-foreground">
                             {s.reason} — {new Date(s.created_at).toLocaleDateString()}
                           </span>
-                          <RemoveStrikeButton id={s.id} />
+                          {canManage && <RemoveStrikeButton id={s.id} />}
                         </li>
                       ))}
                     </ul>
@@ -135,7 +144,7 @@ export default async function StrikesPage() {
                           <span className="text-muted-foreground">
                             {s.reason} — {new Date(s.created_at).toLocaleDateString()}
                           </span>
-                          <RemoveStrikeButton id={s.id} />
+                          {canManage && <RemoveStrikeButton id={s.id} />}
                         </li>
                       ))}
                     </ul>

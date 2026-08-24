@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CreateUserDialog } from "./create-user-dialog";
+import { BulkImportUsersDialog } from "./bulk-import-users-dialog";
 import { EditUserDialog } from "./edit-user-dialog";
 import { ToggleUserActiveButton } from "./toggle-user-active-button";
 import { SetPasswordDialog } from "./set-password-dialog";
@@ -37,7 +38,30 @@ export default async function UsersPage() {
     supabase.from("departments").select("*").eq("is_active", true).order("name"),
   ]);
 
-  const vicePresidents = (users ?? []).filter((u) => u.role === "vice_president");
+  const vpIds = (users ?? []).filter((u) => u.role === "vice_president").map((u) => u.id);
+  const { data: extraDeptRows } =
+    vpIds.length > 0
+      ? await supabase
+          .from("user_departments")
+          .select("user_id, department_id, department:departments(name)")
+          .in("user_id", vpIds)
+      : { data: [] as { user_id: string; department_id: string; department: { name: string } | null }[] };
+
+  const extraDeptIdsByUser = new Map<string, string[]>();
+  const extraDeptNamesByUser = new Map<string, string[]>();
+  for (const row of extraDeptRows ?? []) {
+    extraDeptIdsByUser.set(row.user_id, [...(extraDeptIdsByUser.get(row.user_id) ?? []), row.department_id]);
+    if (row.department) {
+      extraDeptNamesByUser.set(row.user_id, [...(extraDeptNamesByUser.get(row.user_id) ?? []), row.department.name]);
+    }
+  }
+
+  const vicePresidents = (users ?? [])
+    .filter((u) => u.role === "vice_president")
+    .map((u) => ({
+      ...u,
+      departmentIds: [...(u.department_id ? [u.department_id] : []), ...(extraDeptIdsByUser.get(u.id) ?? [])],
+    }));
 
   return (
     <div className="space-y-6">
@@ -48,7 +72,10 @@ export default async function UsersPage() {
             {users?.length ?? 0} user{users?.length === 1 ? "" : "s"}
           </p>
         </div>
-        <CreateUserDialog departments={departments ?? []} vicePresidents={vicePresidents} />
+        <div className="flex gap-2">
+          <BulkImportUsersDialog />
+          <CreateUserDialog departments={departments ?? []} vicePresidents={vicePresidents} />
+        </div>
       </div>
 
       <Card>
@@ -75,14 +102,25 @@ export default async function UsersPage() {
                     <TableCell className="font-medium">{u.full_name}</TableCell>
                     <TableCell className="text-muted-foreground">{u.email}</TableCell>
                     <TableCell>{ROLE_LABEL[u.role]}</TableCell>
-                    <TableCell>{u.department?.name ?? "—"}</TableCell>
+                    <TableCell>
+                      {u.department?.name ?? "—"}
+                      {(extraDeptNamesByUser.get(u.id)?.length ?? 0) > 0 && (
+                        <Badge variant="outline" className="ml-1.5" title={extraDeptNamesByUser.get(u.id)!.join(", ")}>
+                          +{extraDeptNamesByUser.get(u.id)!.length} more
+                        </Badge>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <Badge variant={u.is_active ? "default" : "outline"}>
                         {u.is_active ? "Active" : "Disabled"}
                       </Badge>
                     </TableCell>
                     <TableCell className="flex justify-end gap-1">
-                      <EditUserDialog targetUser={u} departments={departments ?? []} />
+                      <EditUserDialog
+                        targetUser={u}
+                        departments={departments ?? []}
+                        extraDepartmentIds={extraDeptIdsByUser.get(u.id) ?? []}
+                      />
                       <SetPasswordDialog userId={u.id} userName={u.full_name} />
                       <ToggleUserActiveButton id={u.id} isActive={u.is_active} />
                       <DeleteUserButton id={u.id} fullName={u.full_name} />

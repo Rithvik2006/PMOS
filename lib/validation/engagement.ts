@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+// Same "any VP, not just People Management" reach used for SM task
+// assignment (lib/actions/sm-tasks.ts) — leadership overriding an SM's own
+// engagement record isn't an org-admin action, it's a leadership one. Lives
+// here (not in lib/actions/engagement.ts) so both the server action and the
+// page component can import it — a "use server" file can only export async
+// functions.
+export const ENGAGEMENT_OVERRIDE_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
+
 export const MEETING_ATTENDANCE_STATUSES = ["present", "late", "excused_absence", "unexcused_absence"] as const;
 
 export const MEETING_ATTENDANCE_LABELS: Record<(typeof MEETING_ATTENDANCE_STATUSES)[number], string> = {

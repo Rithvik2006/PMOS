@@ -23,6 +23,10 @@ const userFieldsSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
   role: z.enum(USER_ROLES),
   department_id: z.string().uuid().nullable(),
+  // Only meaningful when role = vice_president: departments beyond their
+  // primary one (department_id above). Every other role covers exactly
+  // their primary department, same as before this feature existed.
+  extra_department_ids: z.array(z.string().uuid()).default([]),
   phone: z.string().trim().max(20).optional().or(z.literal("")),
   // Only meaningful when role = senior_manager: which VP they report to.
   reports_to_id: z.string().uuid().nullable().optional(),
@@ -55,3 +59,52 @@ export const setPasswordFormSchema = z.object({
 });
 
 export type SetPasswordFormValues = z.infer<typeof setPasswordFormSchema>;
+
+export const changeOwnPasswordSchema = z.object({
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+export type ChangeOwnPasswordValues = z.infer<typeof changeOwnPasswordSchema>;
+
+// Bulk CSV import only accepts these three roles — administrator/pm_manager
+// accounts are sensitive enough that we still want them created one at a
+// time through the regular dialog.
+export const BULK_IMPORT_ROLES = ["vice_president", "lcp", "senior_manager"] as const;
+
+const BULK_ROLE_LABELS: Record<string, (typeof BULK_IMPORT_ROLES)[number]> = {
+  vice_president: "vice_president",
+  "vice president": "vice_president",
+  vp: "vice_president",
+  lcp: "lcp",
+  "local committee president": "lcp",
+  senior_manager: "senior_manager",
+  "senior manager": "senior_manager",
+  "senior manager / team leader": "senior_manager",
+  sm: "senior_manager",
+};
+
+export function resolveBulkImportRole(raw: string): (typeof BULK_IMPORT_ROLES)[number] | null {
+  return BULK_ROLE_LABELS[raw.trim().toLowerCase()] ?? null;
+}
+
+// Raw shape of one parsed CSV row, before department/reports-to names are
+// resolved to ids and a password is generated.
+export const bulkImportRowSchema = z.object({
+  full_name: z.string().trim().min(2, "Full name is required").max(150),
+  email: z.string().trim().email("Enter a valid email address"),
+  role: z.string().trim().min(1, "Role is required"),
+  department: z.string().trim().optional().or(z.literal("")),
+  phone: z.string().trim().max(20).optional().or(z.literal("")),
+  reports_to_email: z.string().trim().optional().or(z.literal("")),
+});
+
+export type BulkImportRow = z.infer<typeof bulkImportRowSchema>;
+
+export type BulkImportResult = {
+  row: number;
+  full_name: string;
+  email: string;
+  status: "success" | "error";
+  generated_password?: string;
+  error_message?: string;
+};

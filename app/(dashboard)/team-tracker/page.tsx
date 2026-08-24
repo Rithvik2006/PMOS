@@ -26,8 +26,8 @@ export default async function TeamTrackerPage() {
       "*, team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name)",
     );
   const { data: teams } =
-    user.role === "vice_president" && user.department_id
-      ? await teamsQuery.eq("department_id", user.department_id).order("created_at")
+    user.role === "vice_president" && user.departmentIds.length > 0
+      ? await teamsQuery.in("department_id", user.departmentIds).order("created_at")
       : await teamsQuery.order("created_at");
 
   const teamIds = (teams ?? []).map((t) => t.id);

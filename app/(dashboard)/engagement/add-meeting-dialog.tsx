@@ -37,8 +37,9 @@ import {
   MEETING_ATTENDANCE_STATUSES,
   MEETING_ATTENDANCE_LABELS,
 } from "@/lib/validation/engagement";
-import { createEngagementMeeting } from "@/lib/actions/engagement";
+import { createEngagementMeeting, updateEngagementMeeting } from "@/lib/actions/engagement";
 import { uploadEngagementFile } from "@/lib/storage";
+import type { Tables } from "@/lib/types/database.types";
 
 function FileField({
   label,
@@ -83,41 +84,88 @@ function FileField({
 export function AddMeetingDialog({
   teamId,
   members,
+  meeting,
+  existingScreenshots,
+  existingAttendance,
+  requireOverrideReason = false,
+  trigger,
 }: {
   teamId: string;
   members: { id: string; full_name: string }[];
+  // When provided, the dialog edits this meeting instead of creating a new
+  // one — same form, different submit target.
+  meeting?: Tables<"engagement_meetings">;
+  existingScreenshots?: Tables<"engagement_meeting_screenshots">[];
+  existingAttendance?: Tables<"engagement_attendance">[];
+  // True when the actor isn't the meeting's own Senior Manager (a
+  // leadership override), so a reason must be collected and sent along.
+  requireOverrideReason?: boolean;
+  trigger?: React.ReactElement;
 }) {
+  const isEditing = !!meeting;
   const [open, setOpen] = useState(false);
-  const [screenshotPaths, setScreenshotPaths] = useState<string[]>([]);
+  const [screenshotPaths, setScreenshotPaths] = useState<string[]>(
+    (existingScreenshots ?? []).map((s) => s.file_url),
+  );
+  const [overrideReason, setOverrideReason] = useState("");
   const router = useRouter();
+  const attendanceByMember = new Map((existingAttendance ?? []).map((a) => [a.team_member_id, a.status]));
   const form = useForm<EngagementMeetingFormValues>({
     resolver: zodResolver(engagementMeetingFormSchema),
-    defaultValues: {
-      team_id: teamId,
-      meeting_date: new Date().toISOString().slice(0, 10),
-      meeting_time: "",
-      engagement_type: "",
-      agenda: "",
-      qualitative_feedback: "",
-      agenda_image_path: "",
-      presentation_path: "",
-      mom_path: "",
-      screenshot_paths: [],
-      attendance: Object.fromEntries(members.map((m) => [m.id, "present" as const])),
-    },
+    defaultValues: meeting
+      ? {
+          team_id: teamId,
+          meeting_date: meeting.meeting_date,
+          meeting_time: meeting.meeting_time ?? "",
+          engagement_type: meeting.engagement_type ?? "",
+          agenda: meeting.agenda ?? "",
+          qualitative_feedback: meeting.qualitative_feedback ?? "",
+          agenda_image_path: meeting.agenda_image_url,
+          presentation_path: meeting.presentation_url,
+          mom_path: meeting.mom_url ?? "",
+          screenshot_paths: (existingScreenshots ?? []).map((s) => s.file_url),
+          attendance: Object.fromEntries(
+            members.map((m) => [m.id, attendanceByMember.get(m.id) ?? "present"]),
+          ),
+        }
+      : {
+          team_id: teamId,
+          meeting_date: new Date().toISOString().slice(0, 10),
+          meeting_time: "",
+          engagement_type: "",
+          agenda: "",
+          qualitative_feedback: "",
+          agenda_image_path: "",
+          presentation_path: "",
+          mom_path: "",
+          screenshot_paths: [],
+          attendance: Object.fromEntries(members.map((m) => [m.id, "present" as const])),
+        },
   });
 
-  async function handleScreenshotFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const path = await uploadEngagementFile(teamId, file);
-      const next = [...screenshotPaths, path];
+  async function handleScreenshotFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = ""; // allow re-selecting the same file(s) later
+    if (files.length === 0) return;
+
+    const uploaded: string[] = [];
+    let failures = 0;
+    for (const file of files) {
+      try {
+        uploaded.push(await uploadEngagementFile(teamId, file));
+      } catch {
+        failures += 1;
+      }
+    }
+
+    if (uploaded.length > 0) {
+      const next = [...screenshotPaths, ...uploaded];
       setScreenshotPaths(next);
       form.setValue("screenshot_paths", next);
-      toast.success("Screenshot uploaded");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to upload screenshot");
+      toast.success(`${uploaded.length} screenshot${uploaded.length === 1 ? "" : "s"} uploaded`);
+    }
+    if (failures > 0) {
+      toast.error(`Failed to upload ${failures} screenshot${failures === 1 ? "" : "s"}`);
     }
   }
 
@@ -128,24 +176,33 @@ export function AddMeetingDialog({
   }
 
   async function onSubmit(values: EngagementMeetingFormValues) {
+    if (requireOverrideReason && !overrideReason.trim()) {
+      toast.error("A reason is required when editing another team's meeting");
+      return;
+    }
     try {
-      await createEngagementMeeting(values);
-      toast.success("Meeting recorded");
+      if (meeting) {
+        await updateEngagementMeeting(meeting.id, values, overrideReason || undefined);
+        toast.success("Meeting updated");
+      } else {
+        await createEngagementMeeting(values);
+        toast.success("Meeting recorded");
+        form.reset();
+        setScreenshotPaths([]);
+      }
       setOpen(false);
-      form.reset();
-      setScreenshotPaths([]);
       router.refresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to record meeting");
+      toast.error(e instanceof Error ? e.message : "Failed to save meeting");
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>Record meeting</DialogTrigger>
+      <DialogTrigger render={trigger ?? <Button />}>{trigger ? undefined : "Record meeting"}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Record engagement meeting</DialogTitle>
+          <DialogTitle>{isEditing ? "Edit engagement meeting" : "Record engagement meeting"}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -266,7 +323,7 @@ export function AddMeetingDialog({
 
             <div className="space-y-1.5">
               <FormLabel>Screenshots / pictures from the meet (required, at least 1)</FormLabel>
-              <Input type="file" accept="image/*" onChange={handleScreenshotFile} />
+              <Input type="file" accept="image/*" multiple onChange={handleScreenshotFiles} />
               {screenshotPaths.length > 0 && (
                 <ul className="space-y-1">
                   {screenshotPaths.map((path) => (
@@ -320,9 +377,22 @@ export function AddMeetingDialog({
               </div>
             </FormItem>
 
+            {requireOverrideReason && (
+              <FormItem>
+                <FormLabel>Reason for editing this team&apos;s meeting</FormLabel>
+                <FormControl>
+                  <Textarea
+                    value={overrideReason}
+                    onChange={(e) => setOverrideReason(e.target.value)}
+                    placeholder="Required when leadership edits a Team Leader's record"
+                  />
+                </FormControl>
+              </FormItem>
+            )}
+
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? "Saving..." : "Record"}
+                {form.formState.isSubmitting ? "Saving..." : isEditing ? "Save changes" : "Record"}
               </Button>
             </DialogFooter>
           </form>

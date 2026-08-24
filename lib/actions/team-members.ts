@@ -139,6 +139,7 @@ export async function createJuniorManagerLogin(teamMemberId: string, values: unk
       role: "junior_manager",
       department_id: member.team.department_id,
       team_member_id: member.id,
+      must_change_password: true,
     })
     .select()
     .single();

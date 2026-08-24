@@ -18,15 +18,71 @@ export async function uploadEngagementFile(teamId: string, file: File): Promise<
 }
 
 // The bucket is private, so every read needs a short-lived signed URL rather
-// than a stable public link.
-export async function getEngagementFileUrl(path: string): Promise<string | null> {
+// than a stable public link. Returns the error message instead of swallowing
+// it — a caller that only checked for a null URL had no way to tell "still
+// loading" apart from "will never load" (e.g. a storage RLS policy gap).
+export async function getEngagementFileUrl(
+  path: string,
+): Promise<{ url: string | null; error: string | null }> {
   const supabase = createClient();
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
-  if (error) return null;
-  return data.signedUrl;
+  if (error) return { url: null, error: error.message };
+  return { url: data.signedUrl, error: null };
 }
 
 export async function removeEngagementFile(path: string) {
   const supabase = createClient();
   await supabase.storage.from(BUCKET).remove([path]);
+}
+
+const AVATARS_BUCKET = "avatars";
+const TEAM_PHOTOS_BUCKET = "team-photos";
+
+// Avatars and team photos live in public buckets (unlike engagement-files)
+// — the columns that store them (users.avatar_url, team_building.
+// team_picture_url) already just held an arbitrary pasted URL with zero
+// access control, so a public-bucket URL is a strict improvement, not a
+// regression, and every existing display site can keep rendering the
+// column value directly with no signed-URL/loading-state plumbing.
+export async function uploadAvatarFile(userId: string, file: File): Promise<string> {
+  const supabase = createClient();
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(AVATARS_BUCKET).upload(path, file);
+  if (error) throw new Error(error.message);
+  return supabase.storage.from(AVATARS_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+export async function uploadTeamPhotoFile(teamId: string, file: File): Promise<string> {
+  const supabase = createClient();
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+  const path = `${teamId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(TEAM_PHOTOS_BUCKET).upload(path, file);
+  if (error) throw new Error(error.message);
+  return supabase.storage.from(TEAM_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+// Best-effort cleanup of a previous public-bucket upload when replacing it —
+// parses the storage path back out of the public URL. Silently no-ops for
+// URLs that aren't from our own bucket (e.g. old freeform pasted links from
+// before this feature existed), since there's nothing of ours to delete.
+function pathFromPublicUrl(url: string, bucket: string): string | null {
+  const marker = `/object/public/${bucket}/`;
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  return decodeURIComponent(url.slice(idx + marker.length));
+}
+
+export async function removeAvatarFile(previousUrl: string) {
+  const path = pathFromPublicUrl(previousUrl, AVATARS_BUCKET);
+  if (!path) return;
+  const supabase = createClient();
+  await supabase.storage.from(AVATARS_BUCKET).remove([path]);
+}
+
+export async function removeTeamPhotoFile(previousUrl: string) {
+  const path = pathFromPublicUrl(previousUrl, TEAM_PHOTOS_BUCKET);
+  if (!path) return;
+  const supabase = createClient();
+  await supabase.storage.from(TEAM_PHOTOS_BUCKET).remove([path]);
 }

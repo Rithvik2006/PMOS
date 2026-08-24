@@ -23,6 +23,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { reassignHierarchy } from "@/lib/actions/hierarchy";
 import type { Tables } from "@/lib/types/database.types";
+import type { VicePresidentOption } from "../users/vp-option";
 
 export function AssignHierarchyDialog({
   seniorManager,
@@ -30,7 +31,7 @@ export function AssignHierarchyDialog({
   currentReportsToId,
 }: {
   seniorManager: Tables<"users">;
-  vicePresidents: Tables<"users">[];
+  vicePresidents: VicePresidentOption[];
   currentReportsToId: string | null;
 }) {
   const [open, setOpen] = useState(false);
@@ -41,7 +42,7 @@ export function AssignHierarchyDialog({
   const router = useRouter();
 
   const eligibleVps = vicePresidents.filter(
-    (vp) => vp.department_id === seniorManager.department_id,
+    (vp) => !!seniorManager.department_id && vp.departmentIds.includes(seniorManager.department_id),
   );
 
   async function handleSave() {

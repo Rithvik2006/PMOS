@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { updateUserFormSchema, type UpdateUserFormValues, USER_ROLES } from "@/lib/validation/user";
 import { updateUser } from "@/lib/actions/users";
 import { ROLE_LABEL } from "@/lib/nav-config";
@@ -38,9 +39,12 @@ import type { Tables } from "@/lib/types/database.types";
 export function EditUserDialog({
   targetUser,
   departments,
+  extraDepartmentIds,
 }: {
   targetUser: Tables<"users">;
   departments: Tables<"departments">[];
+  // Only meaningful when targetUser.role === "vice_president".
+  extraDepartmentIds: string[];
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -53,11 +57,14 @@ export function EditUserDialog({
       email: targetUser.email,
       role: targetUser.role,
       department_id: targetUser.department_id,
+      extra_department_ids: extraDepartmentIds,
       phone: targetUser.phone ?? "",
     },
   });
 
   const role = form.watch("role");
+  const departmentId = form.watch("department_id");
+  const extraDeptIds = form.watch("extra_department_ids") ?? [];
 
   async function onSubmit(values: UpdateUserFormValues) {
     try {
@@ -150,7 +157,13 @@ export function EditUserDialog({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Department</FormLabel>
-                    <Select value={field.value ?? ""} onValueChange={field.onChange}>
+                    <Select
+                      value={field.value ?? ""}
+                      onValueChange={(next) => {
+                        field.onChange(next);
+                        form.setValue("extra_department_ids", extraDeptIds.filter((id) => id !== next));
+                      }}
+                    >
                       <FormControl>
                         <SelectTrigger className="w-full">
                           <SelectValue placeholder="Select department">
@@ -172,6 +185,32 @@ export function EditUserDialog({
                   </FormItem>
                 )}
               />
+            )}
+            {role === "vice_president" && (
+              <FormItem>
+                <FormLabel>Additional departments (optional)</FormLabel>
+                <div className="space-y-2 rounded-md border p-3">
+                  {departments
+                    .filter((d) => d.id !== departmentId)
+                    .map((d) => {
+                      const checked = extraDeptIds.includes(d.id);
+                      return (
+                        <label key={d.id} className="flex items-center gap-2 text-sm">
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={(next) => {
+                              const nextIds = next
+                                ? [...extraDeptIds, d.id]
+                                : extraDeptIds.filter((id) => id !== d.id);
+                              form.setValue("extra_department_ids", nextIds);
+                            }}
+                          />
+                          {d.name}
+                        </label>
+                      );
+                    })}
+                </div>
+              </FormItem>
             )}
             <FormField
               control={form.control}

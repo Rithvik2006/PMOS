@@ -8,10 +8,12 @@ export default async function HelpPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  // Reuses the exact same nav items this role actually sees — the two
+  // Reuses the exact same nav sections this role actually sees — the two
   // never drift apart, since this list is the source of truth for the
   // sidebar too.
-  const navItems = getNavItems(user).filter((item) => item.href !== "/help");
+  const sections = getNavItems(user)
+    .map((sec) => ({ ...sec, items: sec.items.filter((item) => item.href !== "/help") }))
+    .filter((sec) => sec.items.length > 0);
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -22,22 +24,27 @@ export default async function HelpPage() {
         </p>
       </div>
 
-      <div className="space-y-3">
-        {navItems.map((item) => {
-          const text = getHelpText(item.href, user.role);
-          return (
-            <Card key={item.href}>
-              <CardHeader>
-                <CardTitle className="text-base">{item.label}</CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <p className="text-muted-foreground text-sm">
-                  {text ?? "No description available yet for this page."}
-                </p>
-              </CardContent>
-            </Card>
-          );
-        })}
+      <div className="space-y-6">
+        {sections.map((sec) => (
+          <div key={sec.title} className="space-y-3">
+            <h2 className="label-caps text-muted-foreground">{sec.title}</h2>
+            {sec.items.map((item) => {
+              const text = getHelpText(item.href, user.role);
+              return (
+                <Card key={item.href}>
+                  <CardHeader>
+                    <CardTitle className="text-base">{item.label}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <p className="text-muted-foreground text-sm">
+                      {text ?? "No description available yet for this page."}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </div>
   );

@@ -71,7 +71,7 @@ export default async function TeamBuildingPage() {
           <CardTitle>Team Profile</CardTitle>
         </CardHeader>
         <CardContent>
-          <TeamBuildingForm existing={existing} />
+          <TeamBuildingForm existing={existing} teamId={team?.id} />
         </CardContent>
       </Card>
     </div>

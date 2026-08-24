@@ -32,14 +32,17 @@ export async function requireRole(
   return user;
 }
 
-// The Vice President of the People Management department has the same
-// org-wide reach as an Administrator/LCP/PM Manager (mirrors the
-// app.is_pm_manager() SQL function, which every RLS policy already relies
-// on) — so it counts them as an org manager everywhere this app-layer check
-// is used, not just their own department.
-export function isOrgManager(user: Pick<CurrentUser, "role" | "department">): boolean {
+// A Vice President who covers the People Management department (whether
+// that's their primary department or one of their extra ones — see
+// CurrentUser.departments) has the same org-wide reach as an
+// Administrator/LCP/PM Manager. Mirrors the app.is_pm_manager() SQL
+// function, which every RLS policy already relies on via
+// app.current_department_ids() — so it counts them as an org manager
+// everywhere this app-layer check is used, not just their primary
+// department.
+export function isOrgManager(user: Pick<CurrentUser, "role" | "departments">): boolean {
   if (user.role === "administrator" || user.role === "lcp" || user.role === "pm_manager") return true;
-  return user.role === "vice_president" && user.department?.department_type === "people_management";
+  return user.role === "vice_president" && user.departments.some((d) => d.department_type === "people_management");
 }
 
 // Same authorization as requireRole("administrator", "lcp", "pm_manager"),

@@ -2,9 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/auth/guards";
+import type { CurrentUser } from "@/lib/auth/session";
 import { logActivity } from "@/lib/activity-log";
-import { engagementMeetingFormSchema } from "@/lib/validation/engagement";
+import { engagementMeetingFormSchema, ENGAGEMENT_OVERRIDE_ROLES } from "@/lib/validation/engagement";
+
+const ENGAGEMENT_BUCKET = "engagement-files";
 
 // Senior Manager records an engagement meeting for their own team; an
 // Administrator/PM Manager/LCP/Vice President can record one on a Team
@@ -136,4 +140,194 @@ export async function updateEngagementAttendanceStatus(
   revalidatePath("/engagement");
   revalidatePath(`/team-tracker/${meeting.team_id}`);
   return data;
+}
+
+async function authorizeEngagementMeetingActor(
+  actor: CurrentUser,
+  teamLeaderId: string,
+  overrideReason: string | undefined,
+) {
+  const isOwner = actor.id === teamLeaderId;
+  const isOverride =
+    !isOwner && (ENGAGEMENT_OVERRIDE_ROLES as readonly string[]).includes(actor.role);
+  if (!isOwner && !isOverride) {
+    throw new Error("Only this team's Senior Manager or leadership can change this meeting");
+  }
+  if (isOverride && !overrideReason) {
+    throw new Error("A reason is required when overriding a Team Leader's engagement record");
+  }
+  return isOverride;
+}
+
+// Edits an already-recorded meeting. Only the owning Senior Manager or
+// leadership (ENGAGEMENT_OVERRIDE_ROLES) may edit; a leadership override
+// always requires a reason. Screenshots are diffed against the existing
+// rows so unrelated files aren't re-uploaded or orphaned in storage, and
+// attendance is fully replaced from the submitted form since it's cheap
+// (small per-meeting row count) and avoids guessing at an upsert key.
+export async function updateEngagementMeeting(
+  meetingId: string,
+  values: unknown,
+  overrideReason?: string,
+) {
+  const actor = await requireUser();
+  const parsed = engagementMeetingFormSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase
+    .from("engagement_meetings")
+    .select("*")
+    .eq("id", meetingId)
+    .single();
+  if (!before) throw new Error("Meeting not found");
+
+  const { data: team } = await supabase
+    .from("teams")
+    .select("team_leader_id")
+    .eq("id", before.team_id)
+    .single();
+  if (!team) throw new Error("Team not found");
+
+  const isOverride = await authorizeEngagementMeetingActor(actor, team.team_leader_id, overrideReason);
+
+  const { data: updated, error } = await supabase
+    .from("engagement_meetings")
+    .update({
+      meeting_date: parsed.meeting_date,
+      meeting_time: parsed.meeting_time || null,
+      engagement_type: parsed.engagement_type || null,
+      agenda: parsed.agenda || null,
+      qualitative_feedback: parsed.qualitative_feedback || null,
+      agenda_image_url: parsed.agenda_image_path,
+      presentation_url: parsed.presentation_path,
+      mom_url: parsed.mom_path || null,
+    })
+    .eq("id", meetingId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  const { data: existingScreenshots } = await supabase
+    .from("engagement_meeting_screenshots")
+    .select("*")
+    .eq("engagement_meeting_id", meetingId);
+
+  const nextPaths = new Set(parsed.screenshot_paths);
+  const existingPaths = new Set((existingScreenshots ?? []).map((s) => s.file_url));
+  const toRemove = (existingScreenshots ?? []).filter((s) => !nextPaths.has(s.file_url));
+  const toAdd = parsed.screenshot_paths.filter((p) => !existingPaths.has(p));
+
+  if (toRemove.length > 0) {
+    const admin = createAdminClient();
+    await admin.storage.from(ENGAGEMENT_BUCKET).remove(toRemove.map((s) => s.file_url));
+    await supabase
+      .from("engagement_meeting_screenshots")
+      .delete()
+      .in("id", toRemove.map((s) => s.id));
+  }
+  if (toAdd.length > 0) {
+    const keptCount = (existingScreenshots?.length ?? 0) - toRemove.length;
+    const { error: addError } = await supabase.from("engagement_meeting_screenshots").insert(
+      toAdd.map((path, i) => ({
+        engagement_meeting_id: meetingId,
+        file_url: path,
+        file_order: keptCount + i,
+      })),
+    );
+    if (addError) throw new Error(addError.message);
+  }
+
+  const { data: members } = await supabase
+    .from("team_members")
+    .select("id")
+    .eq("team_id", before.team_id)
+    .eq("is_active", true);
+
+  await supabase.from("engagement_attendance").delete().eq("engagement_meeting_id", meetingId);
+  const attendanceRows = (members ?? []).map((m) => ({
+    engagement_meeting_id: meetingId,
+    team_member_id: m.id,
+    status: parsed.attendance[m.id] ?? "unexcused_absence",
+  }));
+  if (attendanceRows.length > 0) {
+    const { error: attendanceError } = await supabase
+      .from("engagement_attendance")
+      .insert(attendanceRows);
+    if (attendanceError) throw new Error(attendanceError.message);
+  }
+
+  await logActivity({
+    actor,
+    module: "engagement_meetings",
+    recordId: meetingId,
+    action: "update",
+    previousValue: before,
+    newValue: updated,
+    teamLeaderId: team.team_leader_id,
+    reason: isOverride ? overrideReason : null,
+  });
+
+  revalidatePath("/engagement");
+  revalidatePath(`/team-tracker/${before.team_id}`);
+  return updated;
+}
+
+// Deletes a recorded meeting and everything tied to it — screenshots,
+// attendance rows, and the meeting's own uploaded files — so nothing is
+// left orphaned in storage. Same ownership/override rule as edit.
+export async function deleteEngagementMeeting(meetingId: string, overrideReason?: string) {
+  const actor = await requireUser();
+
+  const supabase = await createClient();
+  const { data: before } = await supabase
+    .from("engagement_meetings")
+    .select("*")
+    .eq("id", meetingId)
+    .single();
+  if (!before) throw new Error("Meeting not found");
+
+  const { data: team } = await supabase
+    .from("teams")
+    .select("team_leader_id")
+    .eq("id", before.team_id)
+    .single();
+  if (!team) throw new Error("Team not found");
+
+  const isOverride = await authorizeEngagementMeetingActor(actor, team.team_leader_id, overrideReason);
+
+  const { data: screenshots } = await supabase
+    .from("engagement_meeting_screenshots")
+    .select("file_url")
+    .eq("engagement_meeting_id", meetingId);
+
+  const filePaths = [
+    ...(screenshots ?? []).map((s) => s.file_url),
+    before.agenda_image_url,
+    before.presentation_url,
+    before.mom_url,
+  ].filter((p): p is string => !!p);
+
+  if (filePaths.length > 0) {
+    const admin = createAdminClient();
+    await admin.storage.from(ENGAGEMENT_BUCKET).remove(filePaths);
+  }
+
+  await supabase.from("engagement_meeting_screenshots").delete().eq("engagement_meeting_id", meetingId);
+  await supabase.from("engagement_attendance").delete().eq("engagement_meeting_id", meetingId);
+
+  const { error } = await supabase.from("engagement_meetings").delete().eq("id", meetingId);
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "engagement_meetings",
+    recordId: meetingId,
+    action: "delete",
+    previousValue: before,
+    teamLeaderId: team.team_leader_id,
+    reason: isOverride ? overrideReason : null,
+  });
+
+  revalidatePath("/engagement");
+  revalidatePath(`/team-tracker/${before.team_id}`);
 }

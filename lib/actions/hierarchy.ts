@@ -8,7 +8,7 @@ import { logActivity } from "@/lib/activity-log";
 // Reassigns a Senior Manager to a new VP / department. Closes the current
 // hierarchy row (effective_to = today) and inserts a new one, rather than
 // updating in place — hierarchy changes must stay auditable, and RLS scope
-// (via app.current_department_id / app.current_team_leader_id) reads live
+// (via app.current_department_ids / app.current_team_leader_id) reads live
 // from public.users.department_id, so this also updates that column so the
 // new scope takes effect immediately.
 export async function reassignHierarchy(input: {

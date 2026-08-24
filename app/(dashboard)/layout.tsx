@@ -11,7 +11,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const navItems = getNavItems(user);
+  const navSections = getNavItems(user);
 
   const supabase = await createClient();
   const { data: notifications } = await supabase
@@ -23,7 +23,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <DashboardShell
-      navItems={navItems}
+      navSections={navSections}
       departmentLabel={user.department?.name ?? "Org-wide"}
       headerRight={
         <>

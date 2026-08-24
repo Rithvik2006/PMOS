@@ -40,18 +40,18 @@ export default async function DashboardPage({
     return <JmDashboard user={user} view={view === "all" ? "all" : "month"} />;
   }
 
-  if (user.role === "vice_president" && user.department_id && !isOrgManager(user)) {
-    const departmentId = user.department_id;
+  if (user.role === "vice_president" && user.departmentIds.length > 0 && !isOrgManager(user)) {
+    const departmentIds = user.departmentIds;
     const { count: smCount } = await supabase
       .from("users")
       .select("id", { count: "exact", head: true })
-      .eq("department_id", departmentId)
+      .in("department_id", departmentIds)
       .eq("role", "senior_manager");
 
     const { data: teamIds } = await supabase
       .from("teams")
       .select("id")
-      .eq("department_id", departmentId);
+      .in("department_id", departmentIds);
 
     const { count: jmCount } = teamIds && teamIds.length
       ? await supabase
@@ -68,7 +68,9 @@ export default async function DashboardPage({
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Welcome, {user.full_name}</h1>
-          <p className="label-caps mt-1 text-muted-foreground">{ROLE_LABEL[user.role]} · {user.department?.name}</p>
+          <p className="label-caps mt-1 text-muted-foreground">
+            {ROLE_LABEL[user.role]} · {user.departments.map((d) => d.name).join(", ")}
+          </p>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard label="Senior Managers" value={smCount ?? 0} href="/vp" />

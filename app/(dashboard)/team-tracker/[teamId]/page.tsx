@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -30,6 +31,7 @@ import {
   RemoveWeeklyTaskButton,
 } from "@/app/(dashboard)/performance/performance-dialogs";
 import { AddMeetingDialog } from "@/app/(dashboard)/engagement/add-meeting-dialog";
+import { DeleteMeetingButton } from "@/app/(dashboard)/engagement/delete-meeting-button";
 import { AttendanceStatusOverride } from "./attendance-status-select";
 import type { Tables } from "@/lib/types/database.types";
 
@@ -385,13 +387,29 @@ export default async function TeamTrackerDetailPage({
               const present = meetingAttendance.filter((a) => a.status === "present");
               return (
                 <div key={meeting.id} className="space-y-2 rounded-lg border p-4 text-sm">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">
                       {meeting.engagement_type || "Engagement"} — {meeting.meeting_date}
                     </span>
-                    <Badge variant={attendedBadgeVariant(present.length, meetingAttendance.length)}>
-                      {present.length}/{meetingAttendance.length} present
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={attendedBadgeVariant(present.length, meetingAttendance.length)}>
+                        {present.length}/{meetingAttendance.length} present
+                      </Badge>
+                      <AddMeetingDialog
+                        teamId={teamId}
+                        members={(members ?? []).map((m) => ({ id: m.id, full_name: m.full_name }))}
+                        meeting={meeting}
+                        existingScreenshots={meetingScreenshots}
+                        existingAttendance={meetingAttendance}
+                        requireOverrideReason
+                        trigger={
+                          <Button variant="ghost" size="sm">
+                            Edit
+                          </Button>
+                        }
+                      />
+                      <DeleteMeetingButton meetingId={meeting.id} requireOverrideReason />
+                    </div>
                   </div>
                   {meeting.agenda && (
                     <p>

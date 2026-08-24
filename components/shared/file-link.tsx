@@ -24,14 +24,17 @@ function isImagePath(path: string) {
 export function FileLink({ path, label }: { path: string; label: string }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleOpen() {
     setOpen(true);
     if (url) return;
     setLoading(true);
-    const signed = await getEngagementFileUrl(path);
+    setError(null);
+    const { url: signed, error: signError } = await getEngagementFileUrl(path);
     setUrl(signed);
+    setError(signError);
     setLoading(false);
   }
 
@@ -49,8 +52,17 @@ export function FileLink({ path, label }: { path: string; label: string }) {
           <DialogHeader>
             <DialogTitle>{label}</DialogTitle>
           </DialogHeader>
-          {loading || !url ? (
+          {loading ? (
             <p className="text-muted-foreground text-sm">Loading…</p>
+          ) : error || !url ? (
+            <div className="space-y-2">
+              <p className="text-destructive text-sm">
+                Couldn&apos;t load this file{error ? `: ${error}` : "."}
+              </p>
+              <Button variant="outline" size="sm" onClick={handleOpen}>
+                Retry
+              </Button>
+            </div>
           ) : isImagePath(path) ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={url} alt={label} className="max-h-[70vh] w-full object-contain" />

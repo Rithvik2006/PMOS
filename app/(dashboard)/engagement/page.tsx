@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { FileLink } from "@/components/shared/file-link";
 import { AddMeetingDialog } from "./add-meeting-dialog";
+import { DeleteMeetingButton } from "./delete-meeting-button";
 import { MEETING_ATTENDANCE_LABELS, MEETING_ATTENDANCE_BADGE_VARIANT } from "@/lib/validation/engagement";
 
 function attendedBadgeVariant(present: number, total: number): "success" | "warning" | "destructive" | "outline" {
@@ -159,13 +161,30 @@ export default async function EngagementPage() {
             return (
               <Card key={meeting.id}>
                 <CardHeader>
-                  <CardTitle className="flex items-center justify-between">
+                  <CardTitle className="flex items-center justify-between gap-2">
                     <span>
                       {meeting.engagement_type || "Engagement"} — {meeting.meeting_date}
                     </span>
-                    <Badge variant={attendedBadgeVariant(present.length, meetingAttendance.length)}>
-                      {present.length}/{meetingAttendance.length} attended
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={attendedBadgeVariant(present.length, meetingAttendance.length)}>
+                        {present.length}/{meetingAttendance.length} attended
+                      </Badge>
+                      {team && (
+                        <AddMeetingDialog
+                          teamId={team.id}
+                          members={members ?? []}
+                          meeting={meeting}
+                          existingScreenshots={meetingScreenshots}
+                          existingAttendance={meetingAttendance}
+                          trigger={
+                            <Button variant="ghost" size="sm">
+                              Edit
+                            </Button>
+                          }
+                        />
+                      )}
+                      <DeleteMeetingButton meetingId={meeting.id} />
+                    </div>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">

@@ -19,6 +19,7 @@ import { teamBuildingFormSchema, type TeamBuildingFormValues } from "@/lib/valid
 import { upsertTeamBuilding } from "@/lib/actions/team-building";
 import { OverrideReasonField } from "@/components/shared/override-reason-field";
 import { IdentityCard } from "@/components/shared/identity-card";
+import { uploadTeamPhotoFile } from "@/lib/storage";
 import type { Tables } from "@/lib/types/database.types";
 
 const DISPLAY_FIELD_NAMES = ["team_song", "team_values", "team_goals", "vision", "mission"] as const;
@@ -42,6 +43,8 @@ export function TeamBuildingForm({
 }) {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(!existing);
+  const [isUploading, setIsUploading] = useState(false);
+  const resolvedTeamId = teamId ?? existing?.team_id;
   const form = useForm<TeamBuildingFormValues>({
     resolver: zodResolver(teamBuildingFormSchema),
     defaultValues: {
@@ -56,6 +59,22 @@ export function TeamBuildingForm({
       override_reason: "",
     },
   });
+
+  async function handlePictureFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !resolvedTeamId) return;
+    setIsUploading(true);
+    try {
+      const url = await uploadTeamPhotoFile(resolvedTeamId, file);
+      form.setValue("team_picture_url", url);
+      toast.success("Team picture uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload team picture");
+    } finally {
+      setIsUploading(false);
+    }
+  }
 
   async function onSubmit(values: TeamBuildingFormValues) {
     try {
@@ -100,10 +119,12 @@ export function TeamBuildingForm({
           name="team_picture_url"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Team Picture URL</FormLabel>
+              <FormLabel>Team Picture</FormLabel>
               <FormControl>
-                <Input {...field} placeholder="https://..." />
+                <Input type="file" accept="image/*" onChange={handlePictureFile} disabled={isUploading} />
               </FormControl>
+              {isUploading && <p className="text-muted-foreground text-xs">Uploading…</p>}
+              {!isUploading && field.value && <p className="text-xs text-success">Uploaded ✓</p>}
               <FormMessage />
             </FormItem>
           )}

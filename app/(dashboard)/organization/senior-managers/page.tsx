@@ -26,8 +26,8 @@ export default async function SeniorManagerProfilesPage() {
     .eq("is_active", true)
     .order("full_name");
   const { data: sms } =
-    user.role === "vice_president" && user.department_id
-      ? await usersQuery.eq("department_id", user.department_id)
+    user.role === "vice_president" && user.departmentIds.length > 0
+      ? await usersQuery.in("department_id", user.departmentIds)
       : await usersQuery;
 
   const smIds = (sms ?? []).map((s) => s.id);
