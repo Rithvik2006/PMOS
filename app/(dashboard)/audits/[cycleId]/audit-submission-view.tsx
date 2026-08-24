@@ -19,6 +19,9 @@ import {
 } from "@/components/ui/select";
 import { submitAuditSubmission } from "@/lib/actions/audit-submission";
 import { AUDIT_MODULE_LABELS, AUDIT_MODULE_LINKS, type AuditModuleKey } from "@/lib/audit-modules";
+import { AuditResources } from "./audit-resources";
+import { FileLink } from "@/components/shared/file-link";
+import { uploadAuditFile, getAuditFileUrl } from "@/lib/storage";
 import type { Tables } from "@/lib/types/database.types";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -37,20 +40,26 @@ const STATUS_VARIANT: Record<string, "success" | "outline" | "warning" | "destru
 
 export function AuditSubmissionView({
   cycleId,
+  userId,
   cycleActive,
   moduleKeys,
+  requirements,
   completion,
   questions,
+  resources,
   submissionStatus,
   initialAnswers,
   releasedResult,
   initialReleasedResult,
 }: {
   cycleId: string;
+  userId: string;
   cycleActive: boolean;
   moduleKeys: AuditModuleKey[];
+  requirements: Tables<"audit_requirements">[];
   completion: Record<string, boolean>;
   questions: Tables<"audit_questions">[];
+  resources: Tables<"audit_cycle_resources">[];
   submissionStatus: string;
   initialAnswers: Record<string, unknown>;
   releasedResult: { final_result: string | null; final_remarks: string | null } | null;
@@ -61,6 +70,13 @@ export function AuditSubmissionView({
     correction_window_end: string | null;
   } | null;
 }) {
+  const instructionsByModule = new Map(requirements.map((r) => [r.module_key, r.instructions]));
+
+  const questionsBySection = new Map<string, Tables<"audit_questions">[]>();
+  for (const q of questions) {
+    const key = q.section_title ?? "";
+    questionsBySection.set(key, [...(questionsBySection.get(key) ?? []), q]);
+  }
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -93,6 +109,8 @@ export function AuditSubmissionView({
 
   return (
     <div className="space-y-6">
+      <AuditResources cycleId={cycleId} resources={resources} canManage={false} />
+
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Your submission</CardTitle>
@@ -147,23 +165,28 @@ export function AuditSubmissionView({
             <p className="text-sm text-muted-foreground">No modules required for this cycle.</p>
           ) : (
             moduleKeys.map((key) => (
-              <div key={key} className="flex items-center justify-between rounded-md border p-3 text-sm">
-                <span className="flex items-center gap-2">
-                  <span
-                    className={
-                      completion[key]
-                        ? "text-success"
-                        : "text-destructive"
-                    }
-                  >
-                    {completion[key] ? "✓" : "✗"}
+              <div key={key} className="space-y-1 rounded-md border p-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <span
+                      className={
+                        completion[key]
+                          ? "text-success"
+                          : "text-destructive"
+                      }
+                    >
+                      {completion[key] ? "✓" : "✗"}
+                    </span>
+                    {AUDIT_MODULE_LABELS[key]}
                   </span>
-                  {AUDIT_MODULE_LABELS[key]}
-                </span>
-                {!completion[key] && (
-                  <Link href={AUDIT_MODULE_LINKS[key]} className="text-primary hover:underline">
-                    Go fill it in
-                  </Link>
+                  {!completion[key] && (
+                    <Link href={AUDIT_MODULE_LINKS[key]} className="text-primary hover:underline">
+                      Go fill it in
+                    </Link>
+                  )}
+                </div>
+                {instructionsByModule.get(key) && (
+                  <p className="text-muted-foreground pl-6 text-xs">{instructionsByModule.get(key)}</p>
                 )}
               </div>
             ))
@@ -176,9 +199,23 @@ export function AuditSubmissionView({
           <CardHeader>
             <CardTitle>Questions</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {questions.map((q) => (
-              <QuestionField key={q.id} question={q} value={answers[q.id]} onChange={(v) => setAnswer(q.id, v)} />
+          <CardContent className="space-y-6">
+            {[...questionsBySection.entries()]
+              .sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : 0))
+              .map(([sectionTitle, sectionQuestions]) => (
+              <div key={sectionTitle || "__ungrouped"} className="space-y-4">
+                {sectionTitle && <h3 className="text-sm font-semibold">{sectionTitle}</h3>}
+                {sectionQuestions.map((q) => (
+                  <QuestionField
+                    key={q.id}
+                    question={q}
+                    value={answers[q.id]}
+                    onChange={(v) => setAnswer(q.id, v)}
+                    cycleId={cycleId}
+                    userId={userId}
+                  />
+                ))}
+              </div>
             ))}
           </CardContent>
         </Card>
@@ -204,12 +241,47 @@ function QuestionField({
   question,
   value,
   onChange,
+  cycleId,
+  userId,
 }: {
   question: Tables<"audit_questions">;
   value: unknown;
   onChange: (value: unknown) => void;
+  cycleId: string;
+  userId: string;
 }) {
   const options = Array.isArray(question.options) ? (question.options as string[]) : [];
+  const [isUploading, setIsUploading] = useState(false);
+
+  async function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    setIsUploading(true);
+    const uploaded: string[] = [];
+    let failures = 0;
+    for (const file of files) {
+      try {
+        uploaded.push(await uploadAuditFile(cycleId, question.id, userId, file));
+      } catch {
+        failures += 1;
+      }
+    }
+    setIsUploading(false);
+    if (uploaded.length > 0) {
+      const existing = Array.isArray(value) ? (value as string[]) : [];
+      onChange([...existing, ...uploaded]);
+      toast.success(`${uploaded.length} file${uploaded.length === 1 ? "" : "s"} uploaded`);
+    }
+    if (failures > 0) {
+      toast.error(`Failed to upload ${failures} file${failures === 1 ? "" : "s"}`);
+    }
+  }
+
+  function removeFile(path: string) {
+    const existing = Array.isArray(value) ? (value as string[]) : [];
+    onChange(existing.filter((p) => p !== path));
+  }
 
   return (
     <div className="space-y-1.5">
@@ -231,11 +303,26 @@ function QuestionField({
         />
       )}
       {question.question_type === "file_upload" && (
-        <Input
-          placeholder="Link to the file (Drive, etc.)"
-          value={(value as string) ?? ""}
-          onChange={(e) => onChange(e.target.value)}
-        />
+        <div className="space-y-1.5">
+          <Input type="file" multiple onChange={handleFiles} disabled={isUploading} />
+          {isUploading && <p className="text-muted-foreground text-xs">Uploading…</p>}
+          {Array.isArray(value) && value.length > 0 && (
+            <ul className="space-y-1">
+              {(value as string[]).map((path) => (
+                <li key={path} className="flex items-center justify-between gap-2 text-xs">
+                  <FileLink path={path} label={path.split("/").pop() ?? path} resolveUrl={getAuditFileUrl} />
+                  <button
+                    type="button"
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => removeFile(path)}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       {(question.question_type === "dropdown" || question.question_type === "multiple_choice") && (
         <Select value={(value as string) ?? undefined} onValueChange={(v) => onChange(v ?? undefined)}>

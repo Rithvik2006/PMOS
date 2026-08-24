@@ -21,7 +21,19 @@ function isImagePath(path: string) {
 // Opens uploaded files in an in-app dialog (with a Close button) rather than
 // a plain target="_blank" link, so there's always an obvious way back to the
 // app instead of relying on the browser/webview's own chrome.
-export function FileLink({ path, label }: { path: string; label: string }) {
+//
+// `resolveUrl` defaults to the engagement-files resolver so every existing
+// call site keeps working unchanged; pass a different one (e.g.
+// getAuditFileUrl) to point this at another private bucket.
+export function FileLink({
+  path,
+  label,
+  resolveUrl = getEngagementFileUrl,
+}: {
+  path: string;
+  label: string;
+  resolveUrl?: (path: string) => Promise<{ url: string | null; error: string | null }>;
+}) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +44,7 @@ export function FileLink({ path, label }: { path: string; label: string }) {
     if (url) return;
     setLoading(true);
     setError(null);
-    const { url: signed, error: signError } = await getEngagementFileUrl(path);
+    const { url: signed, error: signError } = await resolveUrl(path);
     setUrl(signed);
     setError(signError);
     setLoading(false);

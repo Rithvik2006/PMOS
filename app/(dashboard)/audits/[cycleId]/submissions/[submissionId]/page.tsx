@@ -14,7 +14,10 @@ import { AUDIT_MODULE_LABELS, type AuditModuleKey } from "@/lib/audit-modules";
 import { AUDIT_QUESTION_TYPE_LABELS } from "@/lib/validation/audit";
 import { ReviewForm } from "./review-form";
 import { FinalizeForm } from "./finalize-form";
-import type { Json } from "@/lib/types/database.types";
+import { AuditResources } from "../../audit-resources";
+import { FileLink } from "@/components/shared/file-link";
+import { getAuditFileUrl } from "@/lib/storage";
+import type { Json, Tables } from "@/lib/types/database.types";
 
 const SUBMISSION_STATUS_VARIANT: Record<string, "success" | "outline" | "warning" | "destructive"> = {
   not_submitted: "outline",
@@ -50,12 +53,13 @@ export default async function AuditSubmissionReviewPage({
 
   if (!submission || submission.audit_cycle_id !== cycleId) notFound();
 
-  const [{ data: cycle }, { data: requirements }, { data: questions }, { data: existingResult }] =
+  const [{ data: cycle }, { data: requirements }, { data: questions }, { data: existingResult }, { data: resources }] =
     await Promise.all([
       supabase.from("audit_cycles").select("*").eq("id", cycleId).single(),
-      supabase.from("audit_requirements").select("module_key").eq("audit_cycle_id", cycleId),
+      supabase.from("audit_requirements").select("*").eq("audit_cycle_id", cycleId),
       supabase.from("audit_questions").select("*").eq("audit_cycle_id", cycleId).order("question_order"),
       supabase.from("audit_results").select("*").eq("audit_submission_id", submissionId).maybeSingle(),
+      supabase.from("audit_cycle_resources").select("*").eq("audit_cycle_id", cycleId).order("created_at"),
     ]);
 
   if (!cycle) notFound();
@@ -85,6 +89,12 @@ export default async function AuditSubmissionReviewPage({
     const a = answers[q.id];
     return a === undefined || a === null || a === "" || (Array.isArray(a) && a.length === 0);
   }).length;
+  const instructionsByModule = new Map((requirements ?? []).map((r) => [r.module_key, r.instructions]));
+  const questionsBySection = new Map<string, Tables<"audit_questions">[]>();
+  for (const q of questions ?? []) {
+    const key = q.section_title ?? "";
+    questionsBySection.set(key, [...(questionsBySection.get(key) ?? []), q]);
+  }
 
   function formatTimestamp(iso: string | null) {
     if (!iso) return "Never updated";
@@ -102,6 +112,8 @@ export default async function AuditSubmissionReviewPage({
           {submission.status}
         </Badge>
       </div>
+
+      <AuditResources cycleId={cycleId} resources={resources ?? []} canManage={false} />
 
       <Card>
         <CardHeader>
@@ -121,6 +133,9 @@ export default async function AuditSubmissionReviewPage({
                   </span>
                   <span className="text-muted-foreground text-xs">{formatTimestamp(lastUpdated[key])}</span>
                 </div>
+                {instructionsByModule.get(key) && (
+                  <p className="text-muted-foreground pl-6 text-xs">{instructionsByModule.get(key)}</p>
+                )}
                 {members && members.length > 0 && (
                   <div className="mt-1 mb-2 space-y-1 rounded-md border p-3">
                     <p className="text-muted-foreground text-xs font-medium">Per Junior Manager</p>
@@ -147,24 +162,51 @@ export default async function AuditSubmissionReviewPage({
         <CardHeader>
           <CardTitle>Answers{unansweredCount > 0 && ` — ${unansweredCount} unanswered`}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-5">
           {!questions || questions.length === 0 ? (
             <p className="text-sm text-muted-foreground">No custom questions for this cycle.</p>
           ) : (
-            questions.map((q) => {
-              const a = answers[q.id];
-              const isUnanswered = a === undefined || a === null || a === "" || (Array.isArray(a) && a.length === 0);
-              return (
-                <div key={q.id} className={`rounded-md border p-3 ${isUnanswered ? "border-destructive" : ""}`}>
-                  <p className="text-sm font-medium">
-                    {q.question_text}
-                    {isUnanswered && <span className="text-destructive ml-2 text-xs">Unanswered</span>}
-                  </p>
-                  <p className="text-muted-foreground text-xs">{AUDIT_QUESTION_TYPE_LABELS[q.question_type]}</p>
-                  <p className="mt-1 text-sm">{Array.isArray(a) ? a.join(", ") : (a as string | undefined) || "—"}</p>
+            [...questionsBySection.entries()]
+              .sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : 0))
+              .map(([sectionTitle, sectionQuestions]) => (
+                <div key={sectionTitle || "__ungrouped"} className="space-y-3">
+                  {sectionTitle && <h3 className="text-sm font-semibold">{sectionTitle}</h3>}
+                  {sectionQuestions.map((q) => {
+                    const a = answers[q.id];
+                    const isUnanswered =
+                      a === undefined || a === null || a === "" || (Array.isArray(a) && a.length === 0);
+                    return (
+                      <div key={q.id} className={`rounded-md border p-3 ${isUnanswered ? "border-destructive" : ""}`}>
+                        <p className="text-sm font-medium">
+                          {q.question_text}
+                          {isUnanswered && <span className="text-destructive ml-2 text-xs">Unanswered</span>}
+                        </p>
+                        <p className="text-muted-foreground text-xs">{AUDIT_QUESTION_TYPE_LABELS[q.question_type]}</p>
+                        {q.question_type === "file_upload" ? (
+                          <div className="mt-1 flex flex-wrap gap-3">
+                            {Array.isArray(a) && a.length > 0 ? (
+                              (a as string[]).map((path, i) => (
+                                <FileLink
+                                  key={path}
+                                  path={path}
+                                  label={`File ${i + 1}`}
+                                  resolveUrl={getAuditFileUrl}
+                                />
+                              ))
+                            ) : (
+                              <span className="text-sm">—</span>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="mt-1 text-sm">
+                            {Array.isArray(a) ? a.join(", ") : (a as string | undefined) || "—"}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })
+              ))
           )}
         </CardContent>
       </Card>

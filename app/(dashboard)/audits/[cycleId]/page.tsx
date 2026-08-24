@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -15,15 +16,16 @@ import {
 import { formatPeriod } from "@/lib/period";
 import { AUDIT_QUESTION_TYPE_LABELS } from "@/lib/validation/audit";
 import { AuditRequirementsChecklist } from "./audit-requirements-checklist";
-import { AddAuditQuestionDialog, RemoveAuditQuestionButton } from "./audit-question-dialogs";
+import { AuditQuestionDialog, RemoveAuditQuestionButton } from "./audit-question-dialogs";
 import { AuditCycleStatusButtons } from "./audit-cycle-status-buttons";
 import { AuditSubmissionView } from "./audit-submission-view";
+import { AuditResources } from "./audit-resources";
 import { BulkReleaseButtons } from "./bulk-release-buttons";
 import { getModuleCompletionMap } from "@/lib/audit-completion";
 import { resultBadgeVariant } from "@/lib/status-colors";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import type { AuditModuleKey } from "@/lib/audit-modules";
-import type { Json } from "@/lib/types/database.types";
+import type { Json, Tables } from "@/lib/types/database.types";
 
 const STATUS_VARIANT: Record<string, "success" | "outline" | "secondary"> = {
   draft: "outline",
@@ -41,10 +43,13 @@ export default async function AuditCycleConfigurePage({
   if (!user) redirect("/login");
 
   const canManage =
-    user.role === "administrator" || user.role === "pm_manager" || user.role === "vice_president";
+    user.role === "administrator" ||
+    user.role === "pm_manager" ||
+    user.role === "lcp" ||
+    user.role === "vice_president";
 
   const supabase = await createClient();
-  const [{ data: cycle }, { data: requirements }, { data: questions }] = await Promise.all([
+  const [{ data: cycle }, { data: requirements }, { data: questions }, { data: resources }] = await Promise.all([
     supabase.from("audit_cycles").select("*").eq("id", cycleId).maybeSingle(),
     supabase.from("audit_requirements").select("*").eq("audit_cycle_id", cycleId),
     supabase
@@ -52,11 +57,20 @@ export default async function AuditCycleConfigurePage({
       .select("*")
       .eq("audit_cycle_id", cycleId)
       .order("question_order"),
+    supabase.from("audit_cycle_resources").select("*").eq("audit_cycle_id", cycleId).order("created_at"),
   ]);
 
   if (!cycle) notFound();
 
   const nextOrder = (questions ?? []).reduce((max, q) => Math.max(max, q.question_order), 0) + 1;
+  const sectionSuggestions = [
+    ...new Set((questions ?? []).map((q) => q.section_title).filter((s): s is string => !!s)),
+  ];
+  const questionsBySection = new Map<string, Tables<"audit_questions">[]>();
+  for (const q of questions ?? []) {
+    const key = q.section_title ?? "";
+    questionsBySection.set(key, [...(questionsBySection.get(key) ?? []), q]);
+  }
 
   let submissionSection = null;
   if (user.role === "senior_manager") {
@@ -99,10 +113,13 @@ export default async function AuditCycleConfigurePage({
     submissionSection = (
       <AuditSubmissionView
         cycleId={cycle.id}
+        userId={user.id}
         cycleActive={cycle.status === "active"}
         moduleKeys={moduleKeys}
+        requirements={requirements ?? []}
         completion={completion}
         questions={questions ?? []}
+        resources={resources ?? []}
         submissionStatus={submission?.status ?? "not_submitted"}
         initialAnswers={initialAnswers as Record<string, unknown>}
         releasedResult={releasedResult}
@@ -259,6 +276,8 @@ export default async function AuditCycleConfigurePage({
         submissionSection
       ) : (
         <>
+          <AuditResources cycleId={cycle.id} resources={resources ?? []} canManage={canManage} />
+
           <Card>
             <CardHeader>
               <CardTitle>Required modules</CardTitle>
@@ -275,13 +294,24 @@ export default async function AuditCycleConfigurePage({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Custom questions</CardTitle>
-              {canManage && <AddAuditQuestionDialog cycleId={cycle.id} nextOrder={nextOrder} />}
+              {canManage && (
+                <AuditQuestionDialog
+                  cycleId={cycle.id}
+                  nextOrder={nextOrder}
+                  sectionSuggestions={sectionSuggestions}
+                />
+              )}
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-5">
               {!questions || questions.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No custom questions added.</p>
               ) : (
-                questions.map((q) => (
+                [...questionsBySection.entries()]
+                  .sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : 0))
+                  .map(([sectionTitle, sectionQuestions]) => (
+                    <div key={sectionTitle || "__ungrouped"} className="space-y-3">
+                      {sectionTitle && <h3 className="text-sm font-semibold">{sectionTitle}</h3>}
+                      {sectionQuestions.map((q) => (
                   <div key={q.id} className="flex items-start justify-between gap-4 rounded-md border p-3">
                     <div>
                       <p className="text-sm font-medium">
@@ -295,9 +325,26 @@ export default async function AuditCycleConfigurePage({
                           : ""}
                       </p>
                     </div>
-                    {canManage && <RemoveAuditQuestionButton question={q} cycleId={cycle.id} />}
+                    {canManage && (
+                      <div className="flex items-center gap-1">
+                        <AuditQuestionDialog
+                          cycleId={cycle.id}
+                          nextOrder={nextOrder}
+                          question={q}
+                          sectionSuggestions={sectionSuggestions}
+                          trigger={
+                            <Button variant="ghost" size="sm">
+                              Edit
+                            </Button>
+                          }
+                        />
+                        <RemoveAuditQuestionButton question={q} cycleId={cycle.id} />
+                      </div>
+                    )}
                   </div>
-                ))
+                      ))}
+                    </div>
+                  ))
               )}
             </CardContent>
           </Card>

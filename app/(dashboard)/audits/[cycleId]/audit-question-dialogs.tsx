@@ -33,26 +33,47 @@ import {
 } from "@/components/ui/select";
 import {
   auditQuestionFormSchema,
+  updateAuditQuestionFormSchema,
   AUDIT_QUESTION_TYPE_LABELS,
   QUESTION_TYPES_WITH_OPTIONS,
   type AuditQuestionFormValues,
+  type UpdateAuditQuestionFormValues,
 } from "@/lib/validation/audit";
-import { addAuditQuestion, removeAuditQuestion } from "@/lib/actions/audit";
+import { addAuditQuestion, updateAuditQuestion, removeAuditQuestion } from "@/lib/actions/audit";
 import type { Tables } from "@/lib/types/database.types";
 
-export function AddAuditQuestionDialog({ cycleId, nextOrder }: { cycleId: string; nextOrder: number }) {
+// Shared by both create and edit — when `question` is provided this edits
+// it in place instead of adding a new one, same dual-mode pattern used for
+// the engagement module's AddMeetingDialog.
+export function AuditQuestionDialog({
+  cycleId,
+  nextOrder,
+  question,
+  sectionSuggestions,
+  trigger,
+}: {
+  cycleId: string;
+  nextOrder: number;
+  question?: Tables<"audit_questions">;
+  sectionSuggestions: string[];
+  trigger?: React.ReactElement;
+}) {
+  const isEditing = !!question;
   const [open, setOpen] = useState(false);
-  const [optionsText, setOptionsText] = useState("");
+  const [optionsText, setOptionsText] = useState(
+    question?.options && Array.isArray(question.options) ? (question.options as string[]).join("\n") : "",
+  );
   const router = useRouter();
   const form = useForm<AuditQuestionFormValues>({
     resolver: zodResolver(auditQuestionFormSchema),
     defaultValues: {
       audit_cycle_id: cycleId,
-      question_text: "",
-      question_type: "short_answer",
-      options: null,
-      is_required: true,
-      question_order: nextOrder,
+      question_text: question?.question_text ?? "",
+      question_type: question?.question_type ?? "short_answer",
+      options: question?.options as string[] | null ?? null,
+      is_required: question?.is_required ?? true,
+      question_order: question?.question_order ?? nextOrder,
+      section_title: question?.section_title ?? "",
     },
   });
   const questionType = form.watch("question_type");
@@ -66,23 +87,37 @@ export function AddAuditQuestionDialog({ cycleId, nextOrder }: { cycleId: string
             .map((o) => o.trim())
             .filter(Boolean)
         : null;
-      await addAuditQuestion({ ...values, options });
-      toast.success("Question added");
+      if (question) {
+        const updateValues: UpdateAuditQuestionFormValues = updateAuditQuestionFormSchema.parse({
+          ...values,
+          options,
+          id: question.id,
+        });
+        await updateAuditQuestion(updateValues);
+        toast.success("Question updated");
+      } else {
+        await addAuditQuestion({ ...values, options });
+        toast.success("Question added");
+        form.reset({ ...values, question_text: "", question_order: nextOrder + 1 });
+        setOptionsText("");
+      }
       setOpen(false);
-      form.reset({ ...values, question_text: "", question_order: nextOrder + 1 });
-      setOptionsText("");
       router.refresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to add question");
+      toast.error(e instanceof Error ? e.message : "Failed to save question");
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" />}>Add question</DialogTrigger>
+      {trigger ? (
+        <DialogTrigger render={trigger} />
+      ) : (
+        <DialogTrigger render={<Button variant="outline" />}>Add question</DialogTrigger>
+      )}
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add custom question</DialogTitle>
+          <DialogTitle>{isEditing ? "Edit custom question" : "Add custom question"}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -95,6 +130,24 @@ export function AddAuditQuestionDialog({ cycleId, nextOrder }: { cycleId: string
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="section_title"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Section (optional)</FormLabel>
+                  <FormControl>
+                    <Input {...field} list="audit-question-sections" placeholder="e.g. Finance, Marketing" />
+                  </FormControl>
+                  <datalist id="audit-question-sections">
+                    {sectionSuggestions.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
                   <FormMessage />
                 </FormItem>
               )}
@@ -154,7 +207,7 @@ export function AddAuditQuestionDialog({ cycleId, nextOrder }: { cycleId: string
             />
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? "Adding..." : "Add"}
+                {form.formState.isSubmitting ? "Saving..." : isEditing ? "Save changes" : "Add"}
               </Button>
             </DialogFooter>
           </form>

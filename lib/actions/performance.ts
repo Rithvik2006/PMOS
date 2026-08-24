@@ -23,9 +23,10 @@ async function teamLeaderOfMember(supabase: SB, teamMemberId: string) {
   return data ? (data.teams as unknown as { team_leader_id: string }).team_leader_id : undefined;
 }
 
-// PM Manager/Administrator configure a department-wide default parameter.
+// Administrator/PM Manager/LCP/any Vice President can configure a
+// department-wide default parameter.
 export async function createDepartmentPerformanceParameter(departmentId: string, values: unknown) {
-  const actor = await requireRole("administrator", "pm_manager");
+  const actor = await requireRole("administrator", "pm_manager", "lcp", "vice_president");
   const parsed = performanceParameterFormSchema.parse(values);
 
   const supabase = await createClient();

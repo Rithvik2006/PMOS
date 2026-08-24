@@ -93,6 +93,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Tasks to SM", href: "/tasks-to-sm" },
           { label: "MB Identity", href: "/mb-identity" },
           { label: "Strikes", href: "/strikes" },
+          { label: "Performance Parameters", href: "/performance-parameters" },
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
         section("Insights", [
@@ -117,6 +118,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Tasks to SM", href: "/tasks-to-sm" },
           { label: "MB Identity", href: "/mb-identity" },
           { label: "Strikes", href: "/strikes" },
+          { label: "Performance Parameters", href: "/performance-parameters" },
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
         section("Insights", [

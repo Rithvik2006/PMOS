@@ -155,6 +155,67 @@ export type Database = {
           },
         ]
       }
+      audit_cycle_resources: {
+        Row: {
+          audit_cycle_id: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          file_path: string | null
+          id: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+          url: string | null
+        }
+        Insert: {
+          audit_cycle_id: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          file_path?: string | null
+          id?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          url?: string | null
+        }
+        Update: {
+          audit_cycle_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          file_path?: string | null
+          id?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_cycle_resources_audit_cycle_id_fkey"
+            columns: ["audit_cycle_id"]
+            isOneToOne: false
+            referencedRelation: "audit_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_cycle_resources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_cycle_resources_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_cycles: {
         Row: {
           correction_window_end: string | null
@@ -229,6 +290,7 @@ export type Database = {
           question_order: number
           question_text: string
           question_type: Database["public"]["Enums"]["audit_question_type_enum"]
+          section_title: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -242,6 +304,7 @@ export type Database = {
           question_order?: number
           question_text: string
           question_type: Database["public"]["Enums"]["audit_question_type_enum"]
+          section_title?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -255,6 +318,7 @@ export type Database = {
           question_order?: number
           question_text?: string
           question_type?: Database["public"]["Enums"]["audit_question_type_enum"]
+          section_title?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -288,6 +352,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          instructions: string | null
           module_key: string
           updated_at: string
           updated_by: string | null
@@ -297,6 +362,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          instructions?: string | null
           module_key: string
           updated_at?: string
           updated_by?: string | null
@@ -306,6 +372,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          instructions?: string | null
           module_key?: string
           updated_at?: string
           updated_by?: string | null

@@ -16,9 +16,30 @@ export type AuditCycleFormValues = z.infer<typeof auditCycleFormSchema>;
 export const auditRequirementFormSchema = z.object({
   audit_cycle_id: z.string().uuid(),
   module_key: z.enum(AUDIT_MODULE_KEYS),
+  // Optional guidance shown to Senior Managers on what exactly this module
+  // needs to contain for this cycle — not required, most cycles won't set it.
+  instructions: z.string().trim().max(2000).optional().or(z.literal("")),
 });
 
 export type AuditRequirementFormValues = z.infer<typeof auditRequirementFormSchema>;
+
+export const auditRequirementInstructionsSchema = z.object({
+  id: z.string().uuid(),
+  audit_cycle_id: z.string().uuid(),
+  instructions: z.string().trim().max(2000).optional().or(z.literal("")),
+});
+
+export type AuditRequirementInstructionsValues = z.infer<typeof auditRequirementInstructionsSchema>;
+
+export const auditResourceFormSchema = z.object({
+  audit_cycle_id: z.string().uuid(),
+  title: z.string().trim().min(2, "Title is required").max(150),
+  url: z.string().trim().url("Enter a valid URL").optional().or(z.literal("")),
+  file_path: z.string().trim().optional().or(z.literal("")),
+  description: z.string().trim().max(2000).optional().or(z.literal("")),
+});
+
+export type AuditResourceFormValues = z.infer<typeof auditResourceFormSchema>;
 
 export const auditQuestionTypeEnum = z.enum([
   "short_answer",
@@ -37,9 +58,16 @@ export const auditQuestionFormSchema = z.object({
   options: z.array(z.string().trim().min(1)).nullable(),
   is_required: z.boolean(),
   question_order: z.number().int(),
+  section_title: z.string().trim().max(150).optional().or(z.literal("")),
 });
 
 export type AuditQuestionFormValues = z.infer<typeof auditQuestionFormSchema>;
+
+export const updateAuditQuestionFormSchema = auditQuestionFormSchema.extend({
+  id: z.string().uuid(),
+});
+
+export type UpdateAuditQuestionFormValues = z.infer<typeof updateAuditQuestionFormSchema>;
 
 export const AUDIT_QUESTION_TYPE_LABELS: Record<z.infer<typeof auditQuestionTypeEnum>, string> = {
   short_answer: "Short answer",

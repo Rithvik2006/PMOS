@@ -86,3 +86,67 @@ export async function removeTeamPhotoFile(previousUrl: string) {
   const supabase = createClient();
   await supabase.storage.from(TEAM_PHOTOS_BUCKET).remove([path]);
 }
+
+const MB_PHOTOS_BUCKET = "mb-photos";
+
+// mb_identity is a singleton, org-wide row with no team/user owner column to
+// namespace a path by, unlike avatars/team-photos — every upload just goes
+// under a fixed prefix.
+export async function uploadMbPictureFile(file: File): Promise<string> {
+  const supabase = createClient();
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+  const path = `mb/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(MB_PHOTOS_BUCKET).upload(path, file);
+  if (error) throw new Error(error.message);
+  return supabase.storage.from(MB_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+export async function removeMbPictureFile(previousUrl: string) {
+  const path = pathFromPublicUrl(previousUrl, MB_PHOTOS_BUCKET);
+  if (!path) return;
+  const supabase = createClient();
+  await supabase.storage.from(MB_PHOTOS_BUCKET).remove([path]);
+}
+
+const AUDIT_FILES_BUCKET = "audit-files";
+
+// Private bucket — audit submissions and their attached evidence files are
+// sensitive per-person compliance data, unlike avatars/team photos. Shared
+// by cycle resources (${cycleId}/resources/...) and question-answer
+// uploads (${cycleId}/${userId}/${questionId}/...).
+export async function uploadAuditFile(
+  cycleId: string,
+  questionId: string,
+  userId: string,
+  file: File,
+): Promise<string> {
+  const supabase = createClient();
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+  const path = `${cycleId}/${userId}/${questionId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(AUDIT_FILES_BUCKET).upload(path, file);
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export async function uploadAuditResourceFile(cycleId: string, file: File): Promise<string> {
+  const supabase = createClient();
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+  const path = `${cycleId}/resources/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(AUDIT_FILES_BUCKET).upload(path, file);
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export async function getAuditFileUrl(
+  path: string,
+): Promise<{ url: string | null; error: string | null }> {
+  const supabase = createClient();
+  const { data, error } = await supabase.storage.from(AUDIT_FILES_BUCKET).createSignedUrl(path, 3600);
+  if (error) return { url: null, error: error.message };
+  return { url: data.signedUrl, error: null };
+}
+
+export async function removeAuditFile(path: string) {
+  const supabase = createClient();
+  await supabase.storage.from(AUDIT_FILES_BUCKET).remove([path]);
+}

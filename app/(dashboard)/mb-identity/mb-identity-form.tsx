@@ -19,6 +19,7 @@ import {
 import { mbIdentityFormSchema, type MbIdentityFormValues } from "@/lib/validation/mb-identity";
 import { upsertMbIdentity } from "@/lib/actions/mb-identity";
 import { IdentityCard } from "@/components/shared/identity-card";
+import { uploadMbPictureFile } from "@/lib/storage";
 import type { Tables } from "@/lib/types/database.types";
 
 const FIELDS: { name: keyof MbIdentityFormValues; label: string; long?: boolean }[] = [
@@ -38,6 +39,7 @@ export function MbIdentityForm({
 }) {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(canEdit && !existing);
+  const [isUploading, setIsUploading] = useState(false);
   const form = useForm<MbIdentityFormValues>({
     resolver: zodResolver(mbIdentityFormSchema),
     defaultValues: {
@@ -50,6 +52,22 @@ export function MbIdentityForm({
       mb_picture_url: existing?.mb_picture_url ?? "",
     },
   });
+
+  async function handlePictureFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const url = await uploadMbPictureFile(file);
+      form.setValue("mb_picture_url", url);
+      toast.success("MB picture uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload MB picture");
+    } finally {
+      setIsUploading(false);
+    }
+  }
 
   async function onSubmit(values: MbIdentityFormValues) {
     try {
@@ -97,10 +115,12 @@ export function MbIdentityForm({
           name="mb_picture_url"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>MB Picture URL</FormLabel>
+              <FormLabel>MB Picture</FormLabel>
               <FormControl>
-                <Input {...field} placeholder="https://..." />
+                <Input type="file" accept="image/*" onChange={handlePictureFile} disabled={isUploading} />
               </FormControl>
+              {isUploading && <p className="text-muted-foreground text-xs">Uploading…</p>}
+              {!isUploading && field.value && <p className="text-xs text-success">Uploaded ✓</p>}
               <FormMessage />
             </FormItem>
           )}

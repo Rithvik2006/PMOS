@@ -16,7 +16,12 @@ import { CreateParameterDialog, ToggleParameterActiveButton } from "./parameter-
 export default async function PerformanceParametersPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "administrator" && user.role !== "pm_manager") redirect("/dashboard");
+  const canManage =
+    user.role === "administrator" ||
+    user.role === "pm_manager" ||
+    user.role === "lcp" ||
+    user.role === "vice_president";
+  if (!canManage) redirect("/dashboard");
 
   const supabase = await createClient();
   const [{ data: parameters }, { data: departments }] = await Promise.all([
