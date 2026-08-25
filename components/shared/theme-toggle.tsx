@@ -14,6 +14,8 @@ import {
   Snowflake,
   Waves,
   Gem,
+  Box,
+  SquareTerminal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +37,8 @@ const OPTIONS = [
   { value: "nordic-frost", label: "Nordic Frost", icon: Snowflake },
   { value: "midnight-ocean", label: "Midnight Ocean", icon: Waves },
   { value: "rose-quartz", label: "Rose Quartz", icon: Gem },
+  { value: "minecraft", label: "Minecraft", icon: Box },
+  { value: "terminal", label: "Terminal", icon: SquareTerminal },
 ] as const;
 
 export function ThemeToggle() {

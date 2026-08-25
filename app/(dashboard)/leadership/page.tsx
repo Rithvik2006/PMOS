@@ -108,7 +108,7 @@ export default async function LeadershipPage() {
   // vice_president / pm_manager / lcp / administrator — org-wide/dept read view
   const teamsQuery = supabase.from("teams").select("*, team_leader:users!teams_team_leader_id_fkey(full_name)");
   const { data: teams } =
-    user.role === "vice_president" && user.departmentIds.length > 0
+    user.role === "vice_president" && user.departmentIds.length > 0 && !isOrgManager(user)
       ? await teamsQuery.in("department_id", user.departmentIds)
       : await teamsQuery;
 

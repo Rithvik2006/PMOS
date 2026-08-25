@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AddStrikeDialog, RemoveStrikeButton } from "./strike-dialogs";
 import { strikeCountBadgeVariant } from "@/lib/validation/strikes";
+import { isOrgManager } from "@/lib/auth/guards";
 import type { Tables } from "@/lib/types/database.types";
 
 export default async function StrikesPage() {
@@ -27,7 +28,7 @@ export default async function StrikesPage() {
   const { data: teams } =
     user.role === "senior_manager"
       ? await teamsQuery.eq("team_leader_id", user.id)
-      : user.role === "vice_president" && user.departmentIds.length > 0
+      : user.role === "vice_president" && user.departmentIds.length > 0 && !isOrgManager(user)
         ? await teamsQuery.in("department_id", user.departmentIds)
         : await teamsQuery;
 

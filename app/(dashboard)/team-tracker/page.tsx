@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/session";
+import { isOrgManager } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +27,7 @@ export default async function TeamTrackerPage() {
       "*, team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name)",
     );
   const { data: teams } =
-    user.role === "vice_president" && user.departmentIds.length > 0
+    user.role === "vice_president" && user.departmentIds.length > 0 && !isOrgManager(user)
       ? await teamsQuery.in("department_id", user.departmentIds).order("created_at")
       : await teamsQuery.order("created_at");
 

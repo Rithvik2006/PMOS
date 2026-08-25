@@ -6,7 +6,7 @@ import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon
 
 // Sonner only understands "light" | "dark" | "system", so map our extra
 // themes onto the closest of those for toast styling.
-const DARK_THEMES = new Set(["dark", "retro", "solarized-dark", "midnight-ocean"]);
+const DARK_THEMES = new Set(["dark", "retro", "solarized-dark", "midnight-ocean", "terminal"]);
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()

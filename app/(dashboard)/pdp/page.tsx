@@ -101,7 +101,7 @@ export default async function PersonalPdpPage() {
   // vice_president / pm_manager / lcp / administrator — read-only, grouped by SM
   const smQuery = supabase.from("users").select("*").eq("role", "senior_manager").eq("is_active", true);
   const { data: seniorManagers } =
-    user.role === "vice_president" && user.departmentIds.length > 0
+    user.role === "vice_president" && user.departmentIds.length > 0 && !isOrgManager(user)
       ? await smQuery.in("department_id", user.departmentIds).order("full_name")
       : await smQuery.order("full_name");
 

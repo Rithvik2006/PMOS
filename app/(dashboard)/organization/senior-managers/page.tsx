@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
+import { isOrgManager } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -26,7 +27,7 @@ export default async function SeniorManagerProfilesPage() {
     .eq("is_active", true)
     .order("full_name");
   const { data: sms } =
-    user.role === "vice_president" && user.departmentIds.length > 0
+    user.role === "vice_president" && user.departmentIds.length > 0 && !isOrgManager(user)
       ? await usersQuery.in("department_id", user.departmentIds)
       : await usersQuery;
 
