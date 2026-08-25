@@ -26,20 +26,32 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
   if (cycleError) throw new Error(cycleError.message);
   if (cycle.status !== "active") throw new Error("This audit cycle is not open for submissions");
 
-  const [{ data: requirements }, { data: questions }] = await Promise.all([
+  const now = Date.now();
+  if (now < new Date(cycle.start_date).getTime()) throw new Error("This audit cycle hasn't opened yet.");
+  if (now > new Date(cycle.submission_deadline).getTime()) throw new Error("The submission deadline has passed.");
+
+  const [{ data: requirements }, { data: questions }, { data: exemptions }] = await Promise.all([
     supabase.from("audit_requirements").select("module_key").eq("audit_cycle_id", cycleId),
     supabase.from("audit_questions").select("*").eq("audit_cycle_id", cycleId),
+    supabase
+      .from("audit_exemptions")
+      .select("module_key, question_id")
+      .eq("audit_cycle_id", cycleId)
+      .eq("team_leader_id", actor.id),
   ]);
+
+  const exemptModuleKeys = new Set((exemptions ?? []).map((e) => e.module_key).filter((k): k is string => !!k));
+  const exemptQuestionIds = new Set((exemptions ?? []).map((e) => e.question_id).filter((id): id is string => !!id));
 
   const moduleKeys = (requirements ?? []).map((r) => r.module_key as AuditModuleKey);
   const completion = await getModuleCompletionMap(supabase, moduleKeys, actor.id, cycle.period);
-  const incompleteModules = moduleKeys.filter((key) => !completion[key]);
+  const incompleteModules = moduleKeys.filter((key) => !completion[key] && !exemptModuleKeys.has(key));
   if (incompleteModules.length > 0) {
     throw new Error(`Complete these modules before submitting: ${incompleteModules.join(", ")}`);
   }
 
   const missingAnswers = (questions ?? []).filter((q) => {
-    if (!q.is_required) return false;
+    if (!q.is_required || exemptQuestionIds.has(q.id)) return false;
     const value = answers[q.id];
     if (Array.isArray(value)) return value.length === 0;
     return value === undefined || value === null || value === "";

@@ -37,7 +37,7 @@ export function CreateAuditCycleDialog() {
       name: "",
       period: currentPeriod(),
       description: "",
-      start_date: new Date().toISOString().slice(0, 10),
+      start_date: new Date().toISOString().slice(0, 16),
       submission_deadline: "",
       correction_window_start: "",
       correction_window_end: "",
@@ -114,9 +114,9 @@ export function CreateAuditCycleDialog() {
               name="start_date"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Start date</FormLabel>
+                  <FormLabel>Start date &amp; time</FormLabel>
                   <FormControl>
-                    <Input type="date" {...field} />
+                    <Input type="datetime-local" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -129,7 +129,7 @@ export function CreateAuditCycleDialog() {
                 <FormItem>
                   <FormLabel>Submission deadline</FormLabel>
                   <FormControl>
-                    <Input type="date" {...field} />
+                    <Input type="datetime-local" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

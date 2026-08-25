@@ -5,7 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
-import { auditReviewFormSchema, correctionWindowFormSchema } from "@/lib/validation/audit-review";
+import {
+  auditReviewFormSchema,
+  correctionWindowFormSchema,
+  failNoSubmissionFormSchema,
+} from "@/lib/validation/audit-review";
 
 const FINALIZE_ROLES = ["administrator", "pm_manager", "vice_president", "lcp"] as const;
 
@@ -201,4 +205,109 @@ export async function bulkReleaseFinalResults(cycleId: string) {
 
   revalidatePath(`/audits/${cycleId}`);
   return { released: updated?.length ?? 0 };
+}
+
+// Manually fails a Senior Manager who never submitted by the deadline —
+// only usable once the deadline has passed, and only when no submission
+// exists yet (if they did submit, use the normal review flow instead).
+// The caller picks per situation: `immediate` skips straight to a released
+// final fail (nothing was submitted, so there's nothing to correct);
+// non-immediate leaves it as a normal initial fail that flows through the
+// existing bulkReleaseInitialResults -> correction window -> finalize ->
+// bulkReleaseFinalResults pipeline like any other reviewed submission.
+export async function failNoSubmission(cycleId: string, teamLeaderId: string, values: unknown) {
+  const actor = await requireRole(...FINALIZE_ROLES);
+  const parsed = failNoSubmissionFormSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data: cycle, error: cycleError } = await supabase
+    .from("audit_cycles")
+    .select("submission_deadline")
+    .eq("id", cycleId)
+    .single();
+  if (cycleError) throw new Error(cycleError.message);
+  if (Date.now() <= new Date(cycle.submission_deadline).getTime()) {
+    throw new Error("Can't fail before the submission deadline passes.");
+  }
+
+  const { data: existingSubmission } = await supabase
+    .from("audit_submissions")
+    .select("id")
+    .eq("audit_cycle_id", cycleId)
+    .eq("team_leader_id", teamLeaderId)
+    .maybeSingle();
+  if (existingSubmission) {
+    throw new Error("This Team Leader already has a submission — use the normal review flow instead.");
+  }
+
+  const { data: teamLeader, error: teamLeaderError } = await supabase
+    .from("users")
+    .select("department_id")
+    .eq("id", teamLeaderId)
+    .single();
+  if (teamLeaderError) throw new Error(teamLeaderError.message);
+  if (!teamLeader.department_id) throw new Error("This Team Leader has no department assigned");
+
+  const { data: submission, error: submissionError } = await supabase
+    .from("audit_submissions")
+    .insert({
+      audit_cycle_id: cycleId,
+      team_leader_id: teamLeaderId,
+      department_id: teamLeader.department_id,
+      status: "not_submitted",
+    })
+    .select()
+    .single();
+  if (submissionError) throw new Error(submissionError.message);
+
+  const remarks = parsed.remarks ?? "No submission received by the deadline";
+  const now = new Date().toISOString();
+
+  const patch = {
+    audit_submission_id: submission.id,
+    initial_result: "fail" as const,
+    initial_remarks: remarks,
+    initial_reviewed_by: actor.id,
+    initial_reviewed_at: now,
+    ...(parsed.immediate && {
+      initial_released_at: now,
+      initial_released_by: actor.id,
+      final_result: "fail" as const,
+      final_remarks: remarks,
+      finalized_by: actor.id,
+      finalized_at: now,
+      is_released: true,
+      released_by: actor.id,
+      released_at: now,
+    }),
+  };
+
+  const { data: result, error: resultError } = await supabase
+    .from("audit_results")
+    .insert(patch)
+    .select()
+    .single();
+  if (resultError) throw new Error(resultError.message);
+
+  await logActivity({
+    actor,
+    module: "audit_results",
+    recordId: result.id,
+    action: "create",
+    newValue: result,
+    teamLeaderId,
+  });
+
+  await createNotification({
+    recipientUserId: teamLeaderId,
+    title: parsed.immediate ? "Audit result released" : "Audit marked failed",
+    body: parsed.immediate
+      ? "Your final audit result is in: you did not submit and were marked failed."
+      : "Your audit was marked failed for not submitting by the deadline. An admin will follow up.",
+    linkUrl: `/audits/${cycleId}`,
+  });
+
+  revalidatePath(`/audits/${cycleId}`);
+  revalidatePath(`/audits/${cycleId}/submissions/${submission.id}`);
+  return result;
 }

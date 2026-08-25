@@ -111,7 +111,7 @@ export default async function AuditsPage() {
                         </Link>
                       </TableCell>
                       <TableCell>{formatPeriod(cycle.period)}</TableCell>
-                      <TableCell>{cycle.submission_deadline}</TableCell>
+                      <TableCell>{new Date(cycle.submission_deadline).toLocaleString()}</TableCell>
                       <TableCell>
                         <Badge variant={STATUS_VARIANT[cycle.status]}>{cycle.status}</Badge>
                       </TableCell>

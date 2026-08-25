@@ -279,6 +279,81 @@ export type Database = {
           },
         ]
       }
+      audit_exemptions: {
+        Row: {
+          audit_cycle_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          module_key: string | null
+          question_id: string | null
+          reason: string | null
+          team_leader_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          audit_cycle_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          module_key?: string | null
+          question_id?: string | null
+          reason?: string | null
+          team_leader_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          audit_cycle_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          module_key?: string | null
+          question_id?: string | null
+          reason?: string | null
+          team_leader_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_exemptions_audit_cycle_id_fkey"
+            columns: ["audit_cycle_id"]
+            isOneToOne: false
+            referencedRelation: "audit_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_exemptions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_exemptions_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "audit_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_exemptions_team_leader_id_fkey"
+            columns: ["team_leader_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_exemptions_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_questions: {
         Row: {
           audit_cycle_id: string

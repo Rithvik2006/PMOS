@@ -80,3 +80,20 @@ export const AUDIT_QUESTION_TYPE_LABELS: Record<z.infer<typeof auditQuestionType
 };
 
 export const QUESTION_TYPES_WITH_OPTIONS = new Set(["dropdown", "multiple_choice", "checkbox"]);
+
+// Exactly one of module_key/question_id is set per row — enforced by a DB
+// check constraint too, this just mirrors it client-side.
+export const auditExemptionFormSchema = z
+  .object({
+    audit_cycle_id: z.string().uuid(),
+    team_leader_id: z.string().uuid(),
+    module_key: z.string().nullable(),
+    question_id: z.string().uuid().nullable(),
+    reason: z.string().trim().max(500).optional().or(z.literal("")),
+  })
+  .refine((v) => (v.module_key !== null) !== (v.question_id !== null), {
+    message: "Exactly one of module_key or question_id must be set",
+    path: ["module_key"],
+  });
+
+export type AuditExemptionFormValues = z.infer<typeof auditExemptionFormSchema>;

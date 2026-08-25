@@ -42,11 +42,14 @@ export function AuditSubmissionView({
   cycleId,
   userId,
   cycleActive,
+  cycleStartDate,
+  submissionDeadline,
   moduleKeys,
   requirements,
   completion,
   questions,
   resources,
+  exemptions,
   submissionStatus,
   initialAnswers,
   releasedResult,
@@ -55,11 +58,14 @@ export function AuditSubmissionView({
   cycleId: string;
   userId: string;
   cycleActive: boolean;
+  cycleStartDate: string;
+  submissionDeadline: string;
   moduleKeys: AuditModuleKey[];
   requirements: Tables<"audit_requirements">[];
   completion: Record<string, boolean>;
   questions: Tables<"audit_questions">[];
   resources: Tables<"audit_cycle_resources">[];
+  exemptions: Tables<"audit_exemptions">[];
   submissionStatus: string;
   initialAnswers: Record<string, unknown>;
   releasedResult: { final_result: string | null; final_remarks: string | null } | null;
@@ -71,6 +77,12 @@ export function AuditSubmissionView({
   } | null;
 }) {
   const instructionsByModule = new Map(requirements.map((r) => [r.module_key, r.instructions]));
+  const exemptModuleKeys = new Set(
+    exemptions.map((e) => e.module_key).filter((k): k is string => !!k),
+  );
+  const exemptQuestionIds = new Set(
+    exemptions.map((e) => e.question_id).filter((id): id is string => !!id),
+  );
 
   const questionsBySection = new Map<string, Tables<"audit_questions">[]>();
   for (const q of questions) {
@@ -81,14 +93,19 @@ export function AuditSubmissionView({
   const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const incompleteCount = moduleKeys.filter((key) => !completion[key]).length;
+  const now = Date.now();
+  const windowNotOpenYet = now < new Date(cycleStartDate).getTime();
+  const windowClosed = now > new Date(submissionDeadline).getTime();
+
+  const incompleteCount = moduleKeys.filter((key) => !completion[key] && !exemptModuleKeys.has(key)).length;
   const missingRequired = questions.filter((q) => {
-    if (!q.is_required) return false;
+    if (!q.is_required || exemptQuestionIds.has(q.id)) return false;
     const value = answers[q.id];
     if (Array.isArray(value)) return value.length === 0;
     return value === undefined || value === null || value === "";
   });
-  const canSubmit = cycleActive && incompleteCount === 0 && missingRequired.length === 0;
+  const canSubmit =
+    cycleActive && !windowNotOpenYet && !windowClosed && incompleteCount === 0 && missingRequired.length === 0;
 
   function setAnswer(questionId: string, value: unknown) {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
@@ -164,32 +181,32 @@ export function AuditSubmissionView({
           {moduleKeys.length === 0 ? (
             <p className="text-sm text-muted-foreground">No modules required for this cycle.</p>
           ) : (
-            moduleKeys.map((key) => (
-              <div key={key} className="space-y-1 rounded-md border p-3 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <span
-                      className={
-                        completion[key]
-                          ? "text-success"
-                          : "text-destructive"
-                      }
-                    >
-                      {completion[key] ? "✓" : "✗"}
+            moduleKeys.map((key) => {
+              const exempt = exemptModuleKeys.has(key);
+              return (
+                <div key={key} className="space-y-1 rounded-md border p-3 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <span
+                        className={exempt ? "text-muted-foreground" : completion[key] ? "text-success" : "text-destructive"}
+                      >
+                        {exempt ? "–" : completion[key] ? "✓" : "✗"}
+                      </span>
+                      {AUDIT_MODULE_LABELS[key]}
+                      {exempt && <Badge variant="secondary">Relaxed</Badge>}
                     </span>
-                    {AUDIT_MODULE_LABELS[key]}
-                  </span>
-                  {!completion[key] && (
-                    <Link href={AUDIT_MODULE_LINKS[key]} className="text-primary hover:underline">
-                      Go fill it in
-                    </Link>
+                    {!exempt && !completion[key] && (
+                      <Link href={AUDIT_MODULE_LINKS[key]} className="text-primary hover:underline">
+                        Go fill it in
+                      </Link>
+                    )}
+                  </div>
+                  {instructionsByModule.get(key) && (
+                    <p className="text-muted-foreground pl-6 text-xs">{instructionsByModule.get(key)}</p>
                   )}
                 </div>
-                {instructionsByModule.get(key) && (
-                  <p className="text-muted-foreground pl-6 text-xs">{instructionsByModule.get(key)}</p>
-                )}
-              </div>
-            ))
+              );
+            })
           )}
         </CardContent>
       </Card>
@@ -213,6 +230,7 @@ export function AuditSubmissionView({
                     onChange={(v) => setAnswer(q.id, v)}
                     cycleId={cycleId}
                     userId={userId}
+                    exempt={exemptQuestionIds.has(q.id)}
                   />
                 ))}
               </div>
@@ -224,9 +242,13 @@ export function AuditSubmissionView({
       <div className="space-y-2">
         {!canSubmit && cycleActive && (
           <p className="text-sm text-destructive">
-            {incompleteCount > 0
-              ? `${incompleteCount} module(s) still need to be completed.`
-              : "Answer all required questions before submitting."}
+            {windowNotOpenYet
+              ? `This cycle opens for submissions at ${new Date(cycleStartDate).toLocaleString()}.`
+              : windowClosed
+                ? `The submission deadline passed at ${new Date(submissionDeadline).toLocaleString()}.`
+                : incompleteCount > 0
+                  ? `${incompleteCount} module(s) still need to be completed.`
+                  : "Answer all required questions before submitting."}
           </p>
         )}
         <Button onClick={handleSubmit} disabled={!canSubmit || isSubmitting}>
@@ -243,12 +265,14 @@ function QuestionField({
   onChange,
   cycleId,
   userId,
+  exempt,
 }: {
   question: Tables<"audit_questions">;
   value: unknown;
   onChange: (value: unknown) => void;
   cycleId: string;
   userId: string;
+  exempt: boolean;
 }) {
   const options = Array.isArray(question.options) ? (question.options as string[]) : [];
   const [isUploading, setIsUploading] = useState(false);
@@ -285,9 +309,10 @@ function QuestionField({
 
   return (
     <div className="space-y-1.5">
-      <label className="text-sm font-medium">
+      <label className="flex items-center gap-2 text-sm font-medium">
         {question.question_text}
-        {question.is_required && <span className="text-destructive"> *</span>}
+        {question.is_required && !exempt && <span className="text-destructive"> *</span>}
+        {exempt && <Badge variant="secondary">Relaxed</Badge>}
       </label>
       {question.question_type === "short_answer" && (
         <Input value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />

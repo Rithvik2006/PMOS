@@ -53,16 +53,32 @@ export default async function AuditSubmissionReviewPage({
 
   if (!submission || submission.audit_cycle_id !== cycleId) notFound();
 
-  const [{ data: cycle }, { data: requirements }, { data: questions }, { data: existingResult }, { data: resources }] =
-    await Promise.all([
-      supabase.from("audit_cycles").select("*").eq("id", cycleId).single(),
-      supabase.from("audit_requirements").select("*").eq("audit_cycle_id", cycleId),
-      supabase.from("audit_questions").select("*").eq("audit_cycle_id", cycleId).order("question_order"),
-      supabase.from("audit_results").select("*").eq("audit_submission_id", submissionId).maybeSingle(),
-      supabase.from("audit_cycle_resources").select("*").eq("audit_cycle_id", cycleId).order("created_at"),
-    ]);
+  const [
+    { data: cycle },
+    { data: requirements },
+    { data: questions },
+    { data: existingResult },
+    { data: resources },
+    { data: exemptions },
+  ] = await Promise.all([
+    supabase.from("audit_cycles").select("*").eq("id", cycleId).single(),
+    supabase.from("audit_requirements").select("*").eq("audit_cycle_id", cycleId),
+    supabase.from("audit_questions").select("*").eq("audit_cycle_id", cycleId).order("question_order"),
+    supabase.from("audit_results").select("*").eq("audit_submission_id", submissionId).maybeSingle(),
+    supabase.from("audit_cycle_resources").select("*").eq("audit_cycle_id", cycleId).order("created_at"),
+    supabase
+      .from("audit_exemptions")
+      .select("*")
+      .eq("audit_cycle_id", cycleId)
+      .eq("team_leader_id", submission.team_leader_id),
+  ]);
 
   if (!cycle) notFound();
+
+  const exemptModuleKeys = new Set((exemptions ?? []).map((e) => e.module_key).filter((k): k is string => !!k));
+  const exemptQuestionIds = new Set(
+    (exemptions ?? []).map((e) => e.question_id).filter((id): id is string => !!id),
+  );
 
   const canFinalize =
     user.role === "administrator" ||
@@ -86,6 +102,7 @@ export default async function AuditSubmissionReviewPage({
   const memberTimestampsByModule = new Map(memberTimestampEntries);
   const answers = (submission.current_version?.answers as Record<string, Json> | null) ?? {};
   const unansweredCount = (questions ?? []).filter((q) => {
+    if (exemptQuestionIds.has(q.id)) return false;
     const a = answers[q.id];
     return a === undefined || a === null || a === "" || (Array.isArray(a) && a.length === 0);
   }).length;
@@ -122,14 +139,16 @@ export default async function AuditSubmissionReviewPage({
         <CardContent className="space-y-2">
           {moduleKeys.map((key) => {
             const members = memberTimestampsByModule.get(key as MemberTimestampModuleKey);
+            const exempt = exemptModuleKeys.has(key);
             return (
               <div key={key}>
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="flex items-center gap-2">
-                    <span className={completion[key] ? "text-success" : "text-destructive"}>
-                      {completion[key] ? "✓" : "✗"}
+                    <span className={exempt ? "text-muted-foreground" : completion[key] ? "text-success" : "text-destructive"}>
+                      {exempt ? "–" : completion[key] ? "✓" : "✗"}
                     </span>
                     {AUDIT_MODULE_LABELS[key]}
+                    {exempt && <Badge variant="secondary">Relaxed</Badge>}
                   </span>
                   <span className="text-muted-foreground text-xs">{formatTimestamp(lastUpdated[key])}</span>
                 </div>
@@ -173,13 +192,16 @@ export default async function AuditSubmissionReviewPage({
                   {sectionTitle && <h3 className="text-sm font-semibold">{sectionTitle}</h3>}
                   {sectionQuestions.map((q) => {
                     const a = answers[q.id];
+                    const exempt = exemptQuestionIds.has(q.id);
                     const isUnanswered =
-                      a === undefined || a === null || a === "" || (Array.isArray(a) && a.length === 0);
+                      !exempt &&
+                      (a === undefined || a === null || a === "" || (Array.isArray(a) && a.length === 0));
                     return (
                       <div key={q.id} className={`rounded-md border p-3 ${isUnanswered ? "border-destructive" : ""}`}>
-                        <p className="text-sm font-medium">
+                        <p className="flex items-center gap-2 text-sm font-medium">
                           {q.question_text}
                           {isUnanswered && <span className="text-destructive ml-2 text-xs">Unanswered</span>}
+                          {exempt && <Badge variant="secondary">Relaxed</Badge>}
                         </p>
                         <p className="text-muted-foreground text-xs">{AUDIT_QUESTION_TYPE_LABELS[q.question_type]}</p>
                         {q.question_type === "file_upload" ? (

@@ -18,3 +18,10 @@ export const correctionWindowFormSchema = z
   });
 
 export type CorrectionWindowFormValues = z.infer<typeof correctionWindowFormSchema>;
+
+export const failNoSubmissionFormSchema = z.object({
+  remarks: z.string().trim().max(2000).nullable(),
+  immediate: z.boolean(),
+});
+
+export type FailNoSubmissionFormValues = z.infer<typeof failNoSubmissionFormSchema>;
