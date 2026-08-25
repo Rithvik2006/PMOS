@@ -47,8 +47,8 @@ export async function createEngagementMeeting(values: unknown) {
       engagement_type: parsed.engagement_type || null,
       agenda: parsed.agenda || null,
       qualitative_feedback: parsed.qualitative_feedback || null,
-      agenda_image_url: parsed.agenda_image_path,
-      presentation_url: parsed.presentation_path,
+      agenda_image_url: parsed.agenda_image_path || null,
+      presentation_url: parsed.presentation_path || null,
       mom_url: parsed.mom_path || null,
     })
     .select()
@@ -66,11 +66,20 @@ export async function createEngagementMeeting(values: unknown) {
     .insert(screenshotRows);
   if (screenshotError) throw new Error(screenshotError.message);
 
-  const attendanceRows = (members ?? []).map((m) => ({
-    engagement_meeting_id: meeting.id,
-    team_member_id: m.id,
-    status: parsed.attendance[m.id] ?? "unexcused_absence",
-  }));
+  // O2O is a one-on-one — only the one Junior Manager it was with gets an
+  // attendance record (marked present), instead of defaulting every other
+  // team member to unexcused_absence for a meeting that was never about
+  // them.
+  const attendanceRows =
+    parsed.engagement_type === "O2O"
+      ? parsed.o2o_member_id
+        ? [{ engagement_meeting_id: meeting.id, team_member_id: parsed.o2o_member_id, status: "present" as const }]
+        : []
+      : (members ?? []).map((m) => ({
+          engagement_meeting_id: meeting.id,
+          team_member_id: m.id,
+          status: parsed.attendance[m.id] ?? "unexcused_absence",
+        }));
 
   if (attendanceRows.length > 0) {
     const { error: attendanceError } = await supabase.from("engagement_attendance").insert(attendanceRows);
@@ -198,8 +207,8 @@ export async function updateEngagementMeeting(
       engagement_type: parsed.engagement_type || null,
       agenda: parsed.agenda || null,
       qualitative_feedback: parsed.qualitative_feedback || null,
-      agenda_image_url: parsed.agenda_image_path,
-      presentation_url: parsed.presentation_path,
+      agenda_image_url: parsed.agenda_image_path || null,
+      presentation_url: parsed.presentation_path || null,
       mom_url: parsed.mom_path || null,
     })
     .eq("id", meetingId)
@@ -244,11 +253,16 @@ export async function updateEngagementMeeting(
     .eq("is_active", true);
 
   await supabase.from("engagement_attendance").delete().eq("engagement_meeting_id", meetingId);
-  const attendanceRows = (members ?? []).map((m) => ({
-    engagement_meeting_id: meetingId,
-    team_member_id: m.id,
-    status: parsed.attendance[m.id] ?? "unexcused_absence",
-  }));
+  const attendanceRows =
+    parsed.engagement_type === "O2O"
+      ? parsed.o2o_member_id
+        ? [{ engagement_meeting_id: meetingId, team_member_id: parsed.o2o_member_id, status: "present" as const }]
+        : []
+      : (members ?? []).map((m) => ({
+          engagement_meeting_id: meetingId,
+          team_member_id: m.id,
+          status: parsed.attendance[m.id] ?? "unexcused_absence",
+        }));
   if (attendanceRows.length > 0) {
     const { error: attendanceError } = await supabase
       .from("engagement_attendance")

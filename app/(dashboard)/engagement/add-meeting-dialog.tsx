@@ -34,12 +34,26 @@ import {
 import {
   engagementMeetingFormSchema,
   type EngagementMeetingFormValues,
+  ENGAGEMENT_TYPES,
   MEETING_ATTENDANCE_STATUSES,
   MEETING_ATTENDANCE_LABELS,
 } from "@/lib/validation/engagement";
+
 import { createEngagementMeeting, updateEngagementMeeting } from "@/lib/actions/engagement";
 import { uploadEngagementFile } from "@/lib/storage";
 import type { Tables } from "@/lib/types/database.types";
+
+const CUSTOM_TYPE_SENTINEL = "__custom__";
+// Base UI's Select decides controlled-vs-uncontrolled from whether `value`
+// is `undefined` on the very first render, and warns (loudly, in a
+// dev-overlay that blocks the rest of the form) if that ever flips later.
+// Our fields default to "" (nothing chosen yet), which is falsy — so
+// `field.value || undefined` looked reasonable but actually IS undefined
+// on the first render, then becomes a real string the moment something is
+// picked. These sentinels keep the Select's `value` prop always-defined
+// (never undefined) so it's controlled from render one onward.
+const TYPE_UNSET_SENTINEL = "__unset_type__";
+const MEMBER_UNSET_SENTINEL = "__unset_member__";
 
 function FileField({
   label,
@@ -110,6 +124,10 @@ export function AddMeetingDialog({
   const [overrideReason, setOverrideReason] = useState("");
   const router = useRouter();
   const attendanceByMember = new Map((existingAttendance ?? []).map((a) => [a.team_member_id, a.status]));
+  const isPresetType = (t: string) => (ENGAGEMENT_TYPES as readonly string[]).includes(t);
+  const [showCustomType, setShowCustomType] = useState(
+    !!meeting?.engagement_type && !isPresetType(meeting.engagement_type),
+  );
   const form = useForm<EngagementMeetingFormValues>({
     resolver: zodResolver(engagementMeetingFormSchema),
     defaultValues: meeting
@@ -127,6 +145,8 @@ export function AddMeetingDialog({
           attendance: Object.fromEntries(
             members.map((m) => [m.id, attendanceByMember.get(m.id) ?? "present"]),
           ),
+          o2o_member_id:
+            meeting.engagement_type === "O2O" ? (existingAttendance?.[0]?.team_member_id ?? "") : "",
         }
       : {
           team_id: teamId,
@@ -140,8 +160,10 @@ export function AddMeetingDialog({
           mom_path: "",
           screenshot_paths: [],
           attendance: Object.fromEntries(members.map((m) => [m.id, "present" as const])),
+          o2o_member_id: "",
         },
   });
+  const isO2O = form.watch("engagement_type") === "O2O";
 
   async function handleScreenshotFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -149,12 +171,12 @@ export function AddMeetingDialog({
     if (files.length === 0) return;
 
     const uploaded: string[] = [];
-    let failures = 0;
+    const errors: string[] = [];
     for (const file of files) {
       try {
         uploaded.push(await uploadEngagementFile(teamId, file));
-      } catch {
-        failures += 1;
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : "Unknown error");
       }
     }
 
@@ -164,8 +186,10 @@ export function AddMeetingDialog({
       form.setValue("screenshot_paths", next);
       toast.success(`${uploaded.length} screenshot${uploaded.length === 1 ? "" : "s"} uploaded`);
     }
-    if (failures > 0) {
-      toast.error(`Failed to upload ${failures} screenshot${failures === 1 ? "" : "s"}`);
+    if (errors.length > 0) {
+      toast.error(
+        `Failed to upload ${errors.length} screenshot${errors.length === 1 ? "" : "s"}: ${errors[0]}`,
+      );
     }
   }
 
@@ -242,19 +266,86 @@ export function AddMeetingDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Type of Engagement</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. Weekly sync, 1:1" {...field} />
-                  </FormControl>
+                  <Select
+                    value={showCustomType ? CUSTOM_TYPE_SENTINEL : field.value || TYPE_UNSET_SENTINEL}
+                    onValueChange={(v) => {
+                      if (v === CUSTOM_TYPE_SENTINEL) {
+                        setShowCustomType(true);
+                        field.onChange("");
+                      } else {
+                        setShowCustomType(false);
+                        field.onChange(v);
+                      }
+                    }}
+                  >
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select a type">
+                          {(value: string | null) => {
+                            if (value === CUSTOM_TYPE_SENTINEL) return "Custom field";
+                            if (!value || value === TYPE_UNSET_SENTINEL) return "Select a type";
+                            return value;
+                          }}
+                        </SelectValue>
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {ENGAGEMENT_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {t}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={CUSTOM_TYPE_SENTINEL}>Custom field</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {showCustomType && (
+                    <FormControl>
+                      <Input placeholder="Enter a custom type" {...field} />
+                    </FormControl>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
             />
+            {isO2O && (
+              <FormField
+                control={form.control}
+                name="o2o_member_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Whose O2O was it?</FormLabel>
+                    <Select
+                      value={field.value || MEMBER_UNSET_SENTINEL}
+                      onValueChange={(v) => field.onChange(v === MEMBER_UNSET_SENTINEL ? "" : v)}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select a Junior Manager">
+                            {(value: string | null) =>
+                              members.find((m) => m.id === value)?.full_name ?? "Select a Junior Manager"
+                            }
+                          </SelectValue>
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {members.map((m) => (
+                          <SelectItem key={m.id} value={m.id}>
+                            {m.full_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="agenda"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Agenda notes (optional)</FormLabel>
+                  <FormLabel>{isO2O ? "O2O Summary" : "Agenda notes (optional)"}</FormLabel>
                   <FormControl>
                     <Textarea {...field} />
                   </FormControl>
@@ -262,71 +353,79 @@ export function AddMeetingDialog({
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="qualitative_feedback"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Qualitative Feedback</FormLabel>
-                  <FormControl>
-                    <Textarea {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!isO2O && (
+              <FormField
+                control={form.control}
+                name="qualitative_feedback"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Qualitative Feedback</FormLabel>
+                    <FormControl>
+                      <Textarea {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
-            <FormField
-              control={form.control}
-              name="agenda_image_path"
-              render={({ field }) => (
-                <FormItem>
-                  <FileField
-                    label="Agenda picture (required)"
-                    teamId={teamId}
-                    path={field.value}
-                    accept="image/*"
-                    onUploaded={(path) => field.onChange(path)}
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="presentation_path"
-              render={({ field }) => (
-                <FormItem>
-                  <FileField
-                    label="Presentation (required)"
-                    teamId={teamId}
-                    path={field.value}
-                    accept="application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint"
-                    onUploaded={(path) => field.onChange(path)}
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="mom_path"
-              render={({ field }) => (
-                <FormItem>
-                  <FileField
-                    label="Minutes of Meeting (optional, recommended)"
-                    teamId={teamId}
-                    path={field.value ?? ""}
-                    accept="application/pdf,image/*"
-                    onUploaded={(path) => field.onChange(path)}
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!isO2O && (
+              <>
+                <FormField
+                  control={form.control}
+                  name="agenda_image_path"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FileField
+                        label="Agenda picture (required)"
+                        teamId={teamId}
+                        path={field.value ?? ""}
+                        accept="image/*"
+                        onUploaded={(path) => field.onChange(path)}
+                      />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="presentation_path"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FileField
+                        label="Presentation (required)"
+                        teamId={teamId}
+                        path={field.value ?? ""}
+                        accept="application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint"
+                        onUploaded={(path) => field.onChange(path)}
+                      />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="mom_path"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FileField
+                        label="Minutes of Meeting (optional, recommended)"
+                        teamId={teamId}
+                        path={field.value ?? ""}
+                        accept="application/pdf,image/*"
+                        onUploaded={(path) => field.onChange(path)}
+                      />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </>
+            )}
 
             <div className="space-y-1.5">
-              <FormLabel>Screenshots / pictures from the meet (required, at least 1)</FormLabel>
+              <FormLabel>
+                {isO2O ? "Screenshots / pictures from O2O (required, at least 1)" : "Screenshots / pictures from the meet (required, at least 1)"}
+              </FormLabel>
               <Input type="file" accept="image/*" multiple onChange={handleScreenshotFiles} />
               {screenshotPaths.length > 0 && (
                 <ul className="space-y-1">
@@ -349,6 +448,7 @@ export function AddMeetingDialog({
               )}
             </div>
 
+            {!isO2O && (
             <FormItem>
               <FormLabel>Attendance</FormLabel>
               <div className="space-y-2">
@@ -380,6 +480,7 @@ export function AddMeetingDialog({
                 ))}
               </div>
             </FormItem>
+            )}
 
             {requireOverrideReason && (
               <FormItem>
