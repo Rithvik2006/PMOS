@@ -71,6 +71,60 @@ export async function setAuditCycleStatus(id: string, status: "draft" | "active"
   return data;
 }
 
+// Lists every object under a storage prefix, recursing into subfolders —
+// list() only returns one level at a time, and a folder entry is
+// distinguished from a file by having no `id` (Supabase's convention).
+async function listAllObjectPaths(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  bucket: string,
+  prefix: string,
+): Promise<string[]> {
+  const { data, error } = await supabase.storage.from(bucket).list(prefix, { limit: 1000 });
+  if (error || !data) return [];
+
+  const paths: string[] = [];
+  for (const entry of data) {
+    const fullPath = `${prefix}/${entry.name}`;
+    if (entry.id === null) {
+      paths.push(...(await listAllObjectPaths(supabase, bucket, fullPath)));
+    } else {
+      paths.push(fullPath);
+    }
+  }
+  return paths;
+}
+
+// Permanently deletes an audit cycle and everything under it — requirements,
+// custom questions, every Team Leader's submissions/versions/results,
+// resources, and exemptions all cascade via FK (see the audit_exemptions/
+// audit_cycle_resources/audit_submissions migrations). The audit-files
+// storage bucket has no FK to the cycle, so its objects are cleaned up
+// separately here; a storage-cleanup failure doesn't block the DB delete —
+// the visible data is what actually matters, an orphaned blob is harmless.
+export async function deleteAuditCycle(id: string) {
+  const actor = await requireRole(...CYCLE_MANAGER_ROLES);
+
+  const supabase = await createClient();
+  const { data: before, error: beforeError } = await supabase.from("audit_cycles").select("*").eq("id", id).single();
+  if (beforeError) throw new Error(beforeError.message);
+
+  try {
+    const paths = await listAllObjectPaths(supabase, "audit-files", id);
+    if (paths.length > 0) {
+      await supabase.storage.from("audit-files").remove(paths);
+    }
+  } catch {
+    // Best-effort — see comment above.
+  }
+
+  const { error } = await supabase.from("audit_cycles").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "audit_cycles", recordId: id, action: "delete", previousValue: before });
+
+  revalidatePath("/audits");
+}
+
 export async function addAuditRequirement(values: unknown) {
   const actor = await requireRole(...CYCLE_MANAGER_ROLES);
   const parsed = auditRequirementFormSchema.parse(values);

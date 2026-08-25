@@ -18,6 +18,7 @@ import { AUDIT_QUESTION_TYPE_LABELS } from "@/lib/validation/audit";
 import { AuditRequirementsChecklist } from "./audit-requirements-checklist";
 import { AuditQuestionDialog, RemoveAuditQuestionButton } from "./audit-question-dialogs";
 import { AuditCycleStatusButtons } from "./audit-cycle-status-buttons";
+import { DeleteAuditCycleDialog } from "./delete-audit-cycle-dialog";
 import { AuditSubmissionView } from "./audit-submission-view";
 import { AuditResources } from "./audit-resources";
 import { BulkReleaseButtons } from "./bulk-release-buttons";
@@ -303,7 +304,12 @@ export default async function AuditCycleConfigurePage({
           </p>
           {cycle.description && <p className="mt-2 max-w-2xl text-sm">{cycle.description}</p>}
         </div>
-        {canManage && <AuditCycleStatusButtons cycleId={cycle.id} status={cycle.status} />}
+        {canManage && (
+          <div className="flex items-center gap-2">
+            <AuditCycleStatusButtons cycleId={cycle.id} status={cycle.status} />
+            <DeleteAuditCycleDialog cycleId={cycle.id} cycleName={cycle.name} />
+          </div>
+        )}
       </div>
 
       {user.role === "senior_manager" ? (
