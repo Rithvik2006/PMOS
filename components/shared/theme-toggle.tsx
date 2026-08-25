@@ -36,7 +36,7 @@ const OPTIONS = [
   { value: "solarized-dark", label: "Solarized Dark", icon: Sunset },
   { value: "nordic-frost", label: "Nordic Frost", icon: Snowflake },
   { value: "midnight-ocean", label: "Midnight Ocean", icon: Waves },
-  { value: "rose-quartz", label: "Rose Quartz", icon: Gem },
+  { value: "rose-quartz", label: "Roohafza", icon: Gem },
   { value: "minecraft", label: "Minecraft", icon: Box },
   { value: "terminal", label: "Terminal", icon: SquareTerminal },
 ] as const;
