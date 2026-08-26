@@ -27,6 +27,7 @@ import {
 import { auditCycleFormSchema, type AuditCycleFormValues } from "@/lib/validation/audit";
 import { createAuditCycle } from "@/lib/actions/audit";
 import { currentPeriod } from "@/lib/period";
+import { istInputToISOString, isoToISTInputValue } from "@/lib/date";
 
 export function CreateAuditCycleDialog() {
   const [open, setOpen] = useState(false);
@@ -37,10 +38,8 @@ export function CreateAuditCycleDialog() {
       name: "",
       period: currentPeriod(),
       description: "",
-      start_date: new Date().toISOString().slice(0, 16),
+      start_date: isoToISTInputValue(new Date().toISOString()),
       submission_deadline: "",
-      correction_window_start: "",
-      correction_window_end: "",
     },
   });
 
@@ -49,8 +48,10 @@ export function CreateAuditCycleDialog() {
       const cycle = await createAuditCycle({
         ...values,
         description: values.description || null,
-        correction_window_start: values.correction_window_start || null,
-        correction_window_end: values.correction_window_end || null,
+        // The form's datetime-local values are IST wall-clock time typed
+        // by the manager — convert to a real instant before sending.
+        start_date: istInputToISOString(values.start_date),
+        submission_deadline: istInputToISOString(values.submission_deadline),
       });
       toast.success("Audit cycle created");
       setOpen(false);
@@ -114,7 +115,7 @@ export function CreateAuditCycleDialog() {
               name="start_date"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Start date &amp; time</FormLabel>
+                  <FormLabel>Start date &amp; time (IST)</FormLabel>
                   <FormControl>
                     <Input type="datetime-local" {...field} />
                   </FormControl>
@@ -127,35 +128,9 @@ export function CreateAuditCycleDialog() {
               name="submission_deadline"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Submission deadline</FormLabel>
+                  <FormLabel>Submission deadline (IST)</FormLabel>
                   <FormControl>
                     <Input type="datetime-local" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="correction_window_start"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Correction window start (optional)</FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="correction_window_end"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Correction window end (optional)</FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} value={field.value ?? ""} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

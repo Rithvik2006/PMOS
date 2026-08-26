@@ -7,8 +7,6 @@ export const auditCycleFormSchema = z.object({
   description: z.string().trim().max(2000).nullable(),
   start_date: z.string().min(1, "Start date is required"),
   submission_deadline: z.string().min(1, "Submission deadline is required"),
-  correction_window_start: z.string().nullable(),
-  correction_window_end: z.string().nullable(),
 });
 
 export type AuditCycleFormValues = z.infer<typeof auditCycleFormSchema>;
@@ -97,3 +95,14 @@ export const auditExemptionFormSchema = z
   });
 
 export type AuditExemptionFormValues = z.infer<typeof auditExemptionFormSchema>;
+
+export const auditDeadlineExtensionFormSchema = z.object({
+  audit_cycle_id: z.string().uuid(),
+  team_leader_id: z.string().uuid(),
+  // Already an ISO instant by the time it reaches the server — the dialog
+  // converts the datetime-local (IST wall-clock) value via istInputToISOString.
+  extended_deadline: z.string().min(1, "New deadline is required"),
+  reason: z.string().trim().max(500).optional().or(z.literal("")),
+});
+
+export type AuditDeadlineExtensionFormValues = z.infer<typeof auditDeadlineExtensionFormSchema>;

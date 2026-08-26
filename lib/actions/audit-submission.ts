@@ -26,9 +26,49 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
   if (cycleError) throw new Error(cycleError.message);
   if (cycle.status !== "active") throw new Error("This audit cycle is not open for submissions");
 
+  const { data: existing } = await supabase
+    .from("audit_submissions")
+    .select("*")
+    .eq("audit_cycle_id", cycleId)
+    .eq("team_leader_id", actor.id)
+    .maybeSingle();
+
   const now = Date.now();
-  if (now < new Date(cycle.start_date).getTime()) throw new Error("This audit cycle hasn't opened yet.");
-  if (now > new Date(cycle.submission_deadline).getTime()) throw new Error("The submission deadline has passed.");
+
+  // A correction resubmission is governed by the correction window (opened
+  // per-submission by releasing the initial result), not the cycle's
+  // regular start/deadline window — those two windows are independent.
+  if (existing?.status === "correction_required") {
+    const { data: result } = await supabase
+      .from("audit_results")
+      .select("initial_released_at, correction_window_start, correction_window_end")
+      .eq("audit_submission_id", existing.id)
+      .maybeSingle();
+    if (!result?.initial_released_at) {
+      throw new Error("The initial result hasn't been released yet — corrections aren't open.");
+    }
+    const windowStart = result.correction_window_start ? new Date(result.correction_window_start).getTime() : null;
+    const windowEnd = result.correction_window_end ? new Date(result.correction_window_end).getTime() : null;
+    if (windowStart !== null && now < windowStart) {
+      throw new Error("The correction window hasn't opened yet.");
+    }
+    if (windowEnd !== null && now > windowEnd) {
+      throw new Error("The correction window has closed.");
+    }
+  } else {
+    if (now < new Date(cycle.start_date).getTime()) throw new Error("This audit cycle hasn't opened yet.");
+
+    const { data: extension } = await supabase
+      .from("audit_deadline_extensions")
+      .select("extended_deadline")
+      .eq("audit_cycle_id", cycleId)
+      .eq("team_leader_id", actor.id)
+      .maybeSingle();
+    const effectiveDeadline = extension?.extended_deadline
+      ? new Date(extension.extended_deadline).getTime()
+      : new Date(cycle.submission_deadline).getTime();
+    if (now > effectiveDeadline) throw new Error("The submission deadline has passed.");
+  }
 
   const [{ data: requirements }, { data: questions }, { data: exemptions }] = await Promise.all([
     supabase.from("audit_requirements").select("module_key").eq("audit_cycle_id", cycleId),
@@ -59,13 +99,6 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
   if (missingAnswers.length > 0) {
     throw new Error(`Answer all required questions before submitting.`);
   }
-
-  const { data: existing } = await supabase
-    .from("audit_submissions")
-    .select("*")
-    .eq("audit_cycle_id", cycleId)
-    .eq("team_leader_id", actor.id)
-    .maybeSingle();
 
   let submissionId: string;
   if (existing) {

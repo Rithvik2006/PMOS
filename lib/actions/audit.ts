@@ -27,8 +27,6 @@ export async function createAuditCycle(values: unknown) {
       description: parsed.description,
       start_date: parsed.start_date,
       submission_deadline: parsed.submission_deadline,
-      correction_window_start: parsed.correction_window_start,
-      correction_window_end: parsed.correction_window_end,
       status: "draft",
     })
     .select()

@@ -24,9 +24,11 @@ import { AuditResources } from "./audit-resources";
 import { BulkReleaseButtons } from "./bulk-release-buttons";
 import { FailNoSubmissionDialog } from "./fail-no-submission-dialog";
 import { ExemptionDialog } from "./exemption-dialog";
+import { ExtendDeadlineDialog } from "./extend-deadline-dialog";
 import { getModuleCompletionMap } from "@/lib/audit-completion";
 import { resultBadgeVariant } from "@/lib/status-colors";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
+import { formatIST } from "@/lib/date";
 import type { AuditModuleKey } from "@/lib/audit-modules";
 import type { Json, Tables } from "@/lib/types/database.types";
 
@@ -52,26 +54,56 @@ export default async function AuditCycleConfigurePage({
     user.role === "vice_president";
 
   const supabase = await createClient();
-  const [{ data: cycle }, { data: requirements }, { data: questions }, { data: resources }, { data: exemptions }] =
-    await Promise.all([
-      supabase.from("audit_cycles").select("*").eq("id", cycleId).maybeSingle(),
-      supabase.from("audit_requirements").select("*").eq("audit_cycle_id", cycleId),
-      supabase
-        .from("audit_questions")
-        .select("*")
-        .eq("audit_cycle_id", cycleId)
-        .order("question_order"),
-      supabase.from("audit_cycle_resources").select("*").eq("audit_cycle_id", cycleId).order("created_at"),
-      supabase.from("audit_exemptions").select("*").eq("audit_cycle_id", cycleId),
-    ]);
+  const [
+    { data: cycle },
+    { data: requirements },
+    { data: questions },
+    { data: resources },
+    { data: exemptions },
+    { data: extensions },
+  ] = await Promise.all([
+    supabase.from("audit_cycles").select("*").eq("id", cycleId).maybeSingle(),
+    supabase.from("audit_requirements").select("*").eq("audit_cycle_id", cycleId),
+    supabase
+      .from("audit_questions")
+      .select("*")
+      .eq("audit_cycle_id", cycleId)
+      .order("question_order"),
+    supabase.from("audit_cycle_resources").select("*").eq("audit_cycle_id", cycleId).order("created_at"),
+    supabase.from("audit_exemptions").select("*").eq("audit_cycle_id", cycleId),
+    supabase.from("audit_deadline_extensions").select("*").eq("audit_cycle_id", cycleId),
+  ]);
 
   if (!cycle) notFound();
+
+  // Senior Managers only see a cycle once it's been activated — a draft
+  // cycle is still being configured, not just "not open for submissions yet".
+  if (user.role === "senior_manager" && cycle.status === "draft") {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-semibold tracking-tight">{cycle.name}</h1>
+        <Card>
+          <CardContent className="p-6">
+            <p className="text-sm text-muted-foreground">
+              This audit cycle hasn&apos;t been activated yet — check back once it&apos;s open.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const exemptionsByTeamLeader = new Map<string, Tables<"audit_exemptions">[]>();
   for (const e of exemptions ?? []) {
     exemptionsByTeamLeader.set(e.team_leader_id, [...(exemptionsByTeamLeader.get(e.team_leader_id) ?? []), e]);
   }
-  const deadlinePassed = Date.now() > new Date(cycle.submission_deadline).getTime();
+  const extensionByTeamLeader = new Map<string, Tables<"audit_deadline_extensions">>();
+  for (const ext of extensions ?? []) {
+    extensionByTeamLeader.set(ext.team_leader_id, ext);
+  }
+  const cycleSubmissionDeadline = cycle.submission_deadline;
+  const effectiveDeadlineFor = (teamLeaderId: string): string =>
+    extensionByTeamLeader.get(teamLeaderId)?.extended_deadline ?? cycleSubmissionDeadline;
   const moduleKeys = (requirements ?? []).map((r) => r.module_key as AuditModuleKey);
 
   const nextOrder = (questions ?? []).reduce((max, q) => Math.max(max, q.question_order), 0) + 1;
@@ -129,7 +161,7 @@ export default async function AuditCycleConfigurePage({
         userId={user.id}
         cycleActive={cycle.status === "active"}
         cycleStartDate={cycle.start_date}
-        submissionDeadline={cycle.submission_deadline}
+        submissionDeadline={effectiveDeadlineFor(user.id)}
         moduleKeys={moduleKeys}
         requirements={requirements ?? []}
         completion={completion}
@@ -233,6 +265,7 @@ export default async function AuditCycleConfigurePage({
                 {teams.map((team) => {
                   const submission = submissionByLeader.get(team.team_leader_id);
                   const result = submission?.audit_results;
+                  const teamDeadlinePassed = Date.now() > new Date(effectiveDeadlineFor(team.team_leader_id)).getTime();
                   return (
                     <TableRow key={team.id}>
                       <TableCell className="font-medium">{team.team_leader?.full_name}</TableCell>
@@ -260,13 +293,22 @@ export default async function AuditCycleConfigurePage({
                                 Review
                               </Link>
                             ) : (
-                              deadlinePassed && (
+                              teamDeadlinePassed && (
                                 <FailNoSubmissionDialog
                                   cycleId={cycleId}
                                   teamLeaderId={team.team_leader_id}
                                   teamLeaderName={team.team_leader?.full_name ?? "this Team Leader"}
                                 />
                               )
+                            )}
+                            {!submission && (
+                              <ExtendDeadlineDialog
+                                cycleId={cycleId}
+                                teamLeaderId={team.team_leader_id}
+                                teamLeaderName={team.team_leader?.full_name ?? "this Team Leader"}
+                                cycleDeadline={cycle.submission_deadline}
+                                existingExtension={extensionByTeamLeader.get(team.team_leader_id) ?? null}
+                              />
                             )}
                             <ExemptionDialog
                               cycleId={cycleId}
@@ -299,8 +341,8 @@ export default async function AuditCycleConfigurePage({
             <Badge variant={STATUS_VARIANT[cycle.status]}>{cycle.status}</Badge>
           </div>
           <p className="text-muted-foreground">
-            {formatPeriod(cycle.period)} · Submission window {new Date(cycle.start_date).toLocaleString()} –{" "}
-            {new Date(cycle.submission_deadline).toLocaleString()}
+            {formatPeriod(cycle.period)} · Submission window {formatIST(cycle.start_date)} –{" "}
+            {formatIST(cycle.submission_deadline)}
           </p>
           {cycle.description && <p className="mt-2 max-w-2xl text-sm">{cycle.description}</p>}
         </div>

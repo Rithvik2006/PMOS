@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
+import { formatIST } from "@/lib/date";
 import {
   auditReviewFormSchema,
   correctionWindowFormSchema,
@@ -126,7 +127,7 @@ export async function bulkReleaseInitialResults(cycleId: string, values: unknown
         await createNotification({
           recipientUserId: teamLeaderId,
           title: "Audit result available",
-          body: `Your initial audit result is in. You can make corrections until ${new Date(windowEnd).toLocaleString()}.`,
+          body: `Your initial audit result is in. You can make corrections until ${formatIST(windowEnd)}.`,
           linkUrl: `/audits/${cycleId}`,
         });
       }
@@ -220,13 +221,20 @@ export async function failNoSubmission(cycleId: string, teamLeaderId: string, va
   const parsed = failNoSubmissionFormSchema.parse(values);
 
   const supabase = await createClient();
-  const { data: cycle, error: cycleError } = await supabase
-    .from("audit_cycles")
-    .select("submission_deadline")
-    .eq("id", cycleId)
-    .single();
+  const [{ data: cycle, error: cycleError }, { data: extension }] = await Promise.all([
+    supabase.from("audit_cycles").select("submission_deadline").eq("id", cycleId).single(),
+    supabase
+      .from("audit_deadline_extensions")
+      .select("extended_deadline")
+      .eq("audit_cycle_id", cycleId)
+      .eq("team_leader_id", teamLeaderId)
+      .maybeSingle(),
+  ]);
   if (cycleError) throw new Error(cycleError.message);
-  if (Date.now() <= new Date(cycle.submission_deadline).getTime()) {
+  const effectiveDeadline = extension?.extended_deadline
+    ? new Date(extension.extended_deadline).getTime()
+    : new Date(cycle.submission_deadline).getTime();
+  if (Date.now() <= effectiveDeadline) {
     throw new Error("Can't fail before the submission deadline passes.");
   }
 
@@ -309,5 +317,65 @@ export async function failNoSubmission(cycleId: string, teamLeaderId: string, va
 
   revalidatePath(`/audits/${cycleId}`);
   revalidatePath(`/audits/${cycleId}/submissions/${submission.id}`);
+  return result;
+}
+
+// Gives one person's correction window a later end time than everyone
+// else's — the window otherwise comes from a single bulk release
+// (bulkReleaseInitialResults) applied identically to every submission.
+// Only usable once that release has happened (a window has to exist
+// before it can be extended).
+export async function extendCorrectionWindow(resultId: string, newEnd: string, reason?: string) {
+  const actor = await requireRole(...FINALIZE_ROLES);
+
+  const supabase = await createClient();
+  const { data: existing, error: existingError } = await supabase
+    .from("audit_results")
+    .select("*")
+    .eq("id", resultId)
+    .single();
+  if (existingError) throw new Error(existingError.message);
+  if (!existing.initial_released_at) {
+    throw new Error("Release the initial result before extending its correction window.");
+  }
+
+  const { data: result, error } = await supabase
+    .from("audit_results")
+    .update({ correction_window_end: new Date(newEnd).toISOString() })
+    .eq("id", resultId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  const { data: submission } = await supabase
+    .from("audit_submissions")
+    .select("audit_cycle_id, team_leader_id")
+    .eq("id", existing.audit_submission_id)
+    .single();
+
+  await logActivity({
+    actor,
+    module: "audit_results",
+    recordId: resultId,
+    action: "update",
+    previousValue: existing,
+    newValue: result,
+    teamLeaderId: submission?.team_leader_id,
+    reason: reason ?? null,
+  });
+
+  if (submission?.team_leader_id) {
+    await createNotification({
+      recipientUserId: submission.team_leader_id,
+      title: "Correction window extended",
+      body: `You now have until ${formatIST(result.correction_window_end)} to make corrections.`,
+      linkUrl: `/audits/${submission.audit_cycle_id}`,
+    });
+  }
+
+  if (submission) {
+    revalidatePath(`/audits/${submission.audit_cycle_id}`);
+    revalidatePath(`/audits/${submission.audit_cycle_id}/submissions/${existing.audit_submission_id}`);
+  }
   return result;
 }

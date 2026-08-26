@@ -59,10 +59,6 @@ export function ReviewForm({
       {existingResult?.initial_released_at ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Badge variant="secondary">Released to Team Leader</Badge>
-          <span className="text-muted-foreground">
-            Correction window: {new Date(existingResult.correction_window_start!).toLocaleString()} –{" "}
-            {new Date(existingResult.correction_window_end!).toLocaleString()}
-          </span>
         </div>
       ) : (
         existingResult?.initial_result && (

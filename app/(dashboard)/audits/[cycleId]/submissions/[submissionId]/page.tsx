@@ -14,9 +14,11 @@ import { AUDIT_MODULE_LABELS, type AuditModuleKey } from "@/lib/audit-modules";
 import { AUDIT_QUESTION_TYPE_LABELS } from "@/lib/validation/audit";
 import { ReviewForm } from "./review-form";
 import { FinalizeForm } from "./finalize-form";
+import { ExtendCorrectionWindowDialog } from "./extend-correction-window-dialog";
 import { AuditResources } from "../../audit-resources";
 import { FileLink } from "@/components/shared/file-link";
 import { getAuditFileUrl } from "@/lib/storage";
+import { formatIST } from "@/lib/date";
 import type { Json, Tables } from "@/lib/types/database.types";
 
 const SUBMISSION_STATUS_VARIANT: Record<string, "success" | "outline" | "warning" | "destructive"> = {
@@ -115,7 +117,7 @@ export default async function AuditSubmissionReviewPage({
 
   function formatTimestamp(iso: string | null) {
     if (!iso) return "Never updated";
-    return new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+    return formatIST(iso);
   }
 
   return (
@@ -234,10 +236,22 @@ export default async function AuditSubmissionReviewPage({
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Review</CardTitle>
+          {existingResult?.initial_released_at && existingResult.correction_window_end && (
+            <ExtendCorrectionWindowDialog
+              resultId={existingResult.id}
+              currentEnd={existingResult.correction_window_end}
+            />
+          )}
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-2">
+          {existingResult?.initial_released_at && existingResult.correction_window_start && (
+            <p className="text-muted-foreground text-xs">
+              Correction window: {formatIST(existingResult.correction_window_start)} –{" "}
+              {formatIST(existingResult.correction_window_end)}
+            </p>
+          )}
           <ReviewForm submissionId={submission.id} existingResult={existingResult ?? null} />
         </CardContent>
       </Card>

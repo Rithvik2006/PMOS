@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatPeriod } from "@/lib/period";
+import { formatIST } from "@/lib/date";
 import { CreateAuditCycleDialog } from "./audit-cycle-dialogs";
 
 const STATUS_VARIANT: Record<string, "success" | "outline" | "secondary"> = {
@@ -29,10 +30,11 @@ export default async function AuditsPage() {
     user.role === "administrator" || user.role === "pm_manager" || user.role === "vice_president";
 
   const supabase = await createClient();
-  const { data: cycles } = await supabase
-    .from("audit_cycles")
-    .select("*")
-    .order("period", { ascending: false });
+  const cyclesQuery = supabase.from("audit_cycles").select("*").order("period", { ascending: false });
+  // Senior Managers only see a cycle once leadership has activated it —
+  // "draft" cycles are still being configured and shouldn't be visible.
+  const { data: cycles } =
+    user.role === "senior_manager" ? await cyclesQuery.neq("status", "draft") : await cyclesQuery;
 
   const showCounts = user.role !== "senior_manager";
   const counts = new Map<
@@ -111,7 +113,7 @@ export default async function AuditsPage() {
                         </Link>
                       </TableCell>
                       <TableCell>{formatPeriod(cycle.period)}</TableCell>
-                      <TableCell>{new Date(cycle.submission_deadline).toLocaleString()}</TableCell>
+                      <TableCell>{formatIST(cycle.submission_deadline)}</TableCell>
                       <TableCell>
                         <Badge variant={STATUS_VARIANT[cycle.status]}>{cycle.status}</Badge>
                       </TableCell>

@@ -22,6 +22,7 @@ import { AUDIT_MODULE_LABELS, AUDIT_MODULE_LINKS, type AuditModuleKey } from "@/
 import { AuditResources } from "./audit-resources";
 import { FileLink } from "@/components/shared/file-link";
 import { uploadAuditFile, getAuditFileUrl } from "@/lib/storage";
+import { formatIST } from "@/lib/date";
 import type { Tables } from "@/lib/types/database.types";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -59,6 +60,9 @@ export function AuditSubmissionView({
   userId: string;
   cycleActive: boolean;
   cycleStartDate: string;
+  // The effective deadline for this specific person — already resolved
+  // server-side against any personal extension (lib/actions/audit-
+  // deadline-extensions.ts), not necessarily the cycle's raw default.
   submissionDeadline: string;
   moduleKeys: AuditModuleKey[];
   requirements: Tables<"audit_requirements">[];
@@ -94,8 +98,23 @@ export function AuditSubmissionView({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const now = Date.now();
-  const windowNotOpenYet = now < new Date(cycleStartDate).getTime();
-  const windowClosed = now > new Date(submissionDeadline).getTime();
+  const isCorrection = submissionStatus === "correction_required";
+
+  // A correction resubmission is governed by the correction window (once
+  // the initial result is released), not the cycle's regular start/
+  // deadline window — mirrors the server-side check in submitAuditSubmission.
+  const correctionNotReleased = isCorrection && !initialReleasedResult?.correction_window_end;
+  const correctionWindowNotOpenYet =
+    isCorrection && !!initialReleasedResult?.correction_window_start
+      ? now < new Date(initialReleasedResult.correction_window_start).getTime()
+      : false;
+  const correctionWindowClosed =
+    isCorrection && !!initialReleasedResult?.correction_window_end
+      ? now > new Date(initialReleasedResult.correction_window_end).getTime()
+      : false;
+
+  const windowNotOpenYet = !isCorrection && now < new Date(cycleStartDate).getTime();
+  const windowClosed = !isCorrection && now > new Date(submissionDeadline).getTime();
 
   const incompleteCount = moduleKeys.filter((key) => !completion[key] && !exemptModuleKeys.has(key)).length;
   const missingRequired = questions.filter((q) => {
@@ -105,7 +124,14 @@ export function AuditSubmissionView({
     return value === undefined || value === null || value === "";
   });
   const canSubmit =
-    cycleActive && !windowNotOpenYet && !windowClosed && incompleteCount === 0 && missingRequired.length === 0;
+    cycleActive &&
+    !windowNotOpenYet &&
+    !windowClosed &&
+    !correctionNotReleased &&
+    !correctionWindowNotOpenYet &&
+    !correctionWindowClosed &&
+    incompleteCount === 0 &&
+    missingRequired.length === 0;
 
   function setAnswer(questionId: string, value: unknown) {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
@@ -163,9 +189,8 @@ export function AuditSubmissionView({
               )}
               {initialReleasedResult.correction_window_end && (
                 <p className="mt-1 text-muted-foreground">
-                  You can make corrections until{" "}
-                  {new Date(initialReleasedResult.correction_window_end).toLocaleString()}. The final status will be
-                  released after review.
+                  You can make corrections until {formatIST(initialReleasedResult.correction_window_end)}. The
+                  final status will be released after review.
                 </p>
               )}
             </div>
@@ -243,12 +268,18 @@ export function AuditSubmissionView({
         {!canSubmit && cycleActive && (
           <p className="text-sm text-destructive">
             {windowNotOpenYet
-              ? `This cycle opens for submissions at ${new Date(cycleStartDate).toLocaleString()}.`
+              ? `This cycle opens for submissions at ${formatIST(cycleStartDate)}.`
               : windowClosed
-                ? `The submission deadline passed at ${new Date(submissionDeadline).toLocaleString()}.`
-                : incompleteCount > 0
-                  ? `${incompleteCount} module(s) still need to be completed.`
-                  : "Answer all required questions before submitting."}
+                ? `The submission deadline passed at ${formatIST(submissionDeadline)}.`
+                : correctionNotReleased
+                  ? "The initial result hasn't been released yet — corrections aren't open."
+                  : correctionWindowNotOpenYet
+                    ? `The correction window opens at ${formatIST(initialReleasedResult!.correction_window_start)}.`
+                    : correctionWindowClosed
+                      ? `The correction window closed at ${formatIST(initialReleasedResult!.correction_window_end)}.`
+                      : incompleteCount > 0
+                        ? `${incompleteCount} module(s) still need to be completed.`
+                        : "Answer all required questions before submitting."}
           </p>
         )}
         <Button onClick={handleSubmit} disabled={!canSubmit || isSubmitting}>

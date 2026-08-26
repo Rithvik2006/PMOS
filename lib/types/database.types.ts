@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.15"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -218,8 +218,6 @@ export type Database = {
       }
       audit_cycles: {
         Row: {
-          correction_window_end: string | null
-          correction_window_start: string | null
           created_at: string
           created_by: string | null
           description: string | null
@@ -233,8 +231,6 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
-          correction_window_end?: string | null
-          correction_window_start?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -248,8 +244,6 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          correction_window_end?: string | null
-          correction_window_start?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -272,6 +266,71 @@ export type Database = {
           },
           {
             foreignKeyName: "audit_cycles_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_deadline_extensions: {
+        Row: {
+          audit_cycle_id: string
+          created_at: string
+          created_by: string | null
+          extended_deadline: string
+          id: string
+          reason: string | null
+          team_leader_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          audit_cycle_id: string
+          created_at?: string
+          created_by?: string | null
+          extended_deadline: string
+          id?: string
+          reason?: string | null
+          team_leader_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          audit_cycle_id?: string
+          created_at?: string
+          created_by?: string | null
+          extended_deadline?: string
+          id?: string
+          reason?: string | null
+          team_leader_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_deadline_extensions_audit_cycle_id_fkey"
+            columns: ["audit_cycle_id"]
+            isOneToOne: false
+            referencedRelation: "audit_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_deadline_extensions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_deadline_extensions_team_leader_id_fkey"
+            columns: ["team_leader_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_deadline_extensions_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "users"

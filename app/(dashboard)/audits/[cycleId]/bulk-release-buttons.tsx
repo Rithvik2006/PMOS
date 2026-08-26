@@ -14,6 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { bulkReleaseInitialResults, bulkReleaseFinalResults } from "@/lib/actions/audit-finalize";
+import { istInputToISOString } from "@/lib/date";
 
 export function BulkReleaseButtons({
   cycleId,
@@ -34,8 +35,8 @@ export function BulkReleaseButtons({
     setIsPending(true);
     try {
       const { released } = await bulkReleaseInitialResults(cycleId, {
-        correction_window_start: windowStart,
-        correction_window_end: windowEnd,
+        correction_window_start: istInputToISOString(windowStart),
+        correction_window_end: istInputToISOString(windowEnd),
       });
       toast.success(`Released initial result to ${released} Team Leader(s)`);
       setOpen(false);
@@ -76,11 +77,11 @@ export function BulkReleaseButtons({
               correction window for all of them.
             </p>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Correction window opens</label>
+              <label className="text-sm font-medium">Correction window opens (IST)</label>
               <Input type="datetime-local" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Correction deadline</label>
+              <label className="text-sm font-medium">Correction deadline (IST)</label>
               <Input type="datetime-local" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} />
             </div>
             <DialogFooter>

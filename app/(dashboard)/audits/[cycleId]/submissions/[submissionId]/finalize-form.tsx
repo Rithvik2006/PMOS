@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { finalizeAuditResult } from "@/lib/actions/audit-finalize";
+import { formatIST } from "@/lib/date";
 import type { Tables } from "@/lib/types/database.types";
 
 // Finalizes the pass/fail decision for one submission. Releasing the final
@@ -65,7 +66,7 @@ export function FinalizeForm({
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
         Correction window {windowClosed ? "closed" : "is open"}
-        {windowEnd && ` at ${windowEnd.toLocaleString()}`}. Finalize now — the final status is released to all
+        {windowEnd && ` at ${formatIST(windowEnd.toISOString())}`}. Finalize now — the final status is released to all
         Team Leaders at once from the cycle page, any time during or after the window.
       </p>
       {result.final_result && (
