@@ -83,13 +83,15 @@ export type Database = {
       }
       attendance: {
         Row: {
+          agenda_image_url: string | null
           created_at: string
           created_by: string | null
           event_date: string
           event_name: string
-          file_url: string | null
           id: string
+          mom_url: string | null
           remarks: string | null
+          screenshot_urls: string[] | null
           status: Database["public"]["Enums"]["meeting_attendance_status_enum"]
           team_member_id: string | null
           updated_at: string
@@ -97,13 +99,15 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          agenda_image_url?: string | null
           created_at?: string
           created_by?: string | null
           event_date: string
           event_name: string
-          file_url?: string | null
           id?: string
+          mom_url?: string | null
           remarks?: string | null
+          screenshot_urls?: string[] | null
           status: Database["public"]["Enums"]["meeting_attendance_status_enum"]
           team_member_id?: string | null
           updated_at?: string
@@ -111,13 +115,15 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          agenda_image_url?: string | null
           created_at?: string
           created_by?: string | null
           event_date?: string
           event_name?: string
-          file_url?: string | null
           id?: string
+          mom_url?: string | null
           remarks?: string | null
+          screenshot_urls?: string[] | null
           status?: Database["public"]["Enums"]["meeting_attendance_status_enum"]
           team_member_id?: string | null
           updated_at?: string
