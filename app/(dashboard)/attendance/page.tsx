@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import { FileLink } from "@/components/shared/file-link";
 import { AttendanceDialog } from "./attendance-dialog";
+import { BulkAttendanceDialog, type AttendanceTeamGroup } from "./bulk-attendance-dialog";
 import { AttendanceFilters } from "./attendance-filters";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import {
@@ -23,7 +24,40 @@ import {
 import { isOrgManager } from "@/lib/auth/guards";
 import type { Tables } from "@/lib/types/database.types";
 
-type UnifiedRecord = { eventName: string; eventDate: string; status: string };
+type UnifiedRecord = {
+  eventName: string;
+  eventDate: string;
+  status: string;
+  remarks?: string | null;
+  agendaImageUrl?: string | null;
+  momUrl?: string | null;
+  screenshotUrls?: string[] | null;
+};
+
+// Read-only reference materials (agenda picture / MoM / screenshots) that
+// Admin/LCP/PM Manager/VP attached when recording the event — shown to the
+// Junior/Senior Manager it was recorded for, for their own reference.
+function ReferenceFiles({
+  agendaImageUrl,
+  momUrl,
+  screenshotUrls,
+}: {
+  agendaImageUrl?: string | null;
+  momUrl?: string | null;
+  screenshotUrls?: string[] | null;
+}) {
+  const hasAny = agendaImageUrl || momUrl || (screenshotUrls && screenshotUrls.length > 0);
+  if (!hasAny) return <span className="text-muted-foreground">—</span>;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {agendaImageUrl && <FileLink path={agendaImageUrl} label="Agenda" />}
+      {momUrl && <FileLink path={momUrl} label="MoM" />}
+      {(screenshotUrls ?? []).map((path, i) => (
+        <FileLink key={path} path={path} label={`Screenshot ${i + 1}`} />
+      ))}
+    </div>
+  );
+}
 
 const ATTENDANCE_STATUS_COLORS: Record<(typeof ATTENDANCE_STATUSES)[number], string> = {
   present: "var(--success)",
@@ -81,7 +115,15 @@ export default async function AttendancePage({
     const meetingById = new Map((engagementMeetings ?? []).map((m) => [m.id, m]));
 
     const records: UnifiedRecord[] = [
-      ...(ownRecords ?? []).map((r) => ({ eventName: r.event_name, eventDate: r.event_date, status: r.status })),
+      ...(ownRecords ?? []).map((r) => ({
+        eventName: r.event_name,
+        eventDate: r.event_date,
+        status: r.status,
+        remarks: r.remarks,
+        agendaImageUrl: r.agenda_image_url,
+        momUrl: r.mom_url,
+        screenshotUrls: r.screenshot_urls,
+      })),
       ...(engagementAttendance ?? []).map((a) => {
         const meeting = meetingById.get(a.engagement_meeting_id);
         return {
@@ -114,6 +156,8 @@ export default async function AttendancePage({
                     <TableHead>Event</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Remarks</TableHead>
+                    <TableHead>Reference Materials</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -125,6 +169,14 @@ export default async function AttendancePage({
                         <Badge variant={ATTENDANCE_STATUS_BADGE_VARIANT[r.status as keyof typeof ATTENDANCE_STATUS_BADGE_VARIANT]}>
                           {ATTENDANCE_STATUS_LABELS[r.status as keyof typeof ATTENDANCE_STATUS_LABELS]}
                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{r.remarks ?? "—"}</TableCell>
+                      <TableCell>
+                        <ReferenceFiles
+                          agendaImageUrl={r.agendaImageUrl}
+                          momUrl={r.momUrl}
+                          screenshotUrls={r.screenshotUrls}
+                        />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -236,6 +288,19 @@ export default async function AttendancePage({
   const smSubjects = (teams ?? [])
     .filter((t) => t.team_leader)
     .map((t) => ({ id: t.team_leader!.id, full_name: t.team_leader!.full_name, teamId: t.id }));
+  const teamGroups: AttendanceTeamGroup[] = (teams ?? [])
+    .filter((t) => t.team_leader)
+    .map((t) => ({
+      teamId: t.id,
+      departmentId: t.department_id,
+      teamLeaderId: t.team_leader!.id,
+      teamLeaderName: t.team_leader!.full_name,
+      members: (membersByTeam.get(t.id) ?? []).map((m) => ({ id: m.id, full_name: m.full_name })),
+    }));
+  // The dialog's department-scoped options need names for whichever
+  // departments this viewer can actually record for — org-wide managers get
+  // every active department, a department-scoped VP just their own.
+  const departmentOptions = isOrgWide ? (allDepartments ?? []) : user.departments.map((d) => ({ id: d.id, name: d.name }));
 
   const allRecords = [...recordsByMember.values(), ...recordsBySm.values()].flat();
   const statusCounts = new Map<string, number>();
@@ -248,7 +313,12 @@ export default async function AttendancePage({
           <h1 className="text-2xl font-semibold tracking-tight">Attendance</h1>
           <p className="text-muted-foreground">Attendance % counts Present and Late as attended</p>
         </div>
-        {canRecord && <AttendanceDialog jmSubjects={jmSubjects} smSubjects={smSubjects} />}
+        {canRecord && (
+          <div className="flex items-center gap-2">
+            <BulkAttendanceDialog teamGroups={teamGroups} departments={departmentOptions} />
+            <AttendanceDialog jmSubjects={jmSubjects} smSubjects={smSubjects} />
+          </div>
+        )}
       </div>
 
       {isOrgWide && (
@@ -292,7 +362,7 @@ export default async function AttendancePage({
                     <TableHead>Date</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Remarks</TableHead>
-                    <TableHead>File</TableHead>
+                    <TableHead>Reference Materials</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -306,7 +376,13 @@ export default async function AttendancePage({
                         </Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{r.remarks ?? "—"}</TableCell>
-                      <TableCell>{r.file_url ? <FileLink path={r.file_url} label="View" /> : "—"}</TableCell>
+                      <TableCell>
+                        <ReferenceFiles
+                          agendaImageUrl={r.agenda_image_url}
+                          momUrl={r.mom_url}
+                          screenshotUrls={r.screenshot_urls}
+                        />
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

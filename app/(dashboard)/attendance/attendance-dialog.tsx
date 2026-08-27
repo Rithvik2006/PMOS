@@ -37,7 +37,7 @@ import {
   ATTENDANCE_STATUS_LABELS,
 } from "@/lib/validation/attendance";
 import { createAttendance } from "@/lib/actions/attendance";
-import { uploadEngagementFile } from "@/lib/storage";
+import { SingleFileField, ScreenshotsField } from "./reference-files-fields";
 
 type Subject = { id: string; full_name: string; teamId: string };
 
@@ -49,8 +49,7 @@ export function AttendanceDialog({
   smSubjects: Subject[];
 }) {
   const [open, setOpen] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [filePath, setFilePath] = useState<string | null>(null);
+  const [screenshotPaths, setScreenshotPaths] = useState<string[]>([]);
   const router = useRouter();
   const form = useForm<AttendanceFormValues>({
     resolver: zodResolver(attendanceFormSchema),
@@ -62,34 +61,20 @@ export function AttendanceDialog({
       event_name: "",
       status: "present",
       remarks: "",
-      file_path: "",
+      agenda_image_path: "",
+      mom_path: "",
+      screenshot_paths: [],
     },
   });
 
   const subjectType = form.watch("subject_type");
   const options = subjectType === "jm" ? jmSubjects : smSubjects;
   const selectedId = subjectType === "jm" ? form.watch("team_member_id") : form.watch("user_id");
+  const teamId = options.find((o) => o.id === selectedId)?.teamId;
 
-  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const teamId = options.find((o) => o.id === selectedId)?.teamId;
-    if (!teamId) {
-      toast.error("Select who this record is for before attaching a file");
-      e.target.value = "";
-      return;
-    }
-    setIsUploading(true);
-    try {
-      const path = await uploadEngagementFile(teamId, file);
-      setFilePath(path);
-      form.setValue("file_path", path);
-      toast.success("File uploaded");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to upload file");
-    } finally {
-      setIsUploading(false);
-    }
+  function updateScreenshots(next: string[]) {
+    setScreenshotPaths(next);
+    form.setValue("screenshot_paths", next);
   }
 
   async function onSubmit(values: AttendanceFormValues) {
@@ -97,7 +82,7 @@ export function AttendanceDialog({
       await createAttendance(values);
       toast.success("Attendance recorded");
       setOpen(false);
-      setFilePath(null);
+      setScreenshotPaths([]);
       form.reset({
         subject_type: values.subject_type,
         team_member_id: undefined,
@@ -106,7 +91,9 @@ export function AttendanceDialog({
         event_name: "",
         status: "present",
         remarks: "",
-        file_path: "",
+        agenda_image_path: "",
+        mom_path: "",
+        screenshot_paths: [],
       });
       router.refresh();
     } catch (e) {
@@ -250,14 +237,42 @@ export function AttendanceDialog({
                 </FormItem>
               )}
             />
-            <div className="space-y-1.5">
-              <FormLabel>Evidence file / photo (optional)</FormLabel>
-              <Input type="file" onChange={handleFile} disabled={isUploading || !selectedId} />
-              {isUploading && <p className="text-muted-foreground text-xs">Uploading…</p>}
-              {!isUploading && filePath && (
-                <p className="text-xs text-success">Uploaded ✓</p>
+
+            <FormField
+              control={form.control}
+              name="agenda_image_path"
+              render={({ field }) => (
+                <SingleFileField
+                  label="Agenda picture (optional, for their reference)"
+                  teamId={teamId ?? ""}
+                  path={field.value ?? ""}
+                  disabled={!selectedId}
+                  accept="image/*"
+                  onUploaded={(path) => field.onChange(path)}
+                />
               )}
-            </div>
+            />
+            <FormField
+              control={form.control}
+              name="mom_path"
+              render={({ field }) => (
+                <SingleFileField
+                  label="Minutes of Meeting (optional, for their reference)"
+                  teamId={teamId ?? ""}
+                  path={field.value ?? ""}
+                  disabled={!selectedId}
+                  accept="application/pdf,image/*"
+                  onUploaded={(path) => field.onChange(path)}
+                />
+              )}
+            />
+            <ScreenshotsField
+              teamId={teamId ?? ""}
+              paths={screenshotPaths}
+              onChange={updateScreenshots}
+              disabled={!selectedId}
+            />
+
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Saving..." : "Record"}
