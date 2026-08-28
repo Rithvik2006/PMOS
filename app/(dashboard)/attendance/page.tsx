@@ -201,6 +201,14 @@ export default async function AttendancePage({
     ? await supabase.from("departments").select("id, name").eq("is_active", true).order("name")
     : { data: [] as { id: string; name: string }[] };
 
+  // PM Managers sit at the same tier as Senior Managers under People
+  // Management, so they're considered attendance subjects too — same
+  // org-wide-only scoping as allDepartments above (a department-scoped VP
+  // never manages PM Managers, same as they never see every department).
+  const { data: pmManagerUsers } = isOrgWide
+    ? await supabase.from("users").select("id, full_name").eq("role", "pm_manager").eq("is_active", true).order("full_name")
+    : { data: [] as { id: string; full_name: string }[] };
+
   const teamsQuery = supabase.from("teams").select("*, team_leader:users!teams_team_leader_id_fkey(id, full_name)");
   const { data: teams } =
     user.role === "senior_manager"
@@ -223,7 +231,11 @@ export default async function AttendancePage({
       : { data: [] as Tables<"team_members">[] };
 
   const memberIds = (members ?? []).map((m) => m.id);
-  const smUserIds = (teams ?? []).map((t) => t.team_leader?.id).filter((id): id is string => !!id);
+  const pmManagerIds = (pmManagerUsers ?? []).map((u) => u.id);
+  const smUserIds = [
+    ...(teams ?? []).map((t) => t.team_leader?.id).filter((id): id is string => !!id),
+    ...pmManagerIds,
+  ];
 
   const [{ data: jmRecords }, { data: smRecords }, { data: ownRecords }, { data: meetings }] = await Promise.all([
     memberIds.length > 0
@@ -232,7 +244,7 @@ export default async function AttendancePage({
     smUserIds.length > 0
       ? supabase.from("attendance").select("*").in("user_id", smUserIds).order("event_date", { ascending: false })
       : Promise.resolve({ data: [] as Tables<"attendance">[] }),
-    user.role === "senior_manager"
+    user.role === "senior_manager" || user.role === "pm_manager"
       ? supabase.from("attendance").select("*").eq("user_id", user.id).order("event_date", { ascending: false })
       : Promise.resolve({ data: [] as Tables<"attendance">[] }),
     teamIds.length > 0
@@ -285,9 +297,21 @@ export default async function AttendancePage({
   }
 
   const jmSubjects = (members ?? []).map((m) => ({ id: m.id, full_name: m.full_name, teamId: m.team_id }));
-  const smSubjects = (teams ?? [])
-    .filter((t) => t.team_leader)
-    .map((t) => ({ id: t.team_leader!.id, full_name: t.team_leader!.full_name, teamId: t.id }));
+  // PM Managers have no team of their own, so any team the viewer can
+  // record for works as their file-upload storage anchor — read access is
+  // granted by attendance-row linkage (see engagement_files_select RLS),
+  // not the folder itself.
+  const pmManagerAnchorTeamId = teams?.[0]?.id ?? "";
+  const smSubjects = [
+    ...(teams ?? [])
+      .filter((t) => t.team_leader)
+      .map((t) => ({ id: t.team_leader!.id, full_name: t.team_leader!.full_name, teamId: t.id })),
+    ...(pmManagerUsers ?? []).map((u) => ({
+      id: u.id,
+      full_name: `${u.full_name} (PM Manager)`,
+      teamId: pmManagerAnchorTeamId,
+    })),
+  ];
   const teamGroups: AttendanceTeamGroup[] = (teams ?? [])
     .filter((t) => t.team_leader)
     .map((t) => ({
@@ -315,7 +339,11 @@ export default async function AttendancePage({
         </div>
         {canRecord && (
           <div className="flex items-center gap-2">
-            <BulkAttendanceDialog teamGroups={teamGroups} departments={departmentOptions} />
+            <BulkAttendanceDialog
+              teamGroups={teamGroups}
+              departments={departmentOptions}
+              pmManagers={(pmManagerUsers ?? []).map((u) => ({ id: u.id, full_name: u.full_name }))}
+            />
             <AttendanceDialog jmSubjects={jmSubjects} smSubjects={smSubjects} />
           </div>
         )}
@@ -346,7 +374,7 @@ export default async function AttendancePage({
         </Card>
       )}
 
-      {user.role === "senior_manager" && (
+      {(user.role === "senior_manager" || user.role === "pm_manager") && (
         <Card>
           <CardHeader>
             <CardTitle>My Attendance</CardTitle>

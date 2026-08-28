@@ -35,6 +35,7 @@ export type AttendanceTeamGroup = {
 };
 
 type DepartmentOption = { id: string; name: string };
+type PmManagerOption = { id: string; full_name: string };
 type Status = (typeof ATTENDANCE_STATUSES)[number];
 type Scope = "team" | "department_sm" | "department_all" | "all_sm";
 type Person = { id: string; full_name: string; subject_type: "jm" | "sm" };
@@ -51,6 +52,7 @@ function personsForScope(
   teamId: string,
   departmentId: string,
   teamGroups: AttendanceTeamGroup[],
+  pmManagers: PmManagerOption[],
 ): Person[] {
   switch (scope) {
     case "team": {
@@ -73,7 +75,12 @@ function personsForScope(
           ...t.members.map((m) => ({ id: m.id, full_name: m.full_name, subject_type: "jm" as const })),
         ]);
     case "all_sm":
-      return teamGroups.map((t) => ({ id: t.teamLeaderId, full_name: t.teamLeaderName, subject_type: "sm" as const }));
+      // PM Managers sit at the same tier as Senior Managers under People
+      // Management, so they're folded into "all SMs" alongside team leaders.
+      return [
+        ...teamGroups.map((t) => ({ id: t.teamLeaderId, full_name: t.teamLeaderName, subject_type: "sm" as const })),
+        ...pmManagers.map((p) => ({ id: p.id, full_name: `${p.full_name} (PM Manager)`, subject_type: "sm" as const })),
+      ];
   }
 }
 
@@ -90,15 +97,17 @@ function initialState(persons: Person[]) {
 export function BulkAttendanceDialog({
   teamGroups,
   departments,
+  pmManagers,
 }: {
   teamGroups: AttendanceTeamGroup[];
   departments: DepartmentOption[];
+  pmManagers: PmManagerOption[];
 }) {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>("team");
   const [teamId, setTeamId] = useState(teamGroups[0]?.teamId ?? "");
   const [departmentId, setDepartmentId] = useState(departments[0]?.id ?? "");
-  const persons = personsForScope(scope, teamId, departmentId, teamGroups);
+  const persons = personsForScope(scope, teamId, departmentId, teamGroups, pmManagers);
   const [{ included, statuses }, setState] = useState(() => initialState(persons));
   const [eventDate, setEventDate] = useState(new Date().toISOString().slice(0, 10));
   const [eventName, setEventName] = useState("");
@@ -117,7 +126,7 @@ export function BulkAttendanceDialog({
     setScope(nextScope);
     setTeamId(nextTeamId);
     setDepartmentId(nextDeptId);
-    setState(initialState(personsForScope(nextScope, nextTeamId, nextDeptId, teamGroups)));
+    setState(initialState(personsForScope(nextScope, nextTeamId, nextDeptId, teamGroups, pmManagers)));
   }
 
   function toggleIncluded(id: string) {
@@ -166,7 +175,7 @@ export function BulkAttendanceDialog({
     }
   }
 
-  if (teamGroups.length === 0) return null;
+  if (teamGroups.length === 0 && pmManagers.length === 0) return null;
   const needsDepartment = scope === "department_sm" || scope === "department_all";
 
   return (
