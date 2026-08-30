@@ -225,15 +225,19 @@ export function CreateJmLoginDialog({ teamMemberId, fullName }: { teamMemberId: 
   });
 
   async function onSubmit(values: JmLoginFormValues) {
-    try {
-      await createJuniorManagerLogin(teamMemberId, values);
-      toast.success(`Login created for ${fullName}`);
-      setOpen(false);
-      form.reset();
-      router.refresh();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to create login");
+    // createJuniorManagerLogin returns { error } instead of throwing — a
+    // thrown error here gets masked by Next into an opaque digest error
+    // (see the action's own comment for why), so failures must be checked
+    // as a return value instead of caught from a rejected promise.
+    const result = await createJuniorManagerLogin(teamMemberId, values);
+    if ("error" in result) {
+      toast.error(result.error);
+      return;
     }
+    toast.success(`Login created for ${fullName}`);
+    setOpen(false);
+    form.reset();
+    router.refresh();
   }
 
   return (

@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser, isOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { teamMemberFormSchema, jmLoginFormSchema } from "@/lib/validation/team-member";
+import type { Tables } from "@/lib/types/database.types";
 
 async function getOwnTeamId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data, error } = await supabase
@@ -90,12 +91,29 @@ export async function updateTeamMember(id: string, values: unknown) {
   return data;
 }
 
+export type CreateJmLoginResult = { data: Tables<"users"> } | { error: string };
+
 // Creates a login for an existing Junior Manager (team_members row), scoped
 // so only the Senior Manager who owns that team (or an org manager) can
 // grant it. Uses the service-role client for the auth user + users insert,
 // same pattern as createUser() — the actor's own role check below is the
 // real gate, RLS on `users` would otherwise reject a senior_manager insert.
-export async function createJuniorManagerLogin(teamMemberId: string, values: unknown) {
+//
+// Returns a { error } result instead of throwing. This action calls
+// revalidatePath, which folds a fresh render of /sm/team into the action's
+// own response — and in this Next.js version, ANY thrown error here (even a
+// deliberate `throw new Error("friendly message")`) gets replaced by the
+// framework with an opaque, digest-only "Minified React error #441" on the
+// client, hiding the real message. Modeling failures as a return value
+// sidesteps that transport entirely — see the framework's own guidance in
+// node_modules/next/dist/docs/01-app/01-getting-started/10-error-handling.md
+// ("avoid using try/catch blocks and throw errors — model expected errors
+// as return values"). Confirmed by reproducing the exact masked error
+// locally against a production build before this change.
+export async function createJuniorManagerLogin(
+  teamMemberId: string,
+  values: unknown,
+): Promise<CreateJmLoginResult> {
   const actor = await requireUser();
   const parsed = jmLoginFormSchema.parse(values);
 
@@ -105,13 +123,13 @@ export async function createJuniorManagerLogin(teamMemberId: string, values: unk
     .select("*, team:teams(id, team_leader_id, department_id)")
     .eq("id", teamMemberId)
     .single();
-  if (memberError || !member) throw new Error("Junior Manager not found");
+  if (memberError || !member) return { error: "Junior Manager not found" };
 
   const isOwnTeam = actor.role === "senior_manager" && member.team?.team_leader_id === actor.id;
   if (!isOwnTeam && !isOrgManager(actor)) {
-    throw new Error("Only the Senior Manager of this team can create a Junior Manager login");
+    return { error: "Only the Senior Manager of this team can create a Junior Manager login" };
   }
-  if (!member.team) throw new Error("This Junior Manager has no team");
+  if (!member.team) return { error: "This Junior Manager has no team" };
 
   const admin = createAdminClient();
   const { data: existingLogin } = await admin
@@ -119,21 +137,28 @@ export async function createJuniorManagerLogin(teamMemberId: string, values: unk
     .select("id")
     .eq("team_member_id", teamMemberId)
     .maybeSingle();
-  if (existingLogin) throw new Error("This Junior Manager already has a login");
+  if (existingLogin) return { error: "This Junior Manager already has a login" };
 
-  const { data: created, error: createError } = await admin.auth.admin.createUser({
-    email: parsed.email,
-    password: parsed.password,
-    email_confirm: true,
-  });
-  if (createError || !created.user) {
-    throw new Error(createError?.message ?? "Failed to create login credentials");
+  let created: Awaited<ReturnType<typeof admin.auth.admin.createUser>>["data"];
+  try {
+    const { data, error: createError } = await admin.auth.admin.createUser({
+      email: parsed.email,
+      password: parsed.password,
+      email_confirm: true,
+    });
+    if (createError || !data.user) {
+      return { error: createError?.message ?? "Failed to create login credentials" };
+    }
+    created = data;
+  } catch (e) {
+    console.error("createJuniorManagerLogin: createUser failed unexpectedly:", e);
+    return { error: "Something went wrong creating this login. Please try again." };
   }
 
   const { data: newUser, error: insertError } = await admin
     .from("users")
     .insert({
-      id: created.user.id,
+      id: created.user!.id,
       email: parsed.email,
       full_name: member.full_name,
       role: "junior_manager",
@@ -145,8 +170,8 @@ export async function createJuniorManagerLogin(teamMemberId: string, values: unk
     .single();
 
   if (insertError) {
-    await admin.auth.admin.deleteUser(created.user.id);
-    throw new Error(insertError.message);
+    await admin.auth.admin.deleteUser(created.user!.id);
+    return { error: insertError.message };
   }
 
   await logActivity({
@@ -158,7 +183,7 @@ export async function createJuniorManagerLogin(teamMemberId: string, values: unk
   });
 
   revalidatePath("/sm/team");
-  return newUser;
+  return { data: newUser };
 }
 
 export async function setTeamMemberActive(id: string, isActive: boolean) {
