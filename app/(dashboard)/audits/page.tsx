@@ -14,12 +14,29 @@ import {
 } from "@/components/ui/table";
 import { formatPeriod } from "@/lib/period";
 import { formatIST } from "@/lib/date";
+import { resultBadgeVariant } from "@/lib/status-colors";
 import { CreateAuditCycleDialog } from "./audit-cycle-dialogs";
 
 const STATUS_VARIANT: Record<string, "success" | "outline" | "secondary"> = {
   draft: "outline",
   active: "success",
   closed: "secondary",
+};
+
+// Initial Status fallback for a Senior Manager's own row, before their
+// initial result has been reviewed and released to them — mirrors the same
+// fallback ladder used on the per-cycle Submissions table for org managers.
+const INITIAL_STATUS_LABEL: Record<string, string> = {
+  not_submitted: "Not submitted",
+  submitted: "Under review",
+  correction_required: "Correction required",
+  resubmitted: "Under review",
+};
+const INITIAL_STATUS_VARIANT: Record<string, "outline" | "warning" | "destructive"> = {
+  not_submitted: "outline",
+  submitted: "warning",
+  correction_required: "destructive",
+  resubmitted: "warning",
 };
 
 export default async function AuditsPage() {
@@ -37,6 +54,44 @@ export default async function AuditsPage() {
     user.role === "senior_manager" ? await cyclesQuery.neq("status", "draft") : await cyclesQuery;
 
   const showCounts = user.role !== "senior_manager";
+  const showOwnResults = user.role === "senior_manager";
+  const ownResultByCycle = new Map<
+    string,
+    {
+      submissionStatus: string;
+      initial_result: string | null;
+      initial_remarks: string | null;
+      initial_released_at: string | null;
+      final_result: string | null;
+      final_remarks: string | null;
+      is_released: boolean;
+    }
+  >();
+  if (showOwnResults && cycles && cycles.length > 0) {
+    const { data: ownSubmissions } = await supabase
+      .from("audit_submissions")
+      .select(
+        "audit_cycle_id, status, audit_results(initial_result, initial_remarks, initial_released_at, final_result, final_remarks, is_released)",
+      )
+      .eq("team_leader_id", user.id)
+      .in(
+        "audit_cycle_id",
+        cycles.map((c) => c.id),
+      );
+
+    for (const s of ownSubmissions ?? []) {
+      ownResultByCycle.set(s.audit_cycle_id, {
+        submissionStatus: s.status,
+        initial_result: s.audit_results?.initial_result ?? null,
+        initial_remarks: s.audit_results?.initial_remarks ?? null,
+        initial_released_at: s.audit_results?.initial_released_at ?? null,
+        final_result: s.audit_results?.final_result ?? null,
+        final_remarks: s.audit_results?.final_remarks ?? null,
+        is_released: s.audit_results?.is_released ?? false,
+      });
+    }
+  }
+
   const counts = new Map<
     string,
     { totalTeams: number; submitted: number; pass: number; fail: number }
@@ -100,11 +155,23 @@ export default async function AuditsPage() {
                       <TableHead>Fail</TableHead>
                     </>
                   )}
+                  {showOwnResults && (
+                    <>
+                      <TableHead>Initial Status</TableHead>
+                      <TableHead>Initial Reason</TableHead>
+                      <TableHead>Final Status</TableHead>
+                      <TableHead>Final Reason</TableHead>
+                    </>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {cycles.map((cycle) => {
                   const c = counts.get(cycle.id);
+                  const own = ownResultByCycle.get(cycle.id);
+                  const ownSubmissionStatus = own?.submissionStatus ?? "not_submitted";
+                  const ownInitialReleased = !!(own?.initial_result && own.initial_released_at);
+                  const ownFinalReleased = !!(own?.final_result && own.is_released);
                   return (
                     <TableRow key={cycle.id}>
                       <TableCell className="font-medium">
@@ -124,6 +191,32 @@ export default async function AuditsPage() {
                           </TableCell>
                           <TableCell className="text-success font-medium">{c.pass}</TableCell>
                           <TableCell className="text-destructive font-medium">{c.fail}</TableCell>
+                        </>
+                      )}
+                      {showOwnResults && (
+                        <>
+                          <TableCell>
+                            {ownInitialReleased ? (
+                              <Badge variant={resultBadgeVariant(own!.initial_result)}>{own!.initial_result}</Badge>
+                            ) : (
+                              <Badge variant={INITIAL_STATUS_VARIANT[ownSubmissionStatus]}>
+                                {INITIAL_STATUS_LABEL[ownSubmissionStatus]}
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                            {(ownInitialReleased && own?.initial_remarks) || "—"}
+                          </TableCell>
+                          <TableCell>
+                            {ownFinalReleased ? (
+                              <Badge variant={resultBadgeVariant(own!.final_result)}>{own!.final_result}</Badge>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                            {(ownFinalReleased && own?.final_remarks) || "—"}
+                          </TableCell>
                         </>
                       )}
                     </TableRow>
