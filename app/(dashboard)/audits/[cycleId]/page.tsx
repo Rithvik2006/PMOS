@@ -38,6 +38,24 @@ const STATUS_VARIANT: Record<string, "success" | "outline" | "secondary"> = {
   closed: "secondary",
 };
 
+// Initial Status column on the Submissions table: once an org manager has
+// reviewed and set initial_result, that (Pass/Fail) always wins — these two
+// maps are only the fallback for a submission still awaiting that first
+// review, folding the raw submission status into the same "Initial Status"
+// column the request asked for (Submitted / Under review, alongside Pass/Fail).
+const INITIAL_STATUS_LABEL: Record<string, string> = {
+  not_submitted: "Not submitted",
+  submitted: "Under review",
+  correction_required: "Correction required",
+  resubmitted: "Under review",
+};
+const INITIAL_STATUS_VARIANT: Record<string, "outline" | "warning" | "destructive"> = {
+  not_submitted: "outline",
+  submitted: "warning",
+  correction_required: "destructive",
+  resubmitted: "warning",
+};
+
 export default async function AuditCycleConfigurePage({
   params,
 }: {
@@ -195,7 +213,7 @@ export default async function AuditCycleConfigurePage({
       supabase
         .from("audit_submissions")
         .select(
-          "id, team_leader_id, status, audit_results(initial_result, final_result, initial_released_at, is_released)",
+          "id, team_leader_id, status, audit_results(initial_result, initial_remarks, final_result, final_remarks, initial_released_at, is_released)",
         )
         .eq("audit_cycle_id", cycleId),
     ]);
@@ -256,8 +274,10 @@ export default async function AuditCycleConfigurePage({
                 <TableRow>
                   <TableHead>Team Leader</TableHead>
                   <TableHead>Department</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Result</TableHead>
+                  <TableHead>Initial Status</TableHead>
+                  <TableHead>Initial Reason</TableHead>
+                  <TableHead>Final Status</TableHead>
+                  <TableHead>Final Reason</TableHead>
                   {canReview && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
@@ -266,21 +286,32 @@ export default async function AuditCycleConfigurePage({
                   const submission = submissionByLeader.get(team.team_leader_id);
                   const result = submission?.audit_results;
                   const teamDeadlinePassed = Date.now() > new Date(effectiveDeadlineFor(team.team_leader_id)).getTime();
+                  const submissionStatus = submission?.status ?? "not_submitted";
                   return (
                     <TableRow key={team.id}>
                       <TableCell className="font-medium">{team.team_leader?.full_name}</TableCell>
                       <TableCell>{team.department?.name}</TableCell>
                       <TableCell>
-                        <Badge variant="outline">{submission?.status ?? "not_submitted"}</Badge>
+                        {result?.initial_result ? (
+                          <Badge variant={resultBadgeVariant(result.initial_result)}>{result.initial_result}</Badge>
+                        ) : (
+                          <Badge variant={INITIAL_STATUS_VARIANT[submissionStatus]}>
+                            {INITIAL_STATUS_LABEL[submissionStatus]}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                        {result?.initial_remarks || "—"}
                       </TableCell>
                       <TableCell>
-                        {result?.final_result || result?.initial_result ? (
-                          <Badge variant={resultBadgeVariant(result?.final_result ?? result?.initial_result)}>
-                            {result?.final_result ?? result?.initial_result}
-                          </Badge>
+                        {result?.final_result ? (
+                          <Badge variant={resultBadgeVariant(result.final_result)}>{result.final_result}</Badge>
                         ) : (
-                          "—"
+                          <span className="text-muted-foreground">—</span>
                         )}
+                      </TableCell>
+                      <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                        {result?.final_remarks || "—"}
                       </TableCell>
                       {canReview && (
                         <TableCell className="text-right">
