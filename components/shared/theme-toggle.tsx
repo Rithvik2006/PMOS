@@ -16,6 +16,7 @@ import {
   Gem,
   Box,
   SquareTerminal,
+  Crown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +40,7 @@ const OPTIONS = [
   { value: "rose-quartz", label: "Roohafza", icon: Gem },
   { value: "minecraft", label: "Minecraft", icon: Box },
   { value: "terminal", label: "Terminal", icon: SquareTerminal },
+  { value: "kirik-party", label: "Kirik Party", icon: Crown },
 ] as const;
 
 export function ThemeToggle() {

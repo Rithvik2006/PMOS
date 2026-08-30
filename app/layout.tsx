@@ -45,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             "rose-quartz",
             "minecraft",
             "terminal",
+            "kirik-party",
           ]}
         >
           {children}
