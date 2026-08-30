@@ -98,7 +98,12 @@ export function AuditSubmissionView({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const now = Date.now();
-  const isCorrection = submissionStatus === "correction_required";
+  // "resubmitted" is still mid-correction — the SM resubmitted once but the
+  // reviewer hasn't re-reviewed it yet, so the correction window (not the
+  // long-past normal deadline) should keep governing further resubmissions
+  // until it closes or the reviewer acts again (which flips this back to
+  // "correction_required" on a second fail, or clears it on a pass).
+  const isCorrection = submissionStatus === "correction_required" || submissionStatus === "resubmitted";
 
   // A correction resubmission is governed by the correction window (once
   // the initial result is released), not the cycle's regular start/

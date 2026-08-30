@@ -38,7 +38,11 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
   // A correction resubmission is governed by the correction window (opened
   // per-submission by releasing the initial result), not the cycle's
   // regular start/deadline window — those two windows are independent.
-  if (existing?.status === "correction_required") {
+  // "resubmitted" still counts: the SM already resubmitted once but hasn't
+  // been re-reviewed yet, so further resubmissions before the reviewer acts
+  // again should still be governed by the same correction window, not the
+  // (by then likely already past) normal deadline.
+  if (existing?.status === "correction_required" || existing?.status === "resubmitted") {
     const { data: result } = await supabase
       .from("audit_results")
       .select("initial_released_at, correction_window_start, correction_window_end")
@@ -103,7 +107,11 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
   let submissionId: string;
   if (existing) {
     submissionId = existing.id;
-    const nextStatus = existing.status === "correction_required" ? "resubmitted" : "submitted";
+    // Stay "resubmitted" if it already was — a second resubmission within
+    // the same still-open correction window (before the reviewer has acted
+    // again) shouldn't revert to "submitted" and drop out of correction mode.
+    const nextStatus =
+      existing.status === "correction_required" || existing.status === "resubmitted" ? "resubmitted" : "submitted";
     const { error } = await supabase
       .from("audit_submissions")
       .update({ status: nextStatus })
