@@ -103,7 +103,15 @@ export function AuditSubmissionView({
   // long-past normal deadline) should keep governing further resubmissions
   // until it closes or the reviewer acts again (which flips this back to
   // "correction_required" on a second fail, or clears it on a pass).
-  const isCorrection = submissionStatus === "correction_required" || submissionStatus === "resubmitted";
+  // A manager who used "Fail (no submission)" (non-immediate) leaves the
+  // submission's status as "not_submitted" forever — that action never sets
+  // "correction_required" — so once that initial fail is released (opening
+  // a correction window), a submission is still in correction mode without
+  // the status enum ever reflecting it. Detect that from the result itself.
+  const isCorrection =
+    submissionStatus === "correction_required" ||
+    submissionStatus === "resubmitted" ||
+    (submissionStatus === "not_submitted" && initialReleasedResult?.initial_result === "fail");
 
   // A correction resubmission is governed by the correction window (once
   // the initial result is released), not the cycle's regular start/
