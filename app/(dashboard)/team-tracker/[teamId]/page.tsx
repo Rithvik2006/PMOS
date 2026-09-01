@@ -49,6 +49,36 @@ function attendedBadgeVariant(present: number, total: number): "success" | "warn
   return "destructive";
 }
 
+// Prev/Next month controls, reused on every card whose data is scoped to
+// `period` (Team Dashboard, Performance, Engagement) so each can be browsed
+// independently instead of only the summary row switching months.
+function PeriodNav({ teamId, period }: { teamId: string; period: string }) {
+  const isCurrentPeriod = period === currentPeriod();
+  return (
+    <div className="flex items-center gap-1">
+      <Link
+        href={`/team-tracker/${teamId}?period=${shiftPeriod(period, -1)}`}
+        className="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md"
+        aria-label="Previous month"
+      >
+        <ChevronLeft className="size-4" />
+      </Link>
+      {!isCurrentPeriod && (
+        <Link href={`/team-tracker/${teamId}`} className="text-primary text-xs hover:underline">
+          Today
+        </Link>
+      )}
+      <Link
+        href={`/team-tracker/${teamId}?period=${shiftPeriod(period, 1)}`}
+        className="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md"
+        aria-label="Next month"
+      >
+        <ChevronRight className="size-4" />
+      </Link>
+    </div>
+  );
+}
+
 export default async function TeamTrackerDetailPage({
   params,
   searchParams,
@@ -81,7 +111,6 @@ export default async function TeamTrackerDetailPage({
   // everything blank until fresh data exists, with no way to look back at
   // last month's. periodParam lets Prev/Next page between months instead.
   const period = /^\d{4}-\d{2}-01$/.test(periodParam ?? "") ? periodParam! : currentPeriod();
-  const isCurrentPeriod = period === currentPeriod();
   const weeks = weeksInMonth(period);
 
   const [{ data: members }, { data: building }] = await Promise.all([
@@ -153,11 +182,15 @@ export default async function TeamTrackerDetailPage({
     tasksByMemberWeek.set(key, list);
   }
 
-  // Engagement detail
+  // Engagement detail — scoped to the same period as everything else above,
+  // so switching months actually changes which meetings show instead of
+  // always dumping the team's entire history in one unbroken list.
   const { data: meetings } = await supabase
     .from("engagement_meetings")
     .select("*")
     .eq("team_id", teamId)
+    .gte("meeting_date", period)
+    .lt("meeting_date", shiftPeriod(period, 1))
     .order("meeting_date", { ascending: false });
   const meetingIds = (meetings ?? []).map((m) => m.id);
   const [{ data: attendance }, { data: screenshots }] = await Promise.all([
@@ -194,27 +227,7 @@ export default async function TeamTrackerDetailPage({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Team Dashboard — {formatPeriod(period)}</CardTitle>
-          <div className="flex items-center gap-1">
-            <Link
-              href={`/team-tracker/${teamId}?period=${shiftPeriod(period, -1)}`}
-              className="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md"
-              aria-label="Previous month"
-            >
-              <ChevronLeft className="size-4" />
-            </Link>
-            {!isCurrentPeriod && (
-              <Link href={`/team-tracker/${teamId}`} className="text-primary text-xs hover:underline">
-                Today
-              </Link>
-            )}
-            <Link
-              href={`/team-tracker/${teamId}?period=${shiftPeriod(period, 1)}`}
-              className="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md"
-              aria-label="Next month"
-            >
-              <ChevronRight className="size-4" />
-            </Link>
-          </div>
+          <PeriodNav teamId={teamId} period={period} />
         </CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -330,8 +343,9 @@ export default async function TeamTrackerDetailPage({
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Performance — {formatPeriod(period)}</CardTitle>
+          <PeriodNav teamId={teamId} period={period} />
         </CardHeader>
         <CardContent className="space-y-6">
           {!parameters || parameters.length === 0 ? (
@@ -406,12 +420,15 @@ export default async function TeamTrackerDetailPage({
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Engagement</CardTitle>
-          <AddMeetingDialog teamId={teamId} members={(members ?? []).map((m) => ({ id: m.id, full_name: m.full_name }))} />
+          <CardTitle>Engagement — {formatPeriod(period)}</CardTitle>
+          <div className="flex items-center gap-2">
+            <PeriodNav teamId={teamId} period={period} />
+            <AddMeetingDialog teamId={teamId} members={(members ?? []).map((m) => ({ id: m.id, full_name: m.full_name }))} />
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {!meetings || meetings.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No engagement records yet.</p>
+            <p className="text-muted-foreground text-sm">No engagement records for {formatPeriod(period)}.</p>
           ) : (
             meetings.map((meeting) => {
               const meetingAttendance = attendanceByMeeting.get(meeting.id) ?? [];
