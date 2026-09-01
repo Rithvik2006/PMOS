@@ -12,7 +12,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { currentPeriod, formatPeriod } from "@/lib/period";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { currentPeriod, formatPeriod, shiftPeriod } from "@/lib/period";
 import { weeksInMonth, formatWeekLabel } from "@/lib/week";
 import { computeTeamMetrics } from "@/lib/team-metrics";
 import { FileLink } from "@/components/shared/file-link";
@@ -49,10 +51,13 @@ function attendedBadgeVariant(present: number, total: number): "success" | "warn
 
 export default async function TeamTrackerDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ teamId: string }>;
+  searchParams: Promise<{ period?: string }>;
 }) {
   const { teamId } = await params;
+  const { period: periodParam } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role === "senior_manager") redirect("/dashboard");
@@ -70,7 +75,13 @@ export default async function TeamTrackerDetailPage({
 
   if (!team) notFound();
 
-  const period = currentPeriod();
+  // Defaults to the current month, but every metric below (performance,
+  // weekly tasks, engagement) is month-scoped data an SM records live — a
+  // viewer opening this right after a month rolls over would otherwise see
+  // everything blank until fresh data exists, with no way to look back at
+  // last month's. periodParam lets Prev/Next page between months instead.
+  const period = /^\d{4}-\d{2}-01$/.test(periodParam ?? "") ? periodParam! : currentPeriod();
+  const isCurrentPeriod = period === currentPeriod();
   const weeks = weeksInMonth(period);
 
   const [{ data: members }, { data: building }] = await Promise.all([
@@ -181,8 +192,29 @@ export default async function TeamTrackerDetailPage({
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Team Dashboard — {formatPeriod(period)}</CardTitle>
+          <div className="flex items-center gap-1">
+            <Link
+              href={`/team-tracker/${teamId}?period=${shiftPeriod(period, -1)}`}
+              className="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md"
+              aria-label="Previous month"
+            >
+              <ChevronLeft className="size-4" />
+            </Link>
+            {!isCurrentPeriod && (
+              <Link href={`/team-tracker/${teamId}`} className="text-primary text-xs hover:underline">
+                Today
+              </Link>
+            )}
+            <Link
+              href={`/team-tracker/${teamId}?period=${shiftPeriod(period, 1)}`}
+              className="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md"
+              aria-label="Next month"
+            >
+              <ChevronRight className="size-4" />
+            </Link>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
