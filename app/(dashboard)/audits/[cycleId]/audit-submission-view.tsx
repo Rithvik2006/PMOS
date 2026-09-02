@@ -51,6 +51,7 @@ export function AuditSubmissionView({
   questions,
   resources,
   exemptions,
+  isCycleRelaxed,
   submissionStatus,
   initialAnswers,
   releasedResult,
@@ -70,6 +71,10 @@ export function AuditSubmissionView({
   questions: Tables<"audit_questions">[];
   resources: Tables<"audit_cycle_resources">[];
   exemptions: Tables<"audit_exemptions">[];
+  // Relaxed from the entire cycle (see isCycleExemption) — the checklist,
+  // resources and questions still show for reference, but no submission is
+  // required or possible and there's never a pass/fail.
+  isCycleRelaxed: boolean;
   submissionStatus: string;
   initialAnswers: Record<string, unknown>;
   releasedResult: { final_result: string | null; final_remarks: string | null } | null;
@@ -137,6 +142,7 @@ export function AuditSubmissionView({
     return value === undefined || value === null || value === "";
   });
   const canSubmit =
+    !isCycleRelaxed &&
     cycleActive &&
     !windowNotOpenYet &&
     !windowClosed &&
@@ -165,6 +171,15 @@ export function AuditSubmissionView({
 
   return (
     <div className="space-y-6">
+      {isCycleRelaxed && (
+        <Card className="border-secondary-foreground/20 bg-secondary/50">
+          <CardContent className="p-4 text-sm">
+            <span className="font-medium">Relaxed from this entire audit cycle.</span> No submission is needed and
+            you won&apos;t receive a pass/fail for it — everything below is shown for your reference only.
+          </CardContent>
+        </Card>
+      )}
+
       <AuditResources cycleId={cycleId} resources={resources} canManage={false} />
 
       <Card>
@@ -277,28 +292,30 @@ export function AuditSubmissionView({
         </Card>
       )}
 
-      <div className="space-y-2">
-        {!canSubmit && cycleActive && (
-          <p className="text-sm text-destructive">
-            {windowNotOpenYet
-              ? `This cycle opens for submissions at ${formatIST(cycleStartDate)}.`
-              : windowClosed
-                ? `The submission deadline passed at ${formatIST(submissionDeadline)}.`
-                : correctionNotReleased
-                  ? "The initial result hasn't been released yet — corrections aren't open."
-                  : correctionWindowNotOpenYet
-                    ? `The correction window opens at ${formatIST(initialReleasedResult!.correction_window_start)}.`
-                    : correctionWindowClosed
-                      ? `The correction window closed at ${formatIST(initialReleasedResult!.correction_window_end)}.`
-                      : incompleteCount > 0
-                        ? `${incompleteCount} module(s) still need to be completed.`
-                        : "Answer all required questions before submitting."}
-          </p>
-        )}
-        <Button onClick={handleSubmit} disabled={!canSubmit || isSubmitting}>
-          {isSubmitting ? "Submitting..." : "Submit audit"}
-        </Button>
-      </div>
+      {!isCycleRelaxed && (
+        <div className="space-y-2">
+          {!canSubmit && cycleActive && (
+            <p className="text-sm text-destructive">
+              {windowNotOpenYet
+                ? `This cycle opens for submissions at ${formatIST(cycleStartDate)}.`
+                : windowClosed
+                  ? `The submission deadline passed at ${formatIST(submissionDeadline)}.`
+                  : correctionNotReleased
+                    ? "The initial result hasn't been released yet — corrections aren't open."
+                    : correctionWindowNotOpenYet
+                      ? `The correction window opens at ${formatIST(initialReleasedResult!.correction_window_start)}.`
+                      : correctionWindowClosed
+                        ? `The correction window closed at ${formatIST(initialReleasedResult!.correction_window_end)}.`
+                        : incompleteCount > 0
+                          ? `${incompleteCount} module(s) still need to be completed.`
+                          : "Answer all required questions before submitting."}
+            </p>
+          )}
+          <Button onClick={handleSubmit} disabled={!canSubmit || isSubmitting}>
+            {isSubmitting ? "Submitting..." : "Submit audit"}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

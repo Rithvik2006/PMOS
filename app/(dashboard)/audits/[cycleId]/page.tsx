@@ -135,18 +135,9 @@ export default async function AuditCycleConfigurePage({
   }
 
   let submissionSection = null;
-  if (user.role === "senior_manager" && hasCycleExemption(exemptionsByTeamLeader.get(user.id) ?? [])) {
-    submissionSection = (
-      <Card>
-        <CardContent className="p-6">
-          <p className="text-sm text-muted-foreground">
-            You&apos;ve been relaxed from this audit cycle — no submission is needed and you won&apos;t receive a
-            pass/fail for it.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  } else if (user.role === "senior_manager") {
+  if (user.role === "senior_manager") {
+    const myExemptions = exemptionsByTeamLeader.get(user.id) ?? [];
+    const isCycleRelaxed = hasCycleExemption(myExemptions);
     const [completion, { data: submission }] = await Promise.all([
       getModuleCompletionMap(supabase, moduleKeys, user.id, cycle.period),
       supabase
@@ -182,8 +173,6 @@ export default async function AuditCycleConfigurePage({
           }
         : null;
 
-    const myExemptions = exemptionsByTeamLeader.get(user.id) ?? [];
-
     submissionSection = (
       <AuditSubmissionView
         cycleId={cycle.id}
@@ -197,6 +186,7 @@ export default async function AuditCycleConfigurePage({
         questions={questions ?? []}
         resources={resources ?? []}
         exemptions={myExemptions}
+        isCycleRelaxed={isCycleRelaxed}
         submissionStatus={submission?.status ?? "not_submitted"}
         initialAnswers={initialAnswers as Record<string, unknown>}
         releasedResult={releasedResult}
