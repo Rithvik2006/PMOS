@@ -29,7 +29,7 @@ import { getModuleCompletionMap } from "@/lib/audit-completion";
 import { resultBadgeVariant } from "@/lib/status-colors";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import { formatIST } from "@/lib/date";
-import type { AuditModuleKey } from "@/lib/audit-modules";
+import { hasCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
 import type { Json, Tables } from "@/lib/types/database.types";
 
 const STATUS_VARIANT: Record<string, "success" | "outline" | "secondary"> = {
@@ -135,7 +135,18 @@ export default async function AuditCycleConfigurePage({
   }
 
   let submissionSection = null;
-  if (user.role === "senior_manager") {
+  if (user.role === "senior_manager" && hasCycleExemption(exemptionsByTeamLeader.get(user.id) ?? [])) {
+    submissionSection = (
+      <Card>
+        <CardContent className="p-6">
+          <p className="text-sm text-muted-foreground">
+            You&apos;ve been relaxed from this audit cycle — no submission is needed and you won&apos;t receive a
+            pass/fail for it.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  } else if (user.role === "senior_manager") {
     const [completion, { data: submission }] = await Promise.all([
       getModuleCompletionMap(supabase, moduleKeys, user.id, cycle.period),
       supabase
@@ -219,17 +230,23 @@ export default async function AuditCycleConfigurePage({
     ]);
 
     const submissionByLeader = new Map((submissions ?? []).map((s) => [s.team_leader_id, s]));
-    const eligibleInitialCount = (submissions ?? []).filter(
+    // Cycle-relaxed team leaders never get a pass/fail — exclude them from
+    // every count below (bulk-release eligibility, the pass/fail/pending
+    // chart) the same way they're excluded from the table's status columns.
+    const nonExemptSubmissions = (submissions ?? []).filter(
+      (s) => !hasCycleExemption(exemptionsByTeamLeader.get(s.team_leader_id) ?? []),
+    );
+    const eligibleInitialCount = nonExemptSubmissions.filter(
       (s) => s.audit_results?.initial_result && !s.audit_results.initial_released_at,
     ).length;
-    const eligibleFinalCount = (submissions ?? []).filter(
+    const eligibleFinalCount = nonExemptSubmissions.filter(
       (s) => s.audit_results?.final_result && !s.audit_results.is_released,
     ).length;
 
     let cyclePass = 0;
     let cycleFail = 0;
     let cyclePending = 0;
-    for (const s of submissions ?? []) {
+    for (const s of nonExemptSubmissions) {
       const result = s.audit_results?.final_result ?? s.audit_results?.initial_result;
       if (result === "pass") cyclePass += 1;
       else if (result === "fail") cycleFail += 1;
@@ -287,52 +304,64 @@ export default async function AuditCycleConfigurePage({
                   const result = submission?.audit_results;
                   const teamDeadlinePassed = Date.now() > new Date(effectiveDeadlineFor(team.team_leader_id)).getTime();
                   const submissionStatus = submission?.status ?? "not_submitted";
+                  const teamExemptions = exemptionsByTeamLeader.get(team.team_leader_id) ?? [];
+                  const isRelaxed = hasCycleExemption(teamExemptions);
                   return (
                     <TableRow key={team.id}>
                       <TableCell className="font-medium">{team.team_leader?.full_name}</TableCell>
                       <TableCell>{team.department?.name}</TableCell>
-                      <TableCell>
-                        {result?.initial_result ? (
-                          <Badge variant={resultBadgeVariant(result.initial_result)}>{result.initial_result}</Badge>
-                        ) : (
-                          <Badge variant={INITIAL_STATUS_VARIANT[submissionStatus]}>
-                            {INITIAL_STATUS_LABEL[submissionStatus]}
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-[220px] text-sm text-muted-foreground">
-                        {result?.initial_remarks || "—"}
-                      </TableCell>
-                      <TableCell>
-                        {result?.final_result ? (
-                          <Badge variant={resultBadgeVariant(result.final_result)}>{result.final_result}</Badge>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-[220px] text-sm text-muted-foreground">
-                        {result?.final_remarks || "—"}
-                      </TableCell>
+                      {isRelaxed ? (
+                        <TableCell colSpan={4} className="text-muted-foreground text-sm">
+                          <Badge variant="secondary">Relaxed</Badge> Not required to submit — no pass/fail for this
+                          cycle.
+                        </TableCell>
+                      ) : (
+                        <>
+                          <TableCell>
+                            {result?.initial_result ? (
+                              <Badge variant={resultBadgeVariant(result.initial_result)}>{result.initial_result}</Badge>
+                            ) : (
+                              <Badge variant={INITIAL_STATUS_VARIANT[submissionStatus]}>
+                                {INITIAL_STATUS_LABEL[submissionStatus]}
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                            {result?.initial_remarks || "—"}
+                          </TableCell>
+                          <TableCell>
+                            {result?.final_result ? (
+                              <Badge variant={resultBadgeVariant(result.final_result)}>{result.final_result}</Badge>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                            {result?.final_remarks || "—"}
+                          </TableCell>
+                        </>
+                      )}
                       {canReview && (
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-2">
-                            {submission ? (
-                              <Link
-                                href={`/audits/${cycleId}/submissions/${submission.id}`}
-                                className="text-primary hover:underline"
-                              >
-                                Review
-                              </Link>
-                            ) : (
-                              teamDeadlinePassed && (
-                                <FailNoSubmissionDialog
-                                  cycleId={cycleId}
-                                  teamLeaderId={team.team_leader_id}
-                                  teamLeaderName={team.team_leader?.full_name ?? "this Team Leader"}
-                                />
-                              )
-                            )}
-                            {!submission && (
+                            {!isRelaxed &&
+                              (submission ? (
+                                <Link
+                                  href={`/audits/${cycleId}/submissions/${submission.id}`}
+                                  className="text-primary hover:underline"
+                                >
+                                  Review
+                                </Link>
+                              ) : (
+                                teamDeadlinePassed && (
+                                  <FailNoSubmissionDialog
+                                    cycleId={cycleId}
+                                    teamLeaderId={team.team_leader_id}
+                                    teamLeaderName={team.team_leader?.full_name ?? "this Team Leader"}
+                                  />
+                                )
+                              ))}
+                            {!isRelaxed && !submission && (
                               <ExtendDeadlineDialog
                                 cycleId={cycleId}
                                 teamLeaderId={team.team_leader_id}
@@ -347,7 +376,7 @@ export default async function AuditCycleConfigurePage({
                               teamLeaderName={team.team_leader?.full_name ?? "this Team Leader"}
                               moduleKeys={moduleKeys}
                               questions={questions ?? []}
-                              existingExemptions={exemptionsByTeamLeader.get(team.team_leader_id) ?? []}
+                              existingExemptions={teamExemptions}
                             />
                           </div>
                         </TableCell>

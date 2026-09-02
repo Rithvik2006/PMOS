@@ -1,6 +1,17 @@
 // Shared client+server constants for the audit checklist. The actual
 // live-data completion check (which needs server-only DB access) lives in
 // lib/audit-completion.ts.
+
+// An audit_exemptions row with both module_key and question_id null means
+// "relaxed from this entire audit cycle" — no submission, no pass/fail, not
+// counted anywhere — rather than just one module or question being waived.
+export function isCycleExemption(e: { module_key: string | null; question_id: string | null }): boolean {
+  return e.module_key === null && e.question_id === null;
+}
+
+export function hasCycleExemption(exemptions: { module_key: string | null; question_id: string | null }[]): boolean {
+  return exemptions.some(isCycleExemption);
+}
 export const AUDIT_MODULE_KEYS = [
   "personal_details",
   "personal_pdp",

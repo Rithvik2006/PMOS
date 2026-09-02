@@ -79,8 +79,10 @@ export const AUDIT_QUESTION_TYPE_LABELS: Record<z.infer<typeof auditQuestionType
 
 export const QUESTION_TYPES_WITH_OPTIONS = new Set(["dropdown", "multiple_choice", "checkbox"]);
 
-// Exactly one of module_key/question_id is set per row — enforced by a DB
-// check constraint too, this just mirrors it client-side.
+// At most one of module_key/question_id is set per row — enforced by a DB
+// check constraint too, this just mirrors it client-side. Both null means a
+// whole-cycle exemption (see isCycleExemption in lib/audit-modules.ts): the
+// person is relaxed from this entire audit, not just one module or question.
 export const auditExemptionFormSchema = z
   .object({
     audit_cycle_id: z.string().uuid(),
@@ -89,8 +91,8 @@ export const auditExemptionFormSchema = z
     question_id: z.string().uuid().nullable(),
     reason: z.string().trim().max(500).optional().or(z.literal("")),
   })
-  .refine((v) => (v.module_key !== null) !== (v.question_id !== null), {
-    message: "Exactly one of module_key or question_id must be set",
+  .refine((v) => !(v.module_key !== null && v.question_id !== null), {
+    message: "At most one of module_key or question_id may be set",
     path: ["module_key"],
   });
 

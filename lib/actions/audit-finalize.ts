@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import { formatIST } from "@/lib/date";
+import { hasCycleExemption } from "@/lib/audit-modules";
 import {
   auditReviewFormSchema,
   correctionWindowFormSchema,
@@ -246,6 +247,17 @@ export async function failNoSubmission(cycleId: string, teamLeaderId: string, va
     .maybeSingle();
   if (existingSubmission) {
     throw new Error("This Team Leader already has a submission — use the normal review flow instead.");
+  }
+
+  const { data: cycleExemptions } = await supabase
+    .from("audit_exemptions")
+    .select("module_key, question_id")
+    .eq("audit_cycle_id", cycleId)
+    .eq("team_leader_id", teamLeaderId)
+    .is("module_key", null)
+    .is("question_id", null);
+  if (hasCycleExemption(cycleExemptions ?? [])) {
+    throw new Error("This Team Leader is relaxed from this entire audit cycle — can't fail them.");
   }
 
   const { data: teamLeader, error: teamLeaderError } = await supabase

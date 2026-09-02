@@ -15,6 +15,7 @@ import {
 import { formatPeriod } from "@/lib/period";
 import { formatIST } from "@/lib/date";
 import { resultBadgeVariant } from "@/lib/status-colors";
+import { isCycleExemption } from "@/lib/audit-modules";
 import { CreateAuditCycleDialog } from "./audit-cycle-dialogs";
 
 const STATUS_VARIANT: Record<string, "success" | "outline" | "secondary"> = {
@@ -92,6 +93,23 @@ export default async function AuditsPage() {
     }
   }
 
+  // Cycles this SM has been relaxed from entirely — takes priority over
+  // ownResultByCycle above, same as the per-cycle Submissions table does.
+  const relaxedCycleIds = new Set<string>();
+  if (showOwnResults && cycles && cycles.length > 0) {
+    const { data: ownExemptions } = await supabase
+      .from("audit_exemptions")
+      .select("audit_cycle_id")
+      .eq("team_leader_id", user.id)
+      .is("module_key", null)
+      .is("question_id", null)
+      .in(
+        "audit_cycle_id",
+        cycles.map((c) => c.id),
+      );
+    for (const e of ownExemptions ?? []) relaxedCycleIds.add(e.audit_cycle_id);
+  }
+
   const counts = new Map<
     string,
     { totalTeams: number; submitted: number; pass: number; fail: number }
@@ -103,22 +121,35 @@ export default async function AuditsPage() {
 
     await Promise.all(
       cycles.map(async (cycle) => {
-        const { data: submissions } = await supabase
-          .from("audit_submissions")
-          .select("id, audit_results(initial_result, final_result)")
-          .eq("audit_cycle_id", cycle.id);
+        const [{ data: submissions }, { data: cycleExemptions }] = await Promise.all([
+          supabase
+            .from("audit_submissions")
+            .select("id, team_leader_id, audit_results(initial_result, final_result)")
+            .eq("audit_cycle_id", cycle.id),
+          supabase
+            .from("audit_exemptions")
+            .select("team_leader_id, module_key, question_id")
+            .eq("audit_cycle_id", cycle.id),
+        ]);
+        // Relaxed team leaders never get a pass/fail — excluded from every
+        // count here, including the total team denominator, the same way
+        // they're excluded from the per-cycle Submissions table's stats.
+        const relaxedLeaderIds = new Set(
+          (cycleExemptions ?? []).filter(isCycleExemption).map((e) => e.team_leader_id),
+        );
+        const nonExemptSubmissions = (submissions ?? []).filter((s) => !relaxedLeaderIds.has(s.team_leader_id));
 
         let pass = 0;
         let fail = 0;
-        for (const s of submissions ?? []) {
+        for (const s of nonExemptSubmissions) {
           const result = s.audit_results?.final_result ?? s.audit_results?.initial_result;
           if (result === "pass") pass += 1;
           else if (result === "fail") fail += 1;
         }
 
         counts.set(cycle.id, {
-          totalTeams: totalTeams ?? 0,
-          submitted: submissions?.length ?? 0,
+          totalTeams: (totalTeams ?? 0) - relaxedLeaderIds.size,
+          submitted: nonExemptSubmissions.length,
           pass,
           fail,
         });
@@ -193,32 +224,38 @@ export default async function AuditsPage() {
                           <TableCell className="text-destructive font-medium">{c.fail}</TableCell>
                         </>
                       )}
-                      {showOwnResults && (
-                        <>
-                          <TableCell>
-                            {ownInitialReleased ? (
-                              <Badge variant={resultBadgeVariant(own!.initial_result)}>{own!.initial_result}</Badge>
-                            ) : (
-                              <Badge variant={INITIAL_STATUS_VARIANT[ownSubmissionStatus]}>
-                                {INITIAL_STATUS_LABEL[ownSubmissionStatus]}
-                              </Badge>
-                            )}
+                      {showOwnResults &&
+                        (relaxedCycleIds.has(cycle.id) ? (
+                          <TableCell colSpan={4} className="text-muted-foreground text-sm">
+                            <Badge variant="secondary">Relaxed</Badge> You're not required to submit — no pass/fail
+                            for this cycle.
                           </TableCell>
-                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">
-                            {(ownInitialReleased && own?.initial_remarks) || "—"}
-                          </TableCell>
-                          <TableCell>
-                            {ownFinalReleased ? (
-                              <Badge variant={resultBadgeVariant(own!.final_result)}>{own!.final_result}</Badge>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">
-                            {(ownFinalReleased && own?.final_remarks) || "—"}
-                          </TableCell>
-                        </>
-                      )}
+                        ) : (
+                          <>
+                            <TableCell>
+                              {ownInitialReleased ? (
+                                <Badge variant={resultBadgeVariant(own!.initial_result)}>{own!.initial_result}</Badge>
+                              ) : (
+                                <Badge variant={INITIAL_STATUS_VARIANT[ownSubmissionStatus]}>
+                                  {INITIAL_STATUS_LABEL[ownSubmissionStatus]}
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                              {(ownInitialReleased && own?.initial_remarks) || "—"}
+                            </TableCell>
+                            <TableCell>
+                              {ownFinalReleased ? (
+                                <Badge variant={resultBadgeVariant(own!.final_result)}>{own!.final_result}</Badge>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                              {(ownFinalReleased && own?.final_remarks) || "—"}
+                            </TableCell>
+                          </>
+                        ))}
                     </TableRow>
                   );
                 })}

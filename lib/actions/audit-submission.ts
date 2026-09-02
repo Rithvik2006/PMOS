@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { getModuleCompletionMap } from "@/lib/audit-completion";
-import type { AuditModuleKey } from "@/lib/audit-modules";
+import { hasCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
 import type { Json } from "@/lib/types/database.types";
 
 // Senior Manager submits (or resubmits) their audit checklist + custom
@@ -25,6 +25,17 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
     .single();
   if (cycleError) throw new Error(cycleError.message);
   if (cycle.status !== "active") throw new Error("This audit cycle is not open for submissions");
+
+  const { data: cycleExemptions } = await supabase
+    .from("audit_exemptions")
+    .select("module_key, question_id")
+    .eq("audit_cycle_id", cycleId)
+    .eq("team_leader_id", actor.id)
+    .is("module_key", null)
+    .is("question_id", null);
+  if (hasCycleExemption(cycleExemptions ?? [])) {
+    throw new Error("You've been relaxed from this audit cycle — no submission is needed.");
+  }
 
   const { data: existing } = await supabase
     .from("audit_submissions")
