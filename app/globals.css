@@ -185,7 +185,6 @@
 /* 80s synthwave: dark navy backdrop with neon magenta/cyan/amber accents
    and square, pixel-art-flat corners. */
 .retro {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ff2fd0'/%3E%3Crect x='2' y='6' width='4' height='4' fill='%23ff2fd0'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%2300e5ff'/%3E%3Crect x='2' y='10' width='4' height='4' fill='%23ff2fd0'/%3E%3Crect x='6' y='10' width='4' height='4' fill='%2300e5ff'/%3E%3Crect x='10' y='10' width='4' height='4' fill='%23ffffff'/%3E%3Crect x='2' y='14' width='8' height='4' fill='%23ff2fd0'/%3E%3C/svg%3E") 2 2, auto;
   --background: oklch(0.1600 0.0450 300);
   --foreground: oklch(0.9200 0.0500 195);
   --card: oklch(0.2000 0.0500 300);
@@ -272,7 +271,6 @@
 /* Earthy, forest-and-beach palette: cream background, deep brown text,
    forest-green primary, soft sage/tan accents. */
 .nature {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 20C4 10 10 4 20 4C20 14 14 20 4 20Z' fill='%234a7c3f'/%3E%3Cpath d='M4 20L16 8' stroke='%232d4a26' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") 4 20, auto;
   --background: oklch(0.9650 0.0150 95);
   --foreground: oklch(0.2700 0.0300 60);
   --card: oklch(0.9800 0.0120 95);
@@ -359,7 +357,6 @@
 /* Crisp ice-white backgrounds with cool gray text and pastel blue
    highlights — a light, airy Nordic feel. */
 .nordic-frost {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg stroke='%236fb8e0' stroke-width='2' stroke-linecap='round'%3E%3Cline x1='12' y1='2' x2='12' y2='22'/%3E%3Cline x1='4' y1='6' x2='20' y2='18'/%3E%3Cline x1='20' y1='6' x2='4' y2='18'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='2' fill='%23ffffff'/%3E%3C/svg%3E") 12 12, auto;
   --background: oklch(0.9800 0.0050 230);
   --foreground: oklch(0.2500 0.0200 240);
   --card: oklch(1 0 0);
@@ -402,7 +399,6 @@
 
 /* Deep navy backgrounds paired with soft teal and seafoam-green accents. */
 .midnight-ocean {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 2C12 2 5 11 5 16A7 7 0 0 0 19 16C19 11 12 2 12 2Z' fill='%230f5c73'/%3E%3Cpath d='M8 16C8 18 10 19 12 19' stroke='%2379e0d6' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") 12 2, auto;
   --background: oklch(0.1700 0.0500 255);
   --foreground: oklch(0.9000 0.0200 200);
   --card: oklch(0.2100 0.0550 255);
@@ -445,7 +441,6 @@
 
 /* Soft blush-pink backgrounds paired with muted burgundy accents. */
 .rose-quartz {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M6 3H18L22 9L12 21L2 9Z' fill='%23e78ca0'/%3E%3Cpath d='M6 3L12 9L18 3M2 9H22M12 9L12 21' stroke='%23b45d75' stroke-width='0.75' fill='none'/%3E%3C/svg%3E") 12 3, auto;
   --background: oklch(0.9600 0.0200 15);
   --foreground: oklch(0.3200 0.0500 15);
   --card: oklch(0.9850 0.0130 15);
@@ -490,7 +485,6 @@
    grass-green primary, dirt-brown secondary, gold/redstone/lapis accents —
    flat zero-radius corners for that pixel-block feel. */
 .minecraft {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Crect x='10' y='9' width='3' height='13' fill='%238b5a2b'/%3E%3Crect x='2' y='2' width='6' height='6' fill='%23888888'/%3E%3Crect x='16' y='2' width='6' height='6' fill='%23888888'/%3E%3Crect x='8' y='6' width='8' height='4' fill='%23888888'/%3E%3C/svg%3E") 11 2, auto;
   --background: oklch(0.7800 0.0050 95);
   --foreground: oklch(0.2000 0.0100 95);
   --card: oklch(0.8200 0.0060 95);
@@ -535,7 +529,6 @@
    text, dim-green borders, cyan as the secondary "escape code" color —
    flat zero-radius corners for a monospace terminal-box feel. */
 .terminal {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='20' viewBox='0 0 16 20'%3E%3Crect x='2' y='2' width='10' height='16' fill='%2333ff66' fill-opacity='0.85'/%3E%3C/svg%3E") 2 2, auto;
   --background: oklch(0.0800 0 0);
   --foreground: oklch(0.8000 0.2000 145);
   --card: oklch(0.1100 0 0);
@@ -581,7 +574,6 @@
    punchy gold text and accents, slightly rounded corners for a festive
    poster feel rather than a sharp/technical one. */
 .kirik-party {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 8L7 12L12 5L17 12L21 8L19 18H5Z' fill='%23f4c430' stroke='%237a1f2b' stroke-width='0.75'/%3E%3Ccircle cx='5' cy='7' r='1.4' fill='%23f4c430'/%3E%3Ccircle cx='12' cy='4' r='1.4' fill='%23f4c430'/%3E%3Ccircle cx='19' cy='7' r='1.4' fill='%23f4c430'/%3E%3C/svg%3E") 12 5, auto;
   --background: oklch(0.2800 0.1300 18);
   --foreground: oklch(0.9200 0.0900 85);
   --card: oklch(0.3300 0.1500 18);
@@ -632,6 +624,40 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Themed cursors — opt-in only (toggled from the theme menu, persisted via
+   components/shared/fun-cursor-toggle.tsx), never applied just from picking
+   a theme. The .fun-cursors class is applied independently of next-themes'
+   own theme class, so both must be present together for a cursor to show. */
+.fun-cursors.retro {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ff2fd0'/%3E%3Crect x='2' y='6' width='4' height='4' fill='%23ff2fd0'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%2300e5ff'/%3E%3Crect x='2' y='10' width='4' height='4' fill='%23ff2fd0'/%3E%3Crect x='6' y='10' width='4' height='4' fill='%2300e5ff'/%3E%3Crect x='10' y='10' width='4' height='4' fill='%23ffffff'/%3E%3Crect x='2' y='14' width='8' height='4' fill='%23ff2fd0'/%3E%3C/svg%3E") 2 2, auto;
+}
+.fun-cursors.nature {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 20C4 10 10 4 20 4C20 14 14 20 4 20Z' fill='%234a7c3f'/%3E%3Cpath d='M4 20L16 8' stroke='%232d4a26' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") 4 20, auto;
+}
+.fun-cursors.nordic-frost {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg stroke='%236fb8e0' stroke-width='2' stroke-linecap='round'%3E%3Cline x1='12' y1='2' x2='12' y2='22'/%3E%3Cline x1='4' y1='6' x2='20' y2='18'/%3E%3Cline x1='20' y1='6' x2='4' y2='18'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='2' fill='%23ffffff'/%3E%3C/svg%3E") 12 12, auto;
+}
+.fun-cursors.midnight-ocean {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 2C12 2 5 11 5 16A7 7 0 0 0 19 16C19 11 12 2 12 2Z' fill='%230f5c73'/%3E%3Cpath d='M8 16C8 18 10 19 12 19' stroke='%2379e0d6' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") 12 2, auto;
+}
+.fun-cursors.rose-quartz {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M6 3H18L22 9L12 21L2 9Z' fill='%23e78ca0'/%3E%3Cpath d='M6 3L12 9L18 3M2 9H22M12 9L12 21' stroke='%23b45d75' stroke-width='0.75' fill='none'/%3E%3C/svg%3E") 12 3, auto;
+}
+.fun-cursors.minecraft {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Crect x='10' y='9' width='3' height='13' fill='%238b5a2b'/%3E%3Crect x='2' y='2' width='6' height='6' fill='%23888888'/%3E%3Crect x='16' y='2' width='6' height='6' fill='%23888888'/%3E%3Crect x='8' y='6' width='8' height='4' fill='%23888888'/%3E%3C/svg%3E") 11 2, auto;
+}
+.fun-cursors.terminal {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='20' viewBox='0 0 16 20'%3E%3Crect x='2' y='2' width='10' height='16' fill='%2333ff66' fill-opacity='0.85'/%3E%3C/svg%3E") 2 2, auto;
+}
+.fun-cursors.kirik-party {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 8L7 12L12 5L17 12L21 8L19 18H5Z' fill='%23f4c430' stroke='%237a1f2b' stroke-width='0.75'/%3E%3Ccircle cx='5' cy='7' r='1.4' fill='%23f4c430'/%3E%3Ccircle cx='12' cy='4' r='1.4' fill='%23f4c430'/%3E%3Ccircle cx='19' cy='7' r='1.4' fill='%23f4c430'/%3E%3C/svg%3E") 12 5, auto;
+}
+/* Fallback for a theme without a designed cursor (or none active yet) —
+   still lets the opt-in feel responsive rather than silently no-op. */
+.fun-cursors {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2L4 20L9 16L12 22L15 20L12 14L18 14Z' fill='%23a78bfa' stroke='%234c1d95' stroke-width='0.75'/%3E%3C/svg%3E") 4 2, auto;
 }
 
 @layer utilities {
