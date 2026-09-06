@@ -92,9 +92,7 @@ export default async function RewardsFrameworkPage() {
         </CardHeader>
         <CardContent className="text-sm">
           <p>
-            Administrators, LCP, PM Managers, and Vice Presidents can also award points directly to Senior
-            Managers — these count immediately, with no approval step, recognizing leadership contributions
-            org-wide.
+            Anybody who crosses 2000 points gets their exchange fee covered.
           </p>
         </CardContent>
       </Card>
