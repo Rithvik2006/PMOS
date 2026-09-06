@@ -1,0 +1,117 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { approveRewardEntry, rejectRewardEntry, deleteRewardEntry } from "@/lib/actions/rewards";
+
+export function ApproveButton({ id }: { id: string }) {
+  const [isPending, setIsPending] = useState(false);
+  const router = useRouter();
+
+  async function handleApprove() {
+    setIsPending(true);
+    try {
+      await approveRewardEntry(id);
+      toast.success("Entry approved");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to approve");
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <Button size="sm" onClick={handleApprove} disabled={isPending}>
+      {isPending ? "Approving..." : "Approve"}
+    </Button>
+  );
+}
+
+// Org managers can delete any entry; a Senior Manager can only delete their
+// own still-pending submissions (RLS enforces both — see the
+// reward_entries_delete policy). Callers only render this where that's
+// already true, but the action itself is the real gate.
+export function DeleteEntryButton({ id }: { id: string }) {
+  const [isPending, setIsPending] = useState(false);
+  const router = useRouter();
+
+  async function handleDelete() {
+    if (!confirm("Delete this entry? This can't be undone.")) return;
+    setIsPending(true);
+    try {
+      await deleteRewardEntry(id);
+      toast.success("Entry deleted");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to delete entry");
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <Button size="sm" variant="ghost" onClick={handleDelete} disabled={isPending}>
+      Delete
+    </Button>
+  );
+}
+
+export function RejectDialog({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [isPending, setIsPending] = useState(false);
+  const router = useRouter();
+
+  async function handleReject() {
+    if (!reason.trim()) {
+      toast.error("A reason is required");
+      return;
+    }
+    setIsPending(true);
+    try {
+      await rejectRewardEntry(id, { reason });
+      toast.success("Entry rejected");
+      setOpen(false);
+      setReason("");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to reject");
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button size="sm" variant="destructive" />}>Reject</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reject this points award</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">Reason</label>
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="destructive" onClick={handleReject} disabled={isPending}>
+              {isPending ? "Rejecting..." : "Reject"}
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

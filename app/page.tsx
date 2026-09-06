@@ -62,6 +62,9 @@ export default function RootPage() {
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <Button variant="outline" nativeButton={false} render={<Link href="/rewards" />}>
+            Rewards &amp; Recognition
+          </Button>
           <Button nativeButton={false} render={<Link href="/login" />}>Sign in</Button>
         </div>
       </header>

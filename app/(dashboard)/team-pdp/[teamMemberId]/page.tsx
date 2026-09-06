@@ -11,6 +11,7 @@ import {
   ActionStepCheckbox,
   QuarterNotesDialog,
 } from "./team-pdp-dialogs";
+import { BackLink } from "@/components/shared/back-link";
 import type { Tables } from "@/lib/types/database.types";
 
 export default async function TeamMemberPdpPage({
@@ -75,6 +76,7 @@ export default async function TeamMemberPdpPage({
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
+          <BackLink href="/team-pdp" label="Back to Team PDP" />
           <h1 className="text-2xl font-semibold tracking-tight">{member.full_name} — Team PDP</h1>
           <p className="text-muted-foreground">{pdps?.length ?? 0} of 2 active PDPs</p>
         </div>

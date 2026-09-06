@@ -7,6 +7,12 @@ const PUBLIC_PATHS = ["/login", "/reset-password", "/forgot-password", "/auth/ca
 // "/" is public separately (not folded into PUBLIC_PATHS) because these are
 // matched with startsWith — "/" would then match every path.
 
+// The 4 public Rewards & Recognition pages (app/rewards/*) — exact matches,
+// not a startsWith("/rewards") prefix, so the authenticated award/approval
+// console at /rewards/console* (app/(dashboard)/rewards/console/*) stays
+// behind login.
+const REWARDS_PUBLIC_PATHS = ["/rewards", "/rewards/leaderboard", "/rewards/recognitions", "/rewards/peer"];
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -34,7 +40,10 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isPublicPath = pathname === "/" || PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+  const isPublicPath =
+    pathname === "/" ||
+    PUBLIC_PATHS.some((p) => pathname.startsWith(p)) ||
+    REWARDS_PUBLIC_PATHS.includes(pathname);
 
   // Any redirect below must carry the cookies collected on supabaseResponse
   // (set via setAll above) — Supabase rotates refresh tokens on use, so a

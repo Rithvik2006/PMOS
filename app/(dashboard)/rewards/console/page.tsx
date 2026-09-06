@@ -1,0 +1,183 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatPeriod } from "@/lib/period";
+import { AwardPointsDialog } from "./award-dialog";
+import { DeleteEntryButton } from "./approval-actions";
+import type { Tables } from "@/lib/types/database.types";
+
+const STATUS_VARIANT: Record<string, "success" | "warning" | "destructive"> = {
+  approved: "success",
+  pending: "warning",
+  rejected: "destructive",
+};
+
+export default async function RewardsConsolePage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "senior_manager" && user.role !== "administrator" && user.role !== "pm_manager" && user.role !== "lcp" && user.role !== "vice_president") {
+    redirect("/dashboard");
+  }
+
+  const isOrgManager = user.role !== "senior_manager";
+  const supabase = await createClient();
+
+  const { data: tasksRaw } = await supabase
+    .from("reward_tasks")
+    .select("id, name, points_value, category:reward_task_categories(name)")
+    .eq("is_active", true)
+    .order("name");
+  const tasks = (tasksRaw ?? []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    points_value: t.points_value,
+    category_name: t.category?.name ?? null,
+  }));
+
+  let subjects: { id: string; full_name: string }[] = [];
+  let pathAnchor = "";
+  let entries: (Tables<"reward_entries"> & { subject_name: string; task_name: string | null })[] = [];
+
+  if (isOrgManager) {
+    const { data: sms } = await supabase
+      .from("users")
+      .select("id, full_name")
+      .eq("role", "senior_manager")
+      .eq("is_active", true)
+      .order("full_name");
+    subjects = sms ?? [];
+    pathAnchor = "org";
+
+    const { data: rows } = await supabase
+      .from("reward_entries")
+      .select("*, team_member:team_members(full_name), user:users!reward_entries_user_id_fkey(full_name), task:reward_tasks(name)")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    entries = (rows ?? []).map((r) => ({
+      ...r,
+      subject_name: r.team_member?.full_name ?? r.user?.full_name ?? "—",
+      task_name: r.task?.name ?? null,
+    }));
+  } else {
+    const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", user.id).single();
+    pathAnchor = team?.id ?? "";
+    const { data: members } = team
+      ? await supabase
+          .from("team_members")
+          .select("id, full_name")
+          .eq("team_id", team.id)
+          .eq("is_active", true)
+          .order("full_name")
+      : { data: [] };
+    subjects = members ?? [];
+
+    const memberIds = subjects.map((m) => m.id);
+    const { data: rows } = await supabase
+      .from("reward_entries")
+      .select("*, team_member:team_members(full_name), user:users!reward_entries_user_id_fkey(full_name), task:reward_tasks(name)")
+      .or(`team_member_id.in.(${memberIds.length > 0 ? memberIds.join(",") : "00000000-0000-0000-0000-000000000000"}),user_id.eq.${user.id}`)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    entries = (rows ?? []).map((r) => ({
+      ...r,
+      subject_name: r.team_member?.full_name ?? r.user?.full_name ?? "—",
+      task_name: r.task?.name ?? null,
+    }));
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
+          <p className="text-muted-foreground">
+            {isOrgManager
+              ? "Award points to any Senior Manager — no approval needed."
+              : "Award points to your Junior Managers — pending until an org manager approves it."}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {isOrgManager && (
+            <>
+              <Link href="/rewards/console/approvals" className="text-primary text-sm hover:underline">
+                Approvals
+              </Link>
+              <Link href="/rewards/console/categories" className="text-primary text-sm hover:underline">
+                Categories
+              </Link>
+              <Link href="/rewards/console/peer-questions" className="text-primary text-sm hover:underline">
+                Peer Recognition
+              </Link>
+              <Link href="/rewards" className="text-primary text-sm hover:underline">
+                Public site
+              </Link>
+            </>
+          )}
+          <AwardPointsDialog
+            subjectType={isOrgManager ? "sm" : "jm"}
+            subjects={subjects}
+            tasks={tasks}
+            pathAnchor={pathAnchor}
+          />
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent entries</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {entries.length === 0 ? (
+            <p className="text-muted-foreground p-6 text-sm">No points awarded yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{isOrgManager ? "Senior Manager" : "Junior Manager"}</TableHead>
+                  <TableHead>Task</TableHead>
+                  <TableHead>Points</TableHead>
+                  <TableHead>Month</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Note</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {entries.map((e) => {
+                  // An org manager can delete any entry; a Senior Manager
+                  // only their own still-pending JM submissions (matches
+                  // the reward_entries_delete RLS policy exactly).
+                  const canDelete = isOrgManager || (e.team_member_id !== null && e.status === "pending" && e.awarded_by === user.id);
+                  return (
+                    <TableRow key={e.id}>
+                      <TableCell className="font-medium">{e.subject_name}</TableCell>
+                      <TableCell>{e.task_name ?? "Manual"}</TableCell>
+                      <TableCell className={e.points < 0 ? "text-destructive" : "text-success"}>{e.points}</TableCell>
+                      <TableCell>{formatPeriod(e.period)}</TableCell>
+                      <TableCell>
+                        <Badge variant={STATUS_VARIANT[e.status]}>{e.status}</Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground max-w-[220px] text-sm">{e.note ?? "—"}</TableCell>
+                      <TableCell className="text-right">{canDelete && <DeleteEntryButton id={e.id} />}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

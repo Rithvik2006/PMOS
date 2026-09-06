@@ -55,6 +55,7 @@ function orgManagerSections(includeMyTasks: boolean): NavSection[] {
       ...(includeMyTasks ? [{ label: "My Tasks", href: "/my-tasks" }] : []),
       { label: "MB Identity", href: "/mb-identity" },
       { label: "Strikes", href: "/strikes" },
+      { label: "Rewards", href: "/rewards/console" },
       { label: "Performance Parameters", href: "/performance-parameters" },
     ]),
     PERSONAL_DEVELOPMENT_SECTION,
@@ -93,6 +94,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Tasks to SM", href: "/tasks-to-sm" },
           { label: "MB Identity", href: "/mb-identity" },
           { label: "Strikes", href: "/strikes" },
+          { label: "Rewards", href: "/rewards/console" },
           { label: "Performance Parameters", href: "/performance-parameters" },
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
@@ -118,6 +120,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Tasks to SM", href: "/tasks-to-sm" },
           { label: "MB Identity", href: "/mb-identity" },
           { label: "Strikes", href: "/strikes" },
+          { label: "Rewards", href: "/rewards/console" },
           { label: "Performance Parameters", href: "/performance-parameters" },
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
@@ -150,6 +153,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
         section("Insights", [
           { label: "Activity Log", href: "/activity-log" },
           { label: "Strikes", href: "/strikes" },
+          { label: "Rewards", href: "/rewards/console" },
         ]),
         ACCOUNT_SECTION,
       ];

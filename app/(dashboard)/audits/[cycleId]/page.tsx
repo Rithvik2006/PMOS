@@ -30,6 +30,7 @@ import { resultBadgeVariant } from "@/lib/status-colors";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import { formatIST } from "@/lib/date";
 import { hasCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
+import { BackLink } from "@/components/shared/back-link";
 import type { Json, Tables } from "@/lib/types/database.types";
 
 const STATUS_VARIANT: Record<string, "success" | "outline" | "secondary"> = {
@@ -99,7 +100,10 @@ export default async function AuditCycleConfigurePage({
   if (user.role === "senior_manager" && cycle.status === "draft") {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{cycle.name}</h1>
+        <div>
+          <BackLink href="/audits" label="Back to Audits" />
+          <h1 className="text-2xl font-semibold tracking-tight">{cycle.name}</h1>
+        </div>
         <Card>
           <CardContent className="p-6">
             <p className="text-sm text-muted-foreground">
@@ -386,6 +390,7 @@ export default async function AuditCycleConfigurePage({
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
+          <BackLink href="/audits" label="Back to Audits" />
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{cycle.name}</h1>
             <Badge variant={STATUS_VARIANT[cycle.status]}>{cycle.status}</Badge>

@@ -37,6 +37,7 @@ export async function removeEngagementFile(path: string) {
 
 const AVATARS_BUCKET = "avatars";
 const TEAM_PHOTOS_BUCKET = "team-photos";
+const REWARD_PHOTOS_BUCKET = "reward-photos";
 
 // Avatars and team photos live in public buckets (unlike engagement-files)
 // — the columns that store them (users.avatar_url, team_building.
@@ -60,6 +61,19 @@ export async function uploadTeamPhotoFile(teamId: string, file: File): Promise<s
   const { error } = await supabase.storage.from(TEAM_PHOTOS_BUCKET).upload(path, file);
   if (error) throw new Error(error.message);
   return supabase.storage.from(TEAM_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+// Event photo attached to a points award. `pathAnchor` is the awarding
+// Senior Manager's own team id (storage RLS checks that against
+// team_leader_id) — org managers awarding an SM bypass that check entirely,
+// so any anchor works for them; "org" keeps the path readable either way.
+export async function uploadRewardPhotoFile(pathAnchor: string, file: File): Promise<string> {
+  const supabase = createClient();
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+  const path = `${pathAnchor}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(REWARD_PHOTOS_BUCKET).upload(path, file);
+  if (error) throw new Error(error.message);
+  return supabase.storage.from(REWARD_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
 // Best-effort cleanup of a previous public-bucket upload when replacing it —

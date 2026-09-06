@@ -35,6 +35,7 @@ import {
 import { AddMeetingDialog } from "@/app/(dashboard)/engagement/add-meeting-dialog";
 import { DeleteMeetingButton } from "@/app/(dashboard)/engagement/delete-meeting-button";
 import { AttendanceStatusOverride } from "./attendance-status-select";
+import { BackLink } from "@/components/shared/back-link";
 import type { Tables } from "@/lib/types/database.types";
 
 function pct(value: number | null) {
@@ -218,6 +219,7 @@ export default async function TeamTrackerDetailPage({
   return (
     <div className="space-y-6">
       <div>
+        <BackLink href="/team-tracker" label="Back to Team Tracker" />
         <h1 className="text-2xl font-semibold tracking-tight">{team.team_leader?.full_name}</h1>
         <p className="text-muted-foreground">
           {team.department?.name} · {team.team_leader?.email}

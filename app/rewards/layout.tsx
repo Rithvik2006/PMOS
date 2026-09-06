@@ -1,0 +1,38 @@
+import Link from "next/link";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
+
+// Public — no login required (see REWARDS_PUBLIC_PATHS in
+// lib/supabase/middleware.ts). Deliberately minimal: no sidebar, just a
+// small nav bar + footer, matching the (auth) layout's simplicity.
+export default function RewardsPublicLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="bg-muted/40 flex min-h-screen w-full flex-col">
+      <header className="bg-background border-b">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+          <Link href="/rewards" className="font-semibold tracking-tight">
+            TEA Rewards & Recognition
+          </Link>
+          <nav className="flex items-center gap-4 text-sm">
+            <Link href="/rewards" className="hover:underline">
+              Framework
+            </Link>
+            <Link href="/rewards/leaderboard" className="hover:underline">
+              Leaderboard
+            </Link>
+            <Link href="/rewards/recognitions" className="hover:underline">
+              Recognitions
+            </Link>
+            <Link href="/rewards/peer" className="hover:underline">
+              Peer Recognition
+            </Link>
+            <ThemeToggle />
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+      <footer className="text-muted-foreground border-t py-4 text-center text-xs">
+        AIESEC in Bengaluru — Talent Engagement & Analytics
+      </footer>
+    </div>
+  );
+}

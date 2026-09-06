@@ -19,6 +19,7 @@ import { AuditResources } from "../../audit-resources";
 import { FileLink } from "@/components/shared/file-link";
 import { getAuditFileUrl } from "@/lib/storage";
 import { formatIST } from "@/lib/date";
+import { BackLink } from "@/components/shared/back-link";
 import type { Json, Tables } from "@/lib/types/database.types";
 
 const SUBMISSION_STATUS_VARIANT: Record<string, "success" | "outline" | "warning" | "destructive"> = {
@@ -123,6 +124,7 @@ export default async function AuditSubmissionReviewPage({
   return (
     <div className="space-y-6">
       <div>
+        <BackLink href={`/audits/${cycleId}`} label={`Back to ${cycle.name}`} />
         <h1 className="text-2xl font-semibold tracking-tight">{submission.team_leader?.full_name}</h1>
         <p className="text-muted-foreground">
           {submission.department?.name} · {submission.team_leader?.email}
