@@ -2,8 +2,82 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  Home,
+  Calendar,
+  Building2,
+  Users,
+  Users2,
+  Network,
+  ClipboardList,
+  ClipboardCheck,
+  UserRound,
+  ListChecks,
+  IdCard,
+  Flag,
+  Trophy,
+  BarChart3,
+  BookOpen,
+  Star,
+  Award,
+  Layers,
+  FileText,
+  Globe,
+  Lightbulb,
+  UserCheck,
+  History,
+  HelpCircle,
+  Heart,
+  TrendingUp,
+  MessagesSquare,
+  BookUser,
+  Circle,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { NavSection } from "@/lib/nav-config";
+
+// Keyed by href — a purely visual/cosmetic lookup, so it lives here in the
+// client component rather than on NavItem itself (a lucide icon is a
+// component/function, which can't cross the server->client prop boundary
+// getNavItems() output takes from the server layout down to this client
+// component).
+const ICONS: Record<string, LucideIcon> = {
+  "/dashboard": Home,
+  "/calendar": Calendar,
+  "/organization/departments": Building2,
+  "/organization/users": Users,
+  "/organization/hierarchy": Network,
+  "/vp": Building2,
+  "/team-tracker": ClipboardList,
+  "/audits": ClipboardCheck,
+  "/organization/senior-managers": UserRound,
+  "/organization/junior-managers": UserRound,
+  "/tasks-to-sm": ListChecks,
+  "/my-tasks": ListChecks,
+  "/mb-identity": IdCard,
+  "/strikes": Flag,
+  "/rewards/console": Trophy,
+  "/performance-parameters": BarChart3,
+  "/pdp": BookOpen,
+  "/membership-status": Star,
+  "/leadership": Award,
+  "/lec-phases": Layers,
+  "/lec": FileText,
+  "/ixp": Globe,
+  "/gcp": Lightbulb,
+  "/attendance": UserCheck,
+  "/analytics": BarChart3,
+  "/activity-log": History,
+  "/help": HelpCircle,
+  "/profile": UserRound,
+  "/sm/team": Users2,
+  "/team-building": Heart,
+  "/team-pdp": BookOpen,
+  "/performance": TrendingUp,
+  "/engagement": MessagesSquare,
+  "/directory": BookUser,
+};
 
 export function SidebarNav({ sections }: { sections: NavSection[] }) {
   const pathname = usePathname();
@@ -15,17 +89,19 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
           <p className="label-caps px-3 pt-1 pb-0.5 text-[10px] text-muted-foreground/60">{sec.title}</p>
           {sec.items.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+            const Icon = ICONS[item.href] ?? Circle;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "label-caps border-l-2 px-3 py-2 transition-colors",
+                  "label-caps flex items-center gap-2 border-l-2 px-3 py-2 transition-colors",
                   isActive
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
                 )}
               >
+                <Icon className="size-4 shrink-0" />
                 {item.label}
               </Link>
             );
