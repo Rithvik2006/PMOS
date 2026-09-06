@@ -40,7 +40,6 @@ export default async function RewardApprovalsPage() {
       memberName: first.team_member?.full_name ?? "—",
       awarderName: first.awarder?.full_name ?? "—",
       period: first.period,
-      note: first.note,
       totalPoints: entries.reduce((sum, e) => sum + e.points, 0),
       items: entries,
     };
@@ -68,7 +67,6 @@ export default async function RewardApprovalsPage() {
                   <p className="text-muted-foreground text-sm">
                     Awarded by {s.awarderName} · {formatPeriod(s.period)}
                   </p>
-                  {s.note && <p className="mt-1 text-sm">{s.note}</p>}
                 </div>
                 <div className="text-right">
                   <p className={`text-xl font-semibold ${s.totalPoints < 0 ? "text-destructive" : "text-success"}`}>
@@ -81,17 +79,20 @@ export default async function RewardApprovalsPage() {
               <CardContent className="space-y-3">
                 <div className="divide-y rounded-md border">
                   {s.items.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between px-3 py-2 text-sm">
-                      <span>
-                        {item.task?.name ?? "Manual amount"}
-                        {item.multiplier !== 1 && (
-                          <span className="text-muted-foreground"> × {item.multiplier}</span>
-                        )}
-                      </span>
-                      <Badge variant={item.points < 0 ? "destructive" : "success"}>
-                        {item.points >= 0 ? "+" : ""}
-                        {item.points}
-                      </Badge>
+                    <div key={item.id} className="px-3 py-2">
+                      <div className="flex items-center justify-between text-sm">
+                        <span>
+                          {item.task?.name ?? "Manual amount"}
+                          {item.multiplier !== 1 && (
+                            <span className="text-muted-foreground"> × {item.multiplier}</span>
+                          )}
+                        </span>
+                        <Badge variant={item.points < 0 ? "destructive" : "success"}>
+                          {item.points >= 0 ? "+" : ""}
+                          {item.points}
+                        </Badge>
+                      </div>
+                      {item.note && <p className="text-muted-foreground mt-0.5 text-xs">{item.note}</p>}
                     </div>
                   ))}
                 </div>

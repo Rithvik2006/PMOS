@@ -6,11 +6,16 @@ import { z } from "zod";
 // submission can carry several of these at once (e.g. 3 tasks awarded to
 // the same member in one go), each becoming its own reward_entries row so
 // they can still be approved/rejected/deleted independently.
+// `detail` is required on every item — e.g. a task named "OC/CC Applied"
+// needs the awarder to say which OC/CC, and a second task in the same
+// submission needs its own reason too. It becomes that row's reward_entries
+// note (there's no separate whole-submission note anymore).
 export const awardItemFormSchema = z
   .object({
     task_id: z.string().uuid().nullable(),
     quantity: z.number().min(0.1).max(1000).default(1),
     manual_points: z.number().int().optional(),
+    detail: z.string().trim().min(1, "Say what this was for").max(500),
   })
   .refine((v) => v.task_id !== null || v.manual_points !== undefined, {
     message: "Enter a points amount for a manual award",
@@ -32,7 +37,6 @@ export const awardPointsFormSchema = z
     // instead of awarding them) — its own entries, not an edit of past ones.
     subtract_mode: z.boolean().default(false),
     items: z.array(awardItemFormSchema).min(1, "Add at least one task"),
-    note: z.string().trim().max(1000).optional().or(z.literal("")),
     photo_path: z.string().trim().optional().or(z.literal("")),
     period: z.string().min(1, "Month is required"),
   })

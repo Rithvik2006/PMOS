@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 // Public — no login required (see REWARDS_PUBLIC_PATHS in
@@ -13,6 +14,10 @@ export default function RewardsPublicLayout({ children }: { children: React.Reac
             TEA Rewards & Recognition
           </Link>
           <nav className="flex items-center gap-4 text-sm">
+            <Link href="/" className="text-muted-foreground hover:text-foreground flex items-center gap-1">
+              <ArrowLeft className="size-4" />
+              TEA Home
+            </Link>
             <Link href="/rewards" className="hover:underline">
               Framework
             </Link>

@@ -33,17 +33,20 @@ type Task = { id: string; name: string; points_value: number; category_name: str
 
 // One row of the award form — either a catalog task (taskId set) or a
 // manual amount (taskId null, picked via the same dropdown's "Manual
-// amount" entry).
+// amount" entry). `detail` is required on every row — e.g. a task named
+// "OC/CC Applied" needs the awarder to say which OC/CC, and a second task
+// added to the same submission needs its own reason too.
 type ItemRow = {
   key: string;
   taskId: string | null;
   isManual: boolean;
   quantity: string;
   manualPoints: string;
+  detail: string;
 };
 
 function newRow(key: string): ItemRow {
-  return { key, taskId: null, isManual: false, quantity: "1", manualPoints: "" };
+  return { key, taskId: null, isManual: false, quantity: "1", manualPoints: "", detail: "" };
 }
 
 function rowPoints(row: ItemRow, tasks: Task[]): number {
@@ -133,6 +136,14 @@ function TaskRow({
         />
       )}
 
+      {(row.taskId || row.isManual) && (
+        <Input
+          placeholder="What / why? (e.g. which OC/CC)"
+          value={row.detail}
+          onChange={(e) => onChange({ ...row, detail: e.target.value })}
+        />
+      )}
+
       {row.taskId && (
         <div className="flex items-center gap-2">
           <Button
@@ -190,7 +201,6 @@ export function AwardPointsDialog({
   const [subjectId, setSubjectId] = useState("");
   const [subtractMode, setSubtractMode] = useState(false);
   const [items, setItems] = useState<ItemRow[]>([newRow(`${idBase}-0`)]);
-  const [note, setNote] = useState("");
   const [period, setPeriod] = useState(currentPeriod());
   const [photoPath, setPhotoPath] = useState("");
   const [isUploading, setIsUploading] = useState(false);
@@ -205,7 +215,6 @@ export function AwardPointsDialog({
     setSubjectId("");
     setSubtractMode(false);
     setItems([newRow(`${idBase}-0`)]);
-    setNote("");
     setPeriod(currentPeriod());
     setPhotoPath("");
   }
@@ -245,6 +254,10 @@ export function AwardPointsDialog({
       toast.error("Add at least one task");
       return;
     }
+    if (validItems.some((r) => !r.detail.trim())) {
+      toast.error("Say what/why for every task");
+      return;
+    }
     setIsPending(true);
     try {
       await awardPoints({
@@ -256,8 +269,8 @@ export function AwardPointsDialog({
           task_id: r.taskId,
           quantity: r.taskId ? Number(r.quantity) || 1 : 1,
           manual_points: r.isManual ? Number(r.manualPoints) : undefined,
+          detail: r.detail.trim(),
         })),
-        note,
         photo_path: photoPath,
         period,
       });
@@ -339,11 +352,6 @@ export function AwardPointsDialog({
               onChange={(e) => setPeriod(`${e.target.value}-01`)}
             />
             <p className="text-muted-foreground text-xs">{formatPeriod(period)}</p>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">Note (optional)</label>
-            <Input value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
 
           <div className="space-y-1.5">

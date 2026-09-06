@@ -68,7 +68,7 @@ export async function awardPoints(values: unknown) {
       multiplier: item.quantity,
       points: Math.round(basePoints * item.quantity) * sign,
       period: parsed.period,
-      note: parsed.note || null,
+      note: item.detail,
       photo_url: parsed.photo_path || null,
       status,
       batch_id: batchId,
@@ -94,10 +94,11 @@ export async function awardPoints(values: unknown) {
 
   if (parsed.subject_type === "sm" && parsed.user_id) {
     const total = data.reduce((sum, e) => sum + e.points, 0);
+    const details = parsed.items.map((i) => i.detail).join("; ");
     await createNotification({
       recipientUserId: parsed.user_id,
       title: total < 0 ? "Points were removed" : "You were awarded points",
-      body: `${total >= 0 ? "+" : ""}${total} points${parsed.note ? ` — ${parsed.note}` : ""}`,
+      body: `${total >= 0 ? "+" : ""}${total} points — ${details}`,
       linkUrl: "/rewards/console",
     });
   }
