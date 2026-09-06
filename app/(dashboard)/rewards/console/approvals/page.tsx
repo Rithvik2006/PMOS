@@ -2,14 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import { formatPeriod } from "@/lib/period";
 import { BackLink } from "@/components/shared/back-link";
 import { ApproveButton, RejectDialog } from "../approval-actions";
@@ -30,6 +23,29 @@ export default async function RewardApprovalsPage() {
     .eq("status", "pending")
     .order("created_at", { ascending: true });
 
+  // Every task a Senior Manager awarded to one Junior Manager in a single
+  // submission shares a batch_id — group them back into one submission so
+  // an org manager reviews and approves/rejects the whole thing at once,
+  // seeing exactly what points make it up, rather than one row per task.
+  type RewardEntryRow = NonNullable<typeof rows>[number];
+  const batches = new Map<string, RewardEntryRow[]>();
+  for (const r of rows ?? []) {
+    if (!batches.has(r.batch_id)) batches.set(r.batch_id, []);
+    batches.get(r.batch_id)!.push(r);
+  }
+  const submissions = [...batches.entries()].map(([batchId, entries]) => {
+    const first = entries[0];
+    return {
+      batchId,
+      memberName: first.team_member?.full_name ?? "—",
+      awarderName: first.awarder?.full_name ?? "—",
+      period: first.period,
+      note: first.note,
+      totalPoints: entries.reduce((sum, e) => sum + e.points, 0),
+      items: entries,
+    };
+  });
+
   return (
     <div className="space-y-6">
       <div>
@@ -38,45 +54,56 @@ export default async function RewardApprovalsPage() {
         <p className="text-muted-foreground">Points a Senior Manager awarded to their own Junior Managers.</p>
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          {!rows || rows.length === 0 ? (
-            <p className="text-muted-foreground p-6 text-sm">No pending entries.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Junior Manager</TableHead>
-                  <TableHead>Awarded by</TableHead>
-                  <TableHead>Task</TableHead>
-                  <TableHead>Points</TableHead>
-                  <TableHead>Month</TableHead>
-                  <TableHead>Note</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-medium">{r.team_member?.full_name ?? "—"}</TableCell>
-                    <TableCell>{r.awarder?.full_name ?? "—"}</TableCell>
-                    <TableCell>{r.task?.name ?? "Manual"}</TableCell>
-                    <TableCell>{r.points}</TableCell>
-                    <TableCell>{formatPeriod(r.period)}</TableCell>
-                    <TableCell className="text-muted-foreground max-w-[220px] text-sm">{r.note ?? "—"}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <ApproveButton id={r.id} />
-                        <RejectDialog id={r.id} />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      {submissions.length === 0 ? (
+        <Card>
+          <CardContent className="text-muted-foreground p-6 text-sm">No pending submissions.</CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {submissions.map((s) => (
+            <Card key={s.batchId}>
+              <CardHeader className="flex flex-row items-start justify-between gap-4">
+                <div>
+                  <CardTitle>{s.memberName}</CardTitle>
+                  <p className="text-muted-foreground text-sm">
+                    Awarded by {s.awarderName} · {formatPeriod(s.period)}
+                  </p>
+                  {s.note && <p className="mt-1 text-sm">{s.note}</p>}
+                </div>
+                <div className="text-right">
+                  <p className={`text-xl font-semibold ${s.totalPoints < 0 ? "text-destructive" : "text-success"}`}>
+                    {s.totalPoints >= 0 ? "+" : ""}
+                    {s.totalPoints}
+                  </p>
+                  <p className="text-muted-foreground text-xs">total points</p>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="divide-y rounded-md border">
+                  {s.items.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between px-3 py-2 text-sm">
+                      <span>
+                        {item.task?.name ?? "Manual amount"}
+                        {item.multiplier !== 1 && (
+                          <span className="text-muted-foreground"> × {item.multiplier}</span>
+                        )}
+                      </span>
+                      <Badge variant={item.points < 0 ? "destructive" : "success"}>
+                        {item.points >= 0 ? "+" : ""}
+                        {item.points}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <ApproveButton batchId={s.batchId} />
+                  <RejectDialog batchId={s.batchId} />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

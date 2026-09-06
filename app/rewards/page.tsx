@@ -1,12 +1,7 @@
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { getLeaderboard } from "@/lib/rewards-public-data";
 
-export default async function RewardsFrameworkPage() {
-  const { members } = await getLeaderboard();
-  const top3 = members.slice(0, 3);
-
+export default function RewardsFrameworkPage() {
   return (
     <div className="space-y-8">
       <div>
@@ -15,27 +10,6 @@ export default async function RewardsFrameworkPage() {
           How Senior Managers and Junior Managers earn recognition across the year.
         </p>
       </div>
-
-      {top3.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Current Top 3 (overall)</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-4">
-            {top3.map((m, i) => (
-              <div key={m.id} className="flex flex-1 min-w-[160px] items-center gap-3 rounded-md border p-3">
-                <Badge variant={i === 0 ? "success" : "secondary"}>#{i + 1}</Badge>
-                <div>
-                  <p className="font-medium">{m.full_name}</p>
-                  <p className="text-muted-foreground text-xs">
-                    {m.department_name ?? "—"} · {m.total_points} pts
-                  </p>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>

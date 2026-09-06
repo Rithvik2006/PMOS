@@ -13,17 +13,20 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { approveRewardEntry, rejectRewardEntry, deleteRewardEntry } from "@/lib/actions/rewards";
+import { approveRewardBatch, rejectRewardBatch, deleteRewardEntry } from "@/lib/actions/rewards";
 
-export function ApproveButton({ id }: { id: string }) {
+// Acts on every entry in one member's submission (batch_id) at once —
+// approve/reject is a single member-wise decision, not one click per
+// task/category within that submission.
+export function ApproveButton({ batchId }: { batchId: string }) {
   const [isPending, setIsPending] = useState(false);
   const router = useRouter();
 
   async function handleApprove() {
     setIsPending(true);
     try {
-      await approveRewardEntry(id);
-      toast.success("Entry approved");
+      await approveRewardBatch(batchId);
+      toast.success("Submission approved");
       router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to approve");
@@ -68,7 +71,7 @@ export function DeleteEntryButton({ id }: { id: string }) {
   );
 }
 
-export function RejectDialog({ id }: { id: string }) {
+export function RejectDialog({ batchId }: { batchId: string }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [isPending, setIsPending] = useState(false);
@@ -81,8 +84,8 @@ export function RejectDialog({ id }: { id: string }) {
     }
     setIsPending(true);
     try {
-      await rejectRewardEntry(id, { reason });
-      toast.success("Entry rejected");
+      await rejectRewardBatch(batchId, { reason });
+      toast.success("Submission rejected");
       setOpen(false);
       setReason("");
       router.refresh();
@@ -98,7 +101,7 @@ export function RejectDialog({ id }: { id: string }) {
       <DialogTrigger render={<Button size="sm" variant="destructive" />}>Reject</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Reject this points award</DialogTitle>
+          <DialogTitle>Reject this points submission</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">

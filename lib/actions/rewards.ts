@@ -54,6 +54,10 @@ export async function awardPoints(values: unknown) {
   const status: "approved" | "pending" = parsed.subject_type === "sm" ? "approved" : "pending";
   const nowIso = new Date().toISOString();
   const sign = parsed.subtract_mode ? -1 : 1;
+  // Every item in one submission shares a batch_id so the approvals queue
+  // can review/approve/reject them together as a single member-wise
+  // decision instead of one row per task.
+  const batchId = crypto.randomUUID();
 
   const rows = parsed.items.map((item) => {
     const basePoints = item.task_id ? taskPointsById.get(item.task_id)! : item.manual_points!;
@@ -67,6 +71,7 @@ export async function awardPoints(values: unknown) {
       note: parsed.note || null,
       photo_url: parsed.photo_path || null,
       status,
+      batch_id: batchId,
       awarded_by: actor.id,
       reviewed_by: parsed.subject_type === "sm" ? actor.id : null,
       reviewed_at: parsed.subject_type === "sm" ? nowIso : null,
@@ -126,43 +131,50 @@ export async function deleteRewardEntry(id: string) {
   revalidatePath("/rewards/console/approvals");
 }
 
-export async function approveRewardEntry(id: string) {
+// Approves every pending entry in one submission (a Senior Manager's
+// award of possibly several tasks to one Junior Manager, all sharing a
+// batch_id) as a single member-wise decision, rather than one click per
+// task/category.
+export async function approveRewardBatch(batchId: string) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
 
   const supabase = await createClient();
   const { data: before, error: beforeError } = await supabase
     .from("reward_entries")
     .select("*")
-    .eq("id", id)
-    .single();
+    .eq("batch_id", batchId);
   if (beforeError) throw new Error(beforeError.message);
-  if (before.status !== "pending") throw new Error("This entry has already been reviewed");
+  if (!before || before.length === 0) throw new Error("Submission not found");
+  if (before.some((e) => e.status !== "pending")) throw new Error("This submission has already been reviewed");
 
+  const nowIso = new Date().toISOString();
   const { data, error } = await supabase
     .from("reward_entries")
-    .update({ status: "approved", reviewed_by: actor.id, reviewed_at: new Date().toISOString() })
-    .eq("id", id)
-    .select()
-    .single();
+    .update({ status: "approved", reviewed_by: actor.id, reviewed_at: nowIso })
+    .eq("batch_id", batchId)
+    .select();
   if (error) throw new Error(error.message);
 
-  await logActivity({
-    actor,
-    module: "reward_entries",
-    recordId: id,
-    action: "update",
-    previousValue: before,
-    newValue: data,
-  });
+  for (const entry of data) {
+    await logActivity({
+      actor,
+      module: "reward_entries",
+      recordId: entry.id,
+      action: "update",
+      previousValue: before.find((e) => e.id === entry.id),
+      newValue: entry,
+    });
+  }
 
-  await notifyAwarder(supabase, before.awarded_by, "Points award approved", `+${before.points} points was approved.`);
+  const total = before.reduce((sum, e) => sum + e.points, 0);
+  await notifyAwarder(supabase, before[0].awarded_by, "Points award approved", `${total >= 0 ? "+" : ""}${total} points was approved.`);
 
   revalidatePath("/rewards/console");
   revalidatePath("/rewards/console/approvals");
   return data;
 }
 
-export async function rejectRewardEntry(id: string, values: unknown) {
+export async function rejectRewardBatch(batchId: string, values: unknown) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
   const parsed = rejectRewardEntryFormSchema.parse(values);
 
@@ -170,35 +182,37 @@ export async function rejectRewardEntry(id: string, values: unknown) {
   const { data: before, error: beforeError } = await supabase
     .from("reward_entries")
     .select("*")
-    .eq("id", id)
-    .single();
+    .eq("batch_id", batchId);
   if (beforeError) throw new Error(beforeError.message);
-  if (before.status !== "pending") throw new Error("This entry has already been reviewed");
+  if (!before || before.length === 0) throw new Error("Submission not found");
+  if (before.some((e) => e.status !== "pending")) throw new Error("This submission has already been reviewed");
 
+  const nowIso = new Date().toISOString();
   const { data, error } = await supabase
     .from("reward_entries")
     .update({
       status: "rejected",
       reviewed_by: actor.id,
-      reviewed_at: new Date().toISOString(),
+      reviewed_at: nowIso,
       rejection_reason: parsed.reason,
     })
-    .eq("id", id)
-    .select()
-    .single();
+    .eq("batch_id", batchId)
+    .select();
   if (error) throw new Error(error.message);
 
-  await logActivity({
-    actor,
-    module: "reward_entries",
-    recordId: id,
-    action: "update",
-    previousValue: before,
-    newValue: data,
-    reason: parsed.reason,
-  });
+  for (const entry of data) {
+    await logActivity({
+      actor,
+      module: "reward_entries",
+      recordId: entry.id,
+      action: "update",
+      previousValue: before.find((e) => e.id === entry.id),
+      newValue: entry,
+      reason: parsed.reason,
+    });
+  }
 
-  await notifyAwarder(supabase, before.awarded_by, "Points award rejected", parsed.reason);
+  await notifyAwarder(supabase, before[0].awarded_by, "Points award rejected", parsed.reason);
 
   revalidatePath("/rewards/console");
   revalidatePath("/rewards/console/approvals");

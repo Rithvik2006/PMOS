@@ -2156,6 +2156,7 @@ export type Database = {
       reward_entries: {
         Row: {
           awarded_by: string
+          batch_id: string
           created_at: string
           created_by: string | null
           id: string
@@ -2176,6 +2177,7 @@ export type Database = {
         }
         Insert: {
           awarded_by: string
+          batch_id?: string
           created_at?: string
           created_by?: string | null
           id?: string
@@ -2196,6 +2198,7 @@ export type Database = {
         }
         Update: {
           awarded_by?: string
+          batch_id?: string
           created_at?: string
           created_by?: string | null
           id?: string
