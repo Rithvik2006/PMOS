@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -14,12 +14,16 @@ export function MemberRow({
   name,
   subtitle,
   points,
+  photoUrl,
   size = "default",
 }: {
   rank: number;
   name: string;
   subtitle: string;
   points: number;
+  // A team's own photo (team_building.team_picture_url) — falls back to
+  // initials like every other row when a team hasn't set one.
+  photoUrl?: string | null;
   size?: "default" | "lg";
 }) {
   const highlight = rank === 1;
@@ -28,6 +32,7 @@ export function MemberRow({
       <span className="text-muted-foreground w-6 shrink-0 text-sm font-medium">#{rank}</span>
       <div className="relative shrink-0">
         <Avatar size={size === "lg" ? "lg" : "default"}>
+          {photoUrl && <AvatarImage src={photoUrl} alt={name} />}
           <AvatarFallback className={highlight ? "bg-amber-500 text-white" : ""}>{initials(name)}</AvatarFallback>
         </Avatar>
         {highlight && <span className="absolute -top-2 -right-1.5 text-sm">👑</span>}

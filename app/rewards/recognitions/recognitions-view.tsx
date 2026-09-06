@@ -36,6 +36,7 @@ export function RecognitionsView({ members }: { members: LeaderboardMember[] }) 
                 name={top1.full_name}
                 subtitle={top1.department_name ?? "—"}
                 points={top1.total_points}
+                photoUrl={top1.photo_url}
                 size="lg"
               />
               <span className="rounded bg-amber-500 px-6 py-1 text-sm font-semibold text-white">#1</span>
@@ -48,6 +49,7 @@ export function RecognitionsView({ members }: { members: LeaderboardMember[] }) 
                   name={m.full_name}
                   subtitle={m.department_name ?? "—"}
                   points={m.total_points}
+                  photoUrl={m.photo_url}
                 />
               ))}
             </div>
@@ -74,6 +76,7 @@ export function RecognitionsView({ members }: { members: LeaderboardMember[] }) 
                   name={m.full_name}
                   subtitle={department}
                   points={m.total_points}
+                  photoUrl={m.photo_url}
                 />
               ))}
             </div>

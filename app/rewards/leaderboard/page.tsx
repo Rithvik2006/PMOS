@@ -21,7 +21,7 @@ export default async function RewardsLeaderboardPage({
 }) {
   const { period } = await searchParams;
   const isOverall = !period;
-  const { members, departments } = await getLeaderboard(period || undefined);
+  const { members, departments, teams } = await getLeaderboard(period || undefined);
   const months = recentMonths(6);
 
   const periodOptions = [
@@ -41,6 +41,7 @@ export default async function RewardsLeaderboardPage({
       <Tabs defaultValue="members">
         <TabsList>
           <TabsTrigger value="members">Members</TabsTrigger>
+          <TabsTrigger value="teams">Teams</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
         </TabsList>
 
@@ -57,8 +58,26 @@ export default async function RewardsLeaderboardPage({
                   name={m.full_name}
                   subtitle={`${m.department_name ?? "—"} · ${m.entries_count} ${m.entries_count === 1 ? "entry" : "entries"}`}
                   points={m.total_points}
+                  photoUrl={m.photo_url}
                 />
               ))
+          )}
+        </TabsContent>
+
+        <TabsContent value="teams" className="space-y-2 pt-4">
+          {teams.length === 0 ? (
+            <p className="text-muted-foreground p-6 text-center text-sm">No points recorded yet.</p>
+          ) : (
+            teams.map((t, i) => (
+              <MemberRow
+                key={t.id}
+                rank={i + 1}
+                name={t.name}
+                subtitle={`${t.department_name ?? "—"} · led by ${t.leader_name}`}
+                points={t.total_points}
+                photoUrl={t.photo_url}
+              />
+            ))
           )}
         </TabsContent>
 

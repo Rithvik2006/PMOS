@@ -14,11 +14,24 @@ export type LeaderboardMember = {
   department_name: string | null;
   total_points: number;
   entries_count: number;
+  // Only a Senior Manager (users.avatar_url) has one — a Junior Manager
+  // (team_members) has no login/profile and so no photo of their own.
+  photo_url: string | null;
 };
 
 export type LeaderboardDepartment = {
   id: string;
   name: string;
+  total_points: number;
+  member_count: number;
+};
+
+export type LeaderboardTeam = {
+  id: string;
+  name: string;
+  photo_url: string | null;
+  leader_name: string;
+  department_name: string | null;
   total_points: number;
   member_count: number;
 };
@@ -29,6 +42,7 @@ export type LeaderboardDepartment = {
 export async function getLeaderboard(period?: string | string[]): Promise<{
   members: LeaderboardMember[];
   departments: LeaderboardDepartment[];
+  teams: LeaderboardTeam[];
 }> {
   const admin = createAdminClient();
 
@@ -48,16 +62,36 @@ export async function getLeaderboard(period?: string | string[]): Promise<{
       ? admin.from("team_members").select("id, full_name, team_id").in("id", jmIds)
       : Promise.resolve({ data: [] as { id: string; full_name: string; team_id: string }[] }),
     smIds.length > 0
-      ? admin.from("users").select("id, full_name, department_id").in("id", smIds)
-      : Promise.resolve({ data: [] as { id: string; full_name: string; department_id: string | null }[] }),
+      ? admin.from("users").select("id, full_name, department_id, avatar_url").in("id", smIds)
+      : Promise.resolve({ data: [] as { id: string; full_name: string; department_id: string | null; avatar_url: string | null }[] }),
   ]);
 
-  const teamIds = [...new Set((jms ?? []).map((m) => m.team_id))];
-  const { data: teams } =
+  // A team's own points = its Senior Manager's points + all its Junior
+  // Managers' points, so every scored SM's own team needs to be looked up
+  // too (not just the teams scored JMs already belong to).
+  const teamIdsFromJms = (jms ?? []).map((m) => m.team_id);
+  const { data: smTeams } =
+    smIds.length > 0
+      ? await admin.from("teams").select("id, team_leader_id").in("team_leader_id", smIds)
+      : { data: [] as { id: string; team_leader_id: string }[] };
+  const teamIdBySmId = new Map((smTeams ?? []).map((t) => [t.team_leader_id, t.id]));
+  const teamIds = [...new Set([...teamIdsFromJms, ...(smTeams ?? []).map((t) => t.id)])];
+
+  const [{ data: teams }, { data: teamBuildings }] = await Promise.all([
     teamIds.length > 0
-      ? await admin.from("teams").select("id, department_id").in("id", teamIds)
-      : { data: [] as { id: string; department_id: string | null }[] };
+      ? admin
+          .from("teams")
+          .select("id, name, department_id, team_leader:users!teams_team_leader_id_fkey(full_name)")
+          .in("id", teamIds)
+      : Promise.resolve({
+          data: [] as { id: string; name: string | null; department_id: string | null; team_leader: { full_name: string } | null }[],
+        }),
+    teamIds.length > 0
+      ? admin.from("team_building").select("team_id, team_name, team_picture_url").in("team_id", teamIds)
+      : Promise.resolve({ data: [] as { team_id: string; team_name: string | null; team_picture_url: string | null }[] }),
+  ]);
   const departmentIdByTeam = new Map((teams ?? []).map((t) => [t.id, t.department_id]));
+  const teamBuildingByTeam = new Map((teamBuildings ?? []).map((t) => [t.team_id, t]));
 
   const allDepartmentIds = [
     ...new Set(
@@ -76,10 +110,19 @@ export async function getLeaderboard(period?: string | string[]): Promise<{
   const jmById = new Map((jms ?? []).map((m) => [m.id, m]));
   const smById = new Map((sms ?? []).map((u) => [u.id, u]));
 
+  // A subject's team: a JM's own team_id, or the team an SM leads.
+  function teamIdForSubject(e: { team_member_id: string | null; user_id: string | null }): string | null {
+    if (e.team_member_id) return jmById.get(e.team_member_id)?.team_id ?? null;
+    if (e.user_id) return teamIdBySmId.get(e.user_id) ?? null;
+    return null;
+  }
+
   const pointsByMember = new Map<string, number>();
   const entriesByMember = new Map<string, number>();
   const pointsByDepartment = new Map<string, number>();
   const membersByDepartment = new Map<string, Set<string>>();
+  const pointsByTeam = new Map<string, number>();
+  const membersByTeam = new Map<string, Set<string>>();
   for (const e of entries ?? []) {
     const subjectId = e.team_member_id ?? e.user_id;
     if (!subjectId) continue;
@@ -94,6 +137,13 @@ export async function getLeaderboard(period?: string | string[]): Promise<{
       if (!membersByDepartment.has(departmentId)) membersByDepartment.set(departmentId, new Set());
       membersByDepartment.get(departmentId)!.add(subjectId);
     }
+
+    const teamId = teamIdForSubject(e);
+    if (teamId) {
+      pointsByTeam.set(teamId, (pointsByTeam.get(teamId) ?? 0) + e.points);
+      if (!membersByTeam.has(teamId)) membersByTeam.set(teamId, new Set());
+      membersByTeam.get(teamId)!.add(subjectId);
+    }
   }
 
   const members: LeaderboardMember[] = [
@@ -104,6 +154,7 @@ export async function getLeaderboard(period?: string | string[]): Promise<{
       department_name: departmentById.get(departmentIdByTeam.get(m.team_id) ?? "") ?? null,
       total_points: pointsByMember.get(m.id) ?? 0,
       entries_count: entriesByMember.get(m.id) ?? 0,
+      photo_url: null,
     })),
     ...(sms ?? []).map((u) => ({
       id: u.id,
@@ -112,6 +163,7 @@ export async function getLeaderboard(period?: string | string[]): Promise<{
       department_name: departmentById.get(u.department_id ?? "") ?? null,
       total_points: pointsByMember.get(u.id) ?? 0,
       entries_count: entriesByMember.get(u.id) ?? 0,
+      photo_url: u.avatar_url,
     })),
   ].sort((a, b) => b.total_points - a.total_points);
 
@@ -124,7 +176,22 @@ export async function getLeaderboard(period?: string | string[]): Promise<{
     }))
     .sort((a, b) => b.total_points - a.total_points);
 
-  return { members, departments: departmentTotals };
+  const teamTotals: LeaderboardTeam[] = (teams ?? [])
+    .map((t) => {
+      const building = teamBuildingByTeam.get(t.id);
+      return {
+        id: t.id,
+        name: building?.team_name || t.name || `${t.team_leader?.full_name ?? "Unnamed"}'s Team`,
+        photo_url: building?.team_picture_url ?? null,
+        leader_name: t.team_leader?.full_name ?? "—",
+        department_name: departmentById.get(t.department_id ?? "") ?? null,
+        total_points: pointsByTeam.get(t.id) ?? 0,
+        member_count: membersByTeam.get(t.id)?.size ?? 0,
+      };
+    })
+    .sort((a, b) => b.total_points - a.total_points);
+
+  return { members, departments: departmentTotals, teams: teamTotals };
 }
 
 export type ActivePeerQuestion = {
