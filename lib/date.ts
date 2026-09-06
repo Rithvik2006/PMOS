@@ -30,3 +30,20 @@ export function istInputToISOString(localValue: string): string {
 export function isoToISTInputValue(iso: string): string {
   return new Date(new Date(iso).getTime() + IST_OFFSET_MS).toISOString().slice(0, 16);
 }
+
+// "2 hours ago" style relative time for activity feeds — falls back to a
+// plain IST date once it's more than a few weeks old, since "6 weeks ago"
+// stops being a useful unit at that point.
+export function formatRelativeTime(iso: string): string {
+  const diffSec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (diffSec < 60) return "just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} minute${diffMin === 1 ? "" : "s"} ago`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} hour${diffHour === 1 ? "" : "s"} ago`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return `${diffDay} day${diffDay === 1 ? "" : "s"} ago`;
+  const diffWeek = Math.floor(diffDay / 7);
+  if (diffWeek < 5) return `${diffWeek} week${diffWeek === 1 ? "" : "s"} ago`;
+  return formatIST(iso, { dateStyle: "medium", timeStyle: undefined }).replace(" IST", "");
+}

@@ -7,6 +7,20 @@ import { ROLE_LABEL } from "@/lib/nav-config";
 import { isOrgManager } from "@/lib/auth/guards";
 import { SmDashboard } from "./sm-dashboard";
 import { JmDashboard } from "./jm-dashboard";
+import {
+  getDepartmentDistribution,
+  getTeamDistribution,
+  getUpcomingEvents,
+  getRecentActivity,
+  getMembershipGrowth,
+  getOrgActionItems,
+  getDepartmentActionItems,
+} from "@/lib/dashboard-data";
+import { BarListCard } from "@/components/dashboard/bar-list-card";
+import { UpcomingEventsCard } from "@/components/dashboard/upcoming-events-card";
+import { ActionItemsCard } from "@/components/dashboard/action-items-card";
+import { RecentActivityCard } from "@/components/dashboard/recent-activity-card";
+import { MembershipGrowthChart } from "@/components/dashboard/membership-growth-chart";
 
 function StatCard({ label, value, href }: { label: string; value: number; href?: string }) {
   const content = (
@@ -64,6 +78,14 @@ export default async function DashboardPage({
           .eq("is_active", true)
       : { count: 0 };
 
+    const [teamDistribution, upcomingEvents, actionItems, recentActivity, membershipGrowth] = await Promise.all([
+      getTeamDistribution(supabase, departmentIds),
+      getUpcomingEvents(supabase),
+      getDepartmentActionItems(supabase, departmentIds),
+      getRecentActivity(supabase, { limit: 5 }),
+      getMembershipGrowth(supabase, (teamIds ?? []).map((t) => t.id)),
+    ]);
+
     return (
       <div className="space-y-6">
         <div>
@@ -76,21 +98,44 @@ export default async function DashboardPage({
           <StatCard label="Senior Managers" value={smCount ?? 0} href="/vp" />
           <StatCard label="Junior Managers" value={jmCount ?? 0} href="/vp" />
         </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <BarListCard title="Team Distribution" bars={teamDistribution} />
+          <UpcomingEventsCard events={upcomingEvents} />
+          <ActionItemsCard items={actionItems} />
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <RecentActivityCard items={recentActivity} />
+          <MembershipGrowthChart points={membershipGrowth} />
+        </div>
       </div>
     );
   }
 
   // administrator / lcp / pm_manager — org-wide summary
-  const [{ count: deptCount }, { count: userCount }, { count: teamCount }, { count: jmCount }] =
-    await Promise.all([
-      supabase.from("departments").select("id", { count: "exact", head: true }).eq("is_active", true),
-      supabase.from("users").select("id", { count: "exact", head: true }).eq("is_active", true),
-      supabase.from("teams").select("id", { count: "exact", head: true }),
-      supabase
-        .from("team_members")
-        .select("id", { count: "exact", head: true })
-        .eq("is_active", true),
-    ]);
+  const [
+    { count: deptCount },
+    { count: userCount },
+    { count: teamCount },
+    { count: jmCount },
+    departmentDistribution,
+    upcomingEvents,
+    actionItems,
+    recentActivity,
+    membershipGrowth,
+  ] = await Promise.all([
+    supabase.from("departments").select("id", { count: "exact", head: true }).eq("is_active", true),
+    supabase.from("users").select("id", { count: "exact", head: true }).eq("is_active", true),
+    supabase.from("teams").select("id", { count: "exact", head: true }),
+    supabase
+      .from("team_members")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true),
+    getDepartmentDistribution(supabase),
+    getUpcomingEvents(supabase),
+    getOrgActionItems(supabase),
+    getRecentActivity(supabase, { limit: 5 }),
+    getMembershipGrowth(supabase),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -103,6 +148,15 @@ export default async function DashboardPage({
         <StatCard label="Users" value={userCount ?? 0} href="/organization/users" />
         <StatCard label="Teams" value={teamCount ?? 0} href="/organization/hierarchy" />
         <StatCard label="Junior Managers" value={jmCount ?? 0} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <BarListCard title="Department Distribution" bars={departmentDistribution} />
+        <UpcomingEventsCard events={upcomingEvents} />
+        <ActionItemsCard items={actionItems} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <RecentActivityCard items={recentActivity} />
+        <MembershipGrowthChart points={membershipGrowth} />
       </div>
     </div>
   );

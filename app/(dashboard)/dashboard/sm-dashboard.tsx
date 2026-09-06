@@ -4,6 +4,16 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { MetricBar } from "@/components/shared/metric-bar";
 import { computeTeamMetrics } from "@/lib/team-metrics";
 import { currentPeriod, formatPeriod } from "@/lib/period";
+import {
+  getLeadershipStageDistribution,
+  getUpcomingEvents,
+  getSmActionItems,
+  getRecentActivity,
+} from "@/lib/dashboard-data";
+import { BarListCard } from "@/components/dashboard/bar-list-card";
+import { UpcomingEventsCard } from "@/components/dashboard/upcoming-events-card";
+import { ActionItemsCard } from "@/components/dashboard/action-items-card";
+import { RecentActivityCard } from "@/components/dashboard/recent-activity-card";
 import type { CurrentUser } from "@/lib/auth/session";
 
 function RateCard({ title, value }: { title: string; value: number | null }) {
@@ -49,7 +59,13 @@ export async function SmDashboard({ user, view }: { user: CurrentUser; view: "mo
     .order("full_name");
 
   const period = currentPeriod();
-  const metrics = await computeTeamMetrics(supabase, team.id, members ?? [], view === "month" ? period : undefined);
+  const [metrics, leadershipStages, upcomingEvents, actionItems, recentActivity] = await Promise.all([
+    computeTeamMetrics(supabase, team.id, members ?? [], view === "month" ? period : undefined),
+    getLeadershipStageDistribution(supabase, team.id, period),
+    getUpcomingEvents(supabase),
+    getSmActionItems(supabase, user.id, team.id),
+    getRecentActivity(supabase, { teamLeaderId: user.id, limit: 5 }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -82,6 +98,18 @@ export async function SmDashboard({ user, view }: { user: CurrentUser; view: "mo
         <RateCard title="Team Efficiency" value={metrics.teamEfficiencyPct} />
         <RateCard title="Team Engagement" value={metrics.teamEngagementPct} />
       </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <UpcomingEventsCard events={upcomingEvents} />
+        <ActionItemsCard items={actionItems} />
+        <RecentActivityCard items={recentActivity} />
+      </div>
+
+      <BarListCard
+        title="Leadership Stage"
+        bars={leadershipStages}
+        emptyLabel="Add Junior Managers to your team to track leadership stages."
+      />
 
       {(!members || members.length === 0) ? (
         <Card>
