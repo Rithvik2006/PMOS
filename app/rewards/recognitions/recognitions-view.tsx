@@ -2,13 +2,14 @@
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { MemberRow } from "../_components/member-row";
+import { Podium } from "../_components/podium";
 import type { LeaderboardMember } from "@/lib/rewards-public-data";
 
 // Local-only toggle (no URL round trip needed — both views render the same
 // already-filtered `members` list, just grouped differently) between one
 // flat overall ranking and a per-department breakdown.
 export function RecognitionsView({ members }: { members: LeaderboardMember[] }) {
-  const top1 = members[0];
+  const top3 = members.slice(0, 3);
 
   const byDepartment = new Map<string, LeaderboardMember[]>();
   for (const m of members) {
@@ -30,17 +31,7 @@ export function RecognitionsView({ members }: { members: LeaderboardMember[] }) 
           <p className="text-muted-foreground p-6 text-center text-sm">No points recorded for this period yet.</p>
         ) : (
           <>
-            <div className="flex flex-col items-center gap-3 py-2">
-              <MemberRow
-                rank={1}
-                name={top1.full_name}
-                subtitle={top1.department_name ?? "—"}
-                points={top1.total_points}
-                photoUrl={top1.photo_url}
-                size="lg"
-              />
-              <span className="rounded bg-amber-500 px-6 py-1 text-sm font-semibold text-white">#1</span>
-            </div>
+            <Podium top3={top3} />
             <div className="space-y-2">
               {members.slice(0, 30).map((m, i) => (
                 <MemberRow
