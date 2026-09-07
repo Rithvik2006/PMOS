@@ -185,7 +185,11 @@ export function AuditSubmissionView({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Your submission</CardTitle>
-          <Badge variant={STATUS_VARIANT[submissionStatus]}>{STATUS_LABEL[submissionStatus]}</Badge>
+          {isCycleRelaxed ? (
+            <Badge variant="secondary">Relaxed</Badge>
+          ) : (
+            <Badge variant={STATUS_VARIANT[submissionStatus]}>{STATUS_LABEL[submissionStatus]}</Badge>
+          )}
         </CardHeader>
         <CardContent className="space-y-2">
           <p className="text-sm text-muted-foreground">
