@@ -52,6 +52,7 @@ export function AuditSubmissionView({
   resources,
   exemptions,
   isCycleRelaxed,
+  relaxedReason,
   submissionStatus,
   initialAnswers,
   releasedResult,
@@ -75,6 +76,9 @@ export function AuditSubmissionView({
   // resources and questions still show for reference, but no submission is
   // required or possible and there's never a pass/fail.
   isCycleRelaxed: boolean;
+  // Reason given for the whole-cycle exemption — shown to the person
+  // instead of a pass/fail once they know they've been relaxed.
+  relaxedReason: string;
   submissionStatus: string;
   initialAnswers: Record<string, unknown>;
   releasedResult: { final_result: string | null; final_remarks: string | null } | null;
@@ -174,8 +178,9 @@ export function AuditSubmissionView({
       {isCycleRelaxed && (
         <Card className="border-secondary-foreground/20 bg-secondary/50">
           <CardContent className="p-4 text-sm">
-            <span className="font-medium">Relaxed from this entire audit cycle.</span> No submission is needed and
-            you won&apos;t receive a pass/fail for it — everything below is shown for your reference only.
+            <span className="font-medium">You&apos;ve been relaxed for this entire audit cycle</span> — {relaxedReason}.
+            No submission is needed and you won&apos;t receive a pass/fail for it — everything below is shown for
+            your reference only.
           </CardContent>
         </Card>
       )}
@@ -193,7 +198,9 @@ export function AuditSubmissionView({
         </CardHeader>
         <CardContent className="space-y-2">
           <p className="text-sm text-muted-foreground">
-            Complete every required module below and answer the questions, then submit.
+            {isCycleRelaxed
+              ? `You've been relaxed for this cycle — ${relaxedReason}.`
+              : "Complete every required module below and answer the questions, then submit."}
           </p>
           {releasedResult && (
             <div className="rounded-md border p-3 text-sm">

@@ -95,11 +95,11 @@ export default async function AuditsPage() {
 
   // Cycles this SM has been relaxed from entirely — takes priority over
   // ownResultByCycle above, same as the per-cycle Submissions table does.
-  const relaxedCycleIds = new Set<string>();
+  const relaxedReasonByCycleId = new Map<string, string>();
   if (showOwnResults && cycles && cycles.length > 0) {
     const { data: ownExemptions } = await supabase
       .from("audit_exemptions")
-      .select("audit_cycle_id")
+      .select("audit_cycle_id, reason")
       .eq("team_leader_id", user.id)
       .is("module_key", null)
       .is("question_id", null)
@@ -107,7 +107,7 @@ export default async function AuditsPage() {
         "audit_cycle_id",
         cycles.map((c) => c.id),
       );
-    for (const e of ownExemptions ?? []) relaxedCycleIds.add(e.audit_cycle_id);
+    for (const e of ownExemptions ?? []) relaxedReasonByCycleId.set(e.audit_cycle_id, e.reason || "No reason given");
   }
 
   const counts = new Map<
@@ -225,11 +225,21 @@ export default async function AuditsPage() {
                         </>
                       )}
                       {showOwnResults &&
-                        (relaxedCycleIds.has(cycle.id) ? (
-                          <TableCell colSpan={4} className="text-muted-foreground text-sm">
-                            <Badge variant="secondary">Relaxed</Badge> You're not required to submit — no pass/fail
-                            for this cycle.
-                          </TableCell>
+                        (relaxedReasonByCycleId.has(cycle.id) ? (
+                          <>
+                            <TableCell>
+                              <Badge variant="secondary">Relaxed</Badge>
+                            </TableCell>
+                            <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                              {relaxedReasonByCycleId.get(cycle.id)}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">Relaxed</Badge>
+                            </TableCell>
+                            <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                              {relaxedReasonByCycleId.get(cycle.id)}
+                            </TableCell>
+                          </>
                         ) : (
                           <>
                             <TableCell>

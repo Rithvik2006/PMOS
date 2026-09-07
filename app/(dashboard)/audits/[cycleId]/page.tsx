@@ -29,7 +29,7 @@ import { getModuleCompletionMap } from "@/lib/audit-completion";
 import { resultBadgeVariant } from "@/lib/status-colors";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import { formatIST } from "@/lib/date";
-import { hasCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
+import { hasCycleExemption, isCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
 import { BackLink } from "@/components/shared/back-link";
 import type { Json, Tables } from "@/lib/types/database.types";
 
@@ -142,6 +142,7 @@ export default async function AuditCycleConfigurePage({
   if (user.role === "senior_manager") {
     const myExemptions = exemptionsByTeamLeader.get(user.id) ?? [];
     const isCycleRelaxed = hasCycleExemption(myExemptions);
+    const relaxedReason = myExemptions.find(isCycleExemption)?.reason || "No reason given";
     const [completion, { data: submission }] = await Promise.all([
       getModuleCompletionMap(supabase, moduleKeys, user.id, cycle.period),
       supabase
@@ -191,6 +192,7 @@ export default async function AuditCycleConfigurePage({
         resources={resources ?? []}
         exemptions={myExemptions}
         isCycleRelaxed={isCycleRelaxed}
+        relaxedReason={relaxedReason}
         submissionStatus={submission?.status ?? "not_submitted"}
         initialAnswers={initialAnswers as Record<string, unknown>}
         releasedResult={releasedResult}
@@ -300,15 +302,22 @@ export default async function AuditCycleConfigurePage({
                   const submissionStatus = submission?.status ?? "not_submitted";
                   const teamExemptions = exemptionsByTeamLeader.get(team.team_leader_id) ?? [];
                   const isRelaxed = hasCycleExemption(teamExemptions);
+                  const relaxedReason = teamExemptions.find(isCycleExemption)?.reason || "No reason given";
                   return (
                     <TableRow key={team.id}>
                       <TableCell className="font-medium">{team.team_leader?.full_name}</TableCell>
                       <TableCell>{team.department?.name}</TableCell>
                       {isRelaxed ? (
-                        <TableCell colSpan={4} className="text-muted-foreground text-sm">
-                          <Badge variant="secondary">Relaxed</Badge> Not required to submit — no pass/fail for this
-                          cycle.
-                        </TableCell>
+                        <>
+                          <TableCell>
+                            <Badge variant="secondary">Relaxed</Badge>
+                          </TableCell>
+                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">{relaxedReason}</TableCell>
+                          <TableCell>
+                            <Badge variant="secondary">Relaxed</Badge>
+                          </TableCell>
+                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">{relaxedReason}</TableCell>
+                        </>
                       ) : (
                         <>
                           <TableCell>
