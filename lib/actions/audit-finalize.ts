@@ -157,6 +157,75 @@ export async function bulkReleaseInitialResults(cycleId: string, values: unknown
   return { released: updated?.length ?? 0 };
 }
 
+// Changes the correction window (both start and end, not just a later end
+// like extendCorrectionWindow) for every Team Leader in a cycle who's
+// currently in the correction phase — initial result released, final not
+// yet released. For fixing a mistake in the window set by
+// bulkReleaseInitialResults, not just extending it.
+export async function bulkUpdateCorrectionWindow(cycleId: string, values: unknown) {
+  const actor = await requireRole(...FINALIZE_ROLES);
+  const parsed = correctionWindowFormSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data: submissions } = await supabase
+    .from("audit_submissions")
+    .select("id, team_leader_id")
+    .eq("audit_cycle_id", cycleId);
+  const submissionIds = (submissions ?? []).map((s) => s.id);
+  if (submissionIds.length === 0) return { updated: 0 };
+
+  const { data: eligible } = await supabase
+    .from("audit_results")
+    .select("*")
+    .in("audit_submission_id", submissionIds)
+    .not("initial_released_at", "is", null)
+    .eq("is_released", false);
+
+  if (!eligible || eligible.length === 0) return { updated: 0 };
+
+  const windowStart = new Date(parsed.correction_window_start).toISOString();
+  const windowEnd = new Date(parsed.correction_window_end).toISOString();
+
+  const { data: updated, error } = await supabase
+    .from("audit_results")
+    .update({
+      correction_window_start: windowStart,
+      correction_window_end: windowEnd,
+    })
+    .in(
+      "id",
+      eligible.map((r) => r.id),
+    )
+    .select();
+  if (error) throw new Error(error.message);
+
+  const teamLeaderBySubmission = new Map((submissions ?? []).map((s) => [s.id, s.team_leader_id]));
+
+  await Promise.all(
+    (updated ?? []).map(async (result) => {
+      const teamLeaderId = teamLeaderBySubmission.get(result.audit_submission_id);
+      await logActivity({
+        actor,
+        module: "audit_results",
+        recordId: result.id,
+        action: "update",
+        teamLeaderId,
+      });
+      if (teamLeaderId) {
+        await createNotification({
+          recipientUserId: teamLeaderId,
+          title: "Correction window updated",
+          body: `Your correction window is now ${formatIST(windowStart)} – ${formatIST(windowEnd)}.`,
+          linkUrl: `/audits/${cycleId}`,
+        });
+      }
+    }),
+  );
+
+  revalidatePath(`/audits/${cycleId}`);
+  return { updated: updated?.length ?? 0 };
+}
+
 // Releases every finalized-but-not-yet-released final status in a cycle to
 // their Team Leaders at once. Can be used any time during or after the
 // correction window (there is no lower bound — finalizing itself already

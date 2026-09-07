@@ -238,6 +238,11 @@ export default async function AuditCycleConfigurePage({
     const eligibleFinalCount = nonExemptSubmissions.filter(
       (s) => s.audit_results?.final_result && !s.audit_results.is_released,
     ).length;
+    // Currently in the correction phase — initial released, not yet
+    // finalized-and-released — so their correction window can be edited.
+    const eligibleWindowEditCount = nonExemptSubmissions.filter(
+      (s) => s.audit_results?.initial_released_at && !s.audit_results.is_released,
+    ).length;
 
     let cyclePass = 0;
     let cycleFail = 0;
@@ -275,6 +280,7 @@ export default async function AuditCycleConfigurePage({
               cycleId={cycleId}
               eligibleInitialCount={eligibleInitialCount}
               eligibleFinalCount={eligibleFinalCount}
+              eligibleWindowEditCount={eligibleWindowEditCount}
             />
           )}
         </CardHeader>
