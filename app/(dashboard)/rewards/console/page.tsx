@@ -168,7 +168,7 @@ export default async function RewardsConsolePage() {
                       <TableCell>
                         <Badge variant={STATUS_VARIANT[e.status]}>{e.status}</Badge>
                       </TableCell>
-                      <TableCell className="text-muted-foreground max-w-[220px] text-sm">{e.note ?? "—"}</TableCell>
+                      <TableCell className="text-muted-foreground max-w-[220px] whitespace-normal break-words text-sm">{e.note ?? "—"}</TableCell>
                       <TableCell className="text-right">{canDelete && <DeleteEntryButton id={e.id} />}</TableCell>
                     </TableRow>
                   );

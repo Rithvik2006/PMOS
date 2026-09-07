@@ -312,11 +312,11 @@ export default async function AuditCycleConfigurePage({
                           <TableCell>
                             <Badge variant="secondary">Relaxed</Badge>
                           </TableCell>
-                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">{relaxedReason}</TableCell>
+                          <TableCell className="max-w-[220px] whitespace-normal break-words text-sm text-muted-foreground">{relaxedReason}</TableCell>
                           <TableCell>
                             <Badge variant="secondary">Relaxed</Badge>
                           </TableCell>
-                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">{relaxedReason}</TableCell>
+                          <TableCell className="max-w-[220px] whitespace-normal break-words text-sm text-muted-foreground">{relaxedReason}</TableCell>
                         </>
                       ) : (
                         <>
@@ -329,7 +329,7 @@ export default async function AuditCycleConfigurePage({
                               </Badge>
                             )}
                           </TableCell>
-                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                          <TableCell className="max-w-[220px] whitespace-normal break-words text-sm text-muted-foreground">
                             {result?.initial_remarks || "—"}
                           </TableCell>
                           <TableCell>
@@ -339,7 +339,7 @@ export default async function AuditCycleConfigurePage({
                               <span className="text-muted-foreground">—</span>
                             )}
                           </TableCell>
-                          <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                          <TableCell className="max-w-[220px] whitespace-normal break-words text-sm text-muted-foreground">
                             {result?.final_remarks || "—"}
                           </TableCell>
                         </>

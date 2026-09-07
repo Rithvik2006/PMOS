@@ -230,13 +230,13 @@ export default async function AuditsPage() {
                             <TableCell>
                               <Badge variant="secondary">Relaxed</Badge>
                             </TableCell>
-                            <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                            <TableCell className="max-w-[220px] whitespace-normal break-words text-sm text-muted-foreground">
                               {relaxedReasonByCycleId.get(cycle.id)}
                             </TableCell>
                             <TableCell>
                               <Badge variant="secondary">Relaxed</Badge>
                             </TableCell>
-                            <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                            <TableCell className="max-w-[220px] whitespace-normal break-words text-sm text-muted-foreground">
                               {relaxedReasonByCycleId.get(cycle.id)}
                             </TableCell>
                           </>
@@ -251,7 +251,7 @@ export default async function AuditsPage() {
                                 </Badge>
                               )}
                             </TableCell>
-                            <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                            <TableCell className="max-w-[220px] whitespace-normal break-words text-sm text-muted-foreground">
                               {(ownInitialReleased && own?.initial_remarks) || "—"}
                             </TableCell>
                             <TableCell>
@@ -261,7 +261,7 @@ export default async function AuditsPage() {
                                 <span className="text-muted-foreground">—</span>
                               )}
                             </TableCell>
-                            <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                            <TableCell className="max-w-[220px] whitespace-normal break-words text-sm text-muted-foreground">
                               {(ownFinalReleased && own?.final_remarks) || "—"}
                             </TableCell>
                           </>
