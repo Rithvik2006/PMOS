@@ -17,7 +17,10 @@ const FINALIZE_ROLES = ["administrator", "pm_manager", "vice_president", "lcp"] 
 
 // Finalizes the audit result for one submission. Available once the initial
 // result has been released (the correction window has been defined) — can
-// be used any time during or after that window.
+// be used any time during or after that window. Re-finalizing after the
+// final result has already been released to the Team Leader is allowed too
+// (e.g. correcting a fail to a pass) — since `is_released` is left as-is,
+// the correction is visible to them immediately, no separate re-release step.
 export async function finalizeAuditResult(submissionId: string, values: unknown) {
   const actor = await requireRole(...FINALIZE_ROLES);
   const parsed = auditReviewFormSchema.parse(values);
@@ -61,6 +64,21 @@ export async function finalizeAuditResult(submissionId: string, values: unknown)
     newValue: result,
     teamLeaderId: submission?.team_leader_id,
   });
+
+  // Already released before this call, and the result actually changed —
+  // this is a correction to something the Team Leader already saw, not the
+  // first release (bulkReleaseFinalResults already notifies for that case).
+  if (submission && existing.is_released && existing.final_result !== result.final_result) {
+    await createNotification({
+      recipientUserId: submission.team_leader_id,
+      title: "Audit result corrected",
+      body:
+        result.final_result === "pass"
+          ? "Your final audit result was corrected: you passed."
+          : "Your final audit result was corrected.",
+      linkUrl: `/audits/${submission.audit_cycle_id}`,
+    });
+  }
 
   if (submission) {
     revalidatePath(`/audits/${submission.audit_cycle_id}`);

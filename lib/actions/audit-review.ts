@@ -56,6 +56,14 @@ export async function reviewAuditSubmission(submissionId: string, values: unknow
       body: parsed.remarks ?? "Your audit submission needs corrections before it can pass.",
       linkUrl: `/audits/${submission.audit_cycle_id}`,
     });
+  } else if (submission.status === "correction_required" || submission.status === "resubmitted") {
+    // Correcting an earlier mistaken fail (or a genuine resubmission) back
+    // to a pass — clear the "needs correction" flag this submission was
+    // left with, so the status shown at the top of this page (and
+    // everywhere else that reads audit_submissions.status) reflects the
+    // new decision instead of staying stuck on the old one.
+    const { error } = await supabase.from("audit_submissions").update({ status: "submitted" }).eq("id", submissionId);
+    if (error) throw new Error(error.message);
   }
 
   await logActivity({

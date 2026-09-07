@@ -46,33 +46,39 @@ export function FinalizeForm({
     );
   }
 
-  if (result.is_released) {
-    return (
-      <div className="space-y-1 text-sm">
-        <p>
-          Final result: <Badge variant={result.final_result === "pass" ? "success" : "destructive"}>
-            {result.final_result}
-          </Badge>
-        </p>
-        <p className="text-muted-foreground">Released to the Team Leader.</p>
-      </div>
-    );
-  }
-
   const windowEnd = result.correction_window_end ? new Date(result.correction_window_end) : null;
   const windowClosed = windowEnd ? windowEnd.getTime() <= Date.now() : false;
 
+  // Once released, changing the result here is a correction, not a first
+  // finalize — it takes effect immediately (no separate re-release step,
+  // `is_released` is left as-is) and the Team Leader is notified.
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Correction window {windowClosed ? "closed" : "is open"}
-        {windowEnd && ` at ${formatIST(windowEnd.toISOString())}`}. Finalize now — the final status is released to all
-        Team Leaders at once from the cycle page, any time during or after the window.
-      </p>
-      {result.final_result && (
-        <p className="text-sm text-muted-foreground">
-          Finalized as <span className="font-medium">{result.final_result}</span> — not yet released.
-        </p>
+      {result.is_released ? (
+        <div className="space-y-1 text-sm">
+          <p>
+            Final result:{" "}
+            <Badge variant={result.final_result === "pass" ? "success" : "destructive"}>
+              {result.final_result}
+            </Badge>
+          </p>
+          <p className="text-muted-foreground">
+            Released to the Team Leader. Changing it below corrects what they see immediately.
+          </p>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Correction window {windowClosed ? "closed" : "is open"}
+            {windowEnd && ` at ${formatIST(windowEnd.toISOString())}`}. Finalize now — the final status is released
+            to all Team Leaders at once from the cycle page, any time during or after the window.
+          </p>
+          {result.final_result && (
+            <p className="text-sm text-muted-foreground">
+              Finalized as <span className="font-medium">{result.final_result}</span> — not yet released.
+            </p>
+          )}
+        </>
       )}
       <Textarea
         placeholder="Final remarks (optional)"
@@ -81,10 +87,10 @@ export function FinalizeForm({
       />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => finalize("pass")} disabled={isPending}>
-          Finalize as pass
+          {result.is_released ? "Correct to pass" : "Finalize as pass"}
         </Button>
         <Button variant="destructive" onClick={() => finalize("fail")} disabled={isPending}>
-          Finalize as fail
+          {result.is_released ? "Correct to fail" : "Finalize as fail"}
         </Button>
       </div>
     </div>
