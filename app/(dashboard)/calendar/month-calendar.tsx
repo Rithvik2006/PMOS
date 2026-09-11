@@ -29,6 +29,7 @@ export type CalendarEventLite = {
   event_time: string | null;
   visibility: EventVisibility;
   creatorName: string | null;
+  formLink: string | null;
   canManage: boolean;
 };
 
@@ -149,6 +150,19 @@ export function MonthCalendar({
                       {event.mode === "offline" ? "Place" : event.mode === "online" ? "Link" : "WhatsApp"}
                     </span>
                     {event.location_detail}
+                  </p>
+                )}
+                {event.formLink && (
+                  <p className="text-sm">
+                    <span className="label-caps text-muted-foreground mr-2">RSVP form</span>
+                    <a
+                      href={event.formLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:underline"
+                    >
+                      {event.formLink}
+                    </a>
                   </p>
                 )}
                 <div className="flex gap-2 pt-1">

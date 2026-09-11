@@ -39,11 +39,23 @@ export async function createCalendarEvent(values: unknown) {
       event_time: parsed.event_time || null,
       visibility: parsed.visibility,
       remind_before_minutes: parsed.remind_before_minutes,
+      form_link: parsed.form_link || null,
     })
     .select()
     .single();
 
   if (error) throw new Error(error.message);
+
+  if (parsed.questions && parsed.questions.length > 0) {
+    const { error: questionsError } = await supabase.from("event_questions").insert(
+      parsed.questions.map((question_text, i) => ({
+        calendar_event_id: data.id,
+        question_text,
+        question_order: i,
+      })),
+    );
+    if (questionsError) throw new Error(questionsError.message);
+  }
 
   await logActivity({
     actor,

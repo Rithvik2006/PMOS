@@ -56,6 +56,7 @@ export default async function CalendarPage({
       event_time: e.event_time,
       visibility: e.visibility as EventVisibility,
       creatorName: e.creator?.full_name ?? null,
+      formLink: e.form_link,
       canManage,
     });
     eventsByDate[e.event_date] = list;

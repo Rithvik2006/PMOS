@@ -803,6 +803,7 @@ export type Database = {
           description: string | null
           event_date: string
           event_time: string | null
+          form_link: string | null
           id: string
           location_detail: string | null
           mode: string
@@ -818,6 +819,7 @@ export type Database = {
           description?: string | null
           event_date: string
           event_time?: string | null
+          form_link?: string | null
           id?: string
           location_detail?: string | null
           mode: string
@@ -833,6 +835,7 @@ export type Database = {
           description?: string | null
           event_date?: string
           event_time?: string | null
+          form_link?: string | null
           id?: string
           location_detail?: string | null
           mode?: string
@@ -1086,6 +1089,7 @@ export type Database = {
       }
       event_attendance: {
         Row: {
+          answers: Json
           calendar_event_id: string
           created_at: string
           id: string
@@ -1096,6 +1100,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          answers?: Json
           calendar_event_id: string
           created_at?: string
           id?: string
@@ -1106,6 +1111,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          answers?: Json
           calendar_event_id?: string
           created_at?: string
           id?: string
@@ -1135,6 +1141,38 @@ export type Database = {
             columns: ["team_member_id"]
             isOneToOne: false
             referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_questions: {
+        Row: {
+          calendar_event_id: string
+          created_at: string
+          id: string
+          question_order: number
+          question_text: string
+        }
+        Insert: {
+          calendar_event_id: string
+          created_at?: string
+          id?: string
+          question_order?: number
+          question_text: string
+        }
+        Update: {
+          calendar_event_id?: string
+          created_at?: string
+          id?: string
+          question_order?: number
+          question_text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_questions_calendar_event_id_fkey"
+            columns: ["calendar_event_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_events"
             referencedColumns: ["id"]
           },
         ]

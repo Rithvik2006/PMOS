@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,17 +67,34 @@ export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?
       event_time: "",
       visibility: role === "senior_manager" ? "only_me" : "all_departments",
       remind_before_minutes: null,
+      form_link: "",
+      questions: [],
     },
   });
 
   const mode = form.watch("mode");
+  const [questions, setQuestions] = useState<string[]>([]);
+
+  function addQuestion() {
+    setQuestions((prev) => [...prev, ""]);
+  }
+  function updateQuestion(i: number, value: string) {
+    setQuestions((prev) => prev.map((q, idx) => (idx === i ? value : q)));
+  }
+  function removeQuestion(i: number) {
+    setQuestions((prev) => prev.filter((_, idx) => idx !== i));
+  }
 
   async function onSubmit(values: CalendarEventFormValues) {
     try {
-      await createCalendarEvent(values);
+      await createCalendarEvent({
+        ...values,
+        questions: questions.map((q) => q.trim()).filter(Boolean),
+      });
       toast.success("Event added");
       setOpen(false);
       form.reset();
+      setQuestions([]);
       router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to add event");
@@ -252,6 +270,41 @@ export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="form_link"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>RSVP form link (optional)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="https://forms.google.com/..." {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="space-y-2">
+              <FormLabel>Custom RSVP questions (optional)</FormLabel>
+              <p className="text-muted-foreground text-xs">
+                Team Leaders answer Yes/No for each Junior Manager alongside attending/not attending — e.g.
+                &quot;Did they fill the RSVP form?&quot;
+              </p>
+              {questions.map((q, i) => (
+                <div key={i} className="flex gap-2">
+                  <Input
+                    value={q}
+                    onChange={(e) => updateQuestion(i, e.target.value)}
+                    placeholder="Did they fill the RSVP form?"
+                  />
+                  <Button type="button" variant="outline" size="icon" onClick={() => removeQuestion(i)}>
+                    <X className="size-4" />
+                  </Button>
+                </div>
+              ))}
+              <Button type="button" variant="outline" size="sm" onClick={addQuestion}>
+                Add question
+              </Button>
+            </div>
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Adding..." : "Add event"}

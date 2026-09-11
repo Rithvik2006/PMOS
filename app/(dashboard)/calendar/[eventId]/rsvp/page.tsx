@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -31,6 +31,13 @@ export default async function EventRsvpPage({
   const { data: event } = await supabase.from("calendar_events").select("*").eq("id", eventId).single();
   if (!event) notFound();
 
+  const { data: questionsData } = await supabase
+    .from("event_questions")
+    .select("id, question_text")
+    .eq("calendar_event_id", eventId)
+    .order("question_order", { ascending: true });
+  const questions = questionsData ?? [];
+
   // Org-wide view — every role, including Junior Managers, can see who's
   // attending and why. The joined team_member/team/leader names span teams
   // the viewer doesn't otherwise have read access to (team_members/teams
@@ -45,7 +52,10 @@ export default async function EventRsvpPage({
     .eq("calendar_event_id", eventId);
 
   let ownTeamMembers: { id: string; full_name: string }[] = [];
-  const ownResponseByMember = new Map<string, { is_attending: boolean; reason: string | null }>();
+  const ownResponseByMember = new Map<
+    string,
+    { is_attending: boolean; reason: string | null; answers: Record<string, boolean> }
+  >();
   if (user.role === "senior_manager") {
     const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", user.id).single();
     const { data: members } = team
@@ -60,7 +70,11 @@ export default async function EventRsvpPage({
 
     for (const r of responses ?? []) {
       if (r.team_member?.team_id === team?.id) {
-        ownResponseByMember.set(r.team_member_id, { is_attending: r.is_attending, reason: r.reason });
+        ownResponseByMember.set(r.team_member_id, {
+          is_attending: r.is_attending,
+          reason: r.reason,
+          answers: (r.answers as Record<string, boolean>) ?? {},
+        });
       }
     }
   }
@@ -72,6 +86,7 @@ export default async function EventRsvpPage({
       teamLeaderName: r.team_member?.teams?.team_leader?.full_name ?? "—",
       isAttending: r.is_attending,
       reason: r.reason,
+      answers: (r.answers as Record<string, boolean>) ?? {},
     }))
     .sort((a, b) => a.teamLeaderName.localeCompare(b.teamLeaderName) || a.memberName.localeCompare(b.memberName));
 
@@ -93,6 +108,16 @@ export default async function EventRsvpPage({
           {event.event_date}
           {event.event_time ? ` at ${event.event_time}` : ""} · RSVP
         </p>
+        {event.form_link && (
+          <a
+            href={event.form_link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary mt-2 inline-flex items-center gap-1 text-sm hover:underline"
+          >
+            Fill the RSVP form <ExternalLink className="size-3.5" />
+          </a>
+        )}
       </div>
 
       {user.role === "senior_manager" && (
@@ -107,6 +132,7 @@ export default async function EventRsvpPage({
               <RsvpForm
                 calendarEventId={eventId}
                 members={ownTeamMembers}
+                questions={questions}
                 existing={Object.fromEntries(ownResponseByMember)}
               />
             )}
@@ -136,6 +162,9 @@ export default async function EventRsvpPage({
                   <TableHead>Team Leader</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Reason</TableHead>
+                  {questions.map((q) => (
+                    <TableHead key={q.id}>{q.question_text}</TableHead>
+                  ))}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -151,6 +180,17 @@ export default async function EventRsvpPage({
                     <TableCell className="text-muted-foreground max-w-[280px] whitespace-normal break-words text-sm">
                       {r.reason ?? "—"}
                     </TableCell>
+                    {questions.map((q) => (
+                      <TableCell key={q.id}>
+                        {q.id in r.answers ? (
+                          <Badge variant={r.answers[q.id] ? "success" : "destructive"}>
+                            {r.answers[q.id] ? "Yes" : "No"}
+                          </Badge>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    ))}
                   </TableRow>
                 ))}
               </TableBody>

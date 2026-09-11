@@ -57,6 +57,13 @@ export const calendarEventFormSchema = z
     event_time: z.string().optional().or(z.literal("")),
     visibility: z.enum(EVENT_VISIBILITIES),
     remind_before_minutes: z.number().nullable(),
+    // Optional external form (e.g. a Google Form) attendees fill out —
+    // linked from the RSVP page alongside the attending/not-attending marking.
+    form_link: z.string().trim().url("Enter a valid URL").optional().or(z.literal("")),
+    // Custom Yes/No questions a Team Leader answers per Junior Manager on
+    // the RSVP page, alongside attending/not attending (e.g. "Did they
+    // fill the RSVP form?"). Set once at event creation.
+    questions: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
   })
   .refine((v) => v.mode !== "offline" || !!v.location_detail, {
     message: "Place name is required for an offline event",

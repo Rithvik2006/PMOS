@@ -18,6 +18,7 @@ export async function markEventAttendance(values: unknown) {
     team_member_id: e.team_member_id,
     is_attending: e.is_attending,
     reason: e.is_attending ? null : e.reason || null,
+    answers: e.answers ?? {},
     marked_by: actor.id,
     updated_at: new Date().toISOString(),
   }));

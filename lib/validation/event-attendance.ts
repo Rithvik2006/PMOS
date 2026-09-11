@@ -5,6 +5,8 @@ export const eventAttendanceEntrySchema = z
     team_member_id: z.string().uuid(),
     is_attending: z.boolean(),
     reason: z.string().trim().max(500).optional().or(z.literal("")),
+    // Answers to the event's custom Yes/No questions, keyed by question id.
+    answers: z.record(z.string().uuid(), z.boolean()).optional(),
   })
   .refine((v) => v.is_attending || (v.reason && v.reason.trim().length > 0), {
     message: "Give a reason for not attending",
