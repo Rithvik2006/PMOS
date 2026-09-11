@@ -2,6 +2,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getActivePeerQuestions, getPublicPeerResponses } from "@/lib/rewards-public-data";
 import { PeerRecognitionForm } from "./peer-form";
 
+// Reads via the admin client at request time (recent recognitions change
+// often) — without this, Next statically prerenders the page at build
+// time, when the service-role env vars aren't available.
+export const dynamic = "force-dynamic";
+
 export default async function PeerRecognitionPage() {
   const [questions, responses] = await Promise.all([getActivePeerQuestions(), getPublicPeerResponses()]);
 
