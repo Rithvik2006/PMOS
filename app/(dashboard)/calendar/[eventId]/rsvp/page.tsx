@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { RsvpForm } from "./rsvp-form";
+import { OwnRsvpForm } from "./own-rsvp-form";
 
 export default async function EventRsvpPage({
   params,
@@ -47,7 +48,7 @@ export default async function EventRsvpPage({
   const { data: responses } = await admin
     .from("event_attendance")
     .select(
-      "*, team_member:team_members(id, full_name, team_id, teams(team_leader_id, team_leader:users!teams_team_leader_id_fkey(full_name)))",
+      "*, team_member:team_members(id, full_name, team_id, teams(team_leader_id, team_leader:users!teams_team_leader_id_fkey(full_name))), user:users!event_attendance_user_id_fkey(id, full_name)",
     )
     .eq("calendar_event_id", eventId);
 
@@ -56,6 +57,8 @@ export default async function EventRsvpPage({
     string,
     { is_attending: boolean; reason: string | null; answers: Record<string, boolean> }
   >();
+  let ownSelfResponse: { is_attending: boolean; reason: string | null; answers: Record<string, boolean> } | null =
+    null;
   if (user.role === "senior_manager") {
     const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", user.id).single();
     const { data: members } = team
@@ -69,12 +72,19 @@ export default async function EventRsvpPage({
     ownTeamMembers = members ?? [];
 
     for (const r of responses ?? []) {
-      if (r.team_member?.team_id === team?.id) {
+      if (r.team_member_id && r.team_member?.team_id === team?.id) {
         ownResponseByMember.set(r.team_member_id, {
           is_attending: r.is_attending,
           reason: r.reason,
           answers: (r.answers as Record<string, boolean>) ?? {},
         });
+      }
+      if (r.user_id === user.id) {
+        ownSelfResponse = {
+          is_attending: r.is_attending,
+          reason: r.reason,
+          answers: (r.answers as Record<string, boolean>) ?? {},
+        };
       }
     }
   }
@@ -82,8 +92,8 @@ export default async function EventRsvpPage({
   const responseRows = (responses ?? [])
     .map((r) => ({
       id: r.id,
-      memberName: r.team_member?.full_name ?? "—",
-      teamLeaderName: r.team_member?.teams?.team_leader?.full_name ?? "—",
+      memberName: r.team_member?.full_name ?? r.user?.full_name ?? "—",
+      teamLeaderName: r.team_member?.teams?.team_leader?.full_name ?? r.user?.full_name ?? "—",
       isAttending: r.is_attending,
       reason: r.reason,
       answers: (r.answers as Record<string, boolean>) ?? {},
@@ -119,6 +129,17 @@ export default async function EventRsvpPage({
           </a>
         )}
       </div>
+
+      {user.role === "senior_manager" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Your attendance</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <OwnRsvpForm calendarEventId={eventId} questions={questions} existing={ownSelfResponse} />
+          </CardContent>
+        </Card>
+      )}
 
       {user.role === "senior_manager" && (
         <Card>

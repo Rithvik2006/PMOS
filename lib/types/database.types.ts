@@ -1096,8 +1096,9 @@ export type Database = {
           is_attending: boolean
           marked_by: string
           reason: string | null
-          team_member_id: string
+          team_member_id: string | null
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           answers?: Json
@@ -1107,8 +1108,9 @@ export type Database = {
           is_attending: boolean
           marked_by: string
           reason?: string | null
-          team_member_id: string
+          team_member_id?: string | null
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           answers?: Json
@@ -1118,8 +1120,9 @@ export type Database = {
           is_attending?: boolean
           marked_by?: string
           reason?: string | null
-          team_member_id?: string
+          team_member_id?: string | null
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -1141,6 +1144,13 @@ export type Database = {
             columns: ["team_member_id"]
             isOneToOne: false
             referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_attendance_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]

@@ -19,3 +19,18 @@ export const eventAttendanceFormSchema = z.object({
 });
 
 export type EventAttendanceFormValues = z.infer<typeof eventAttendanceFormSchema>;
+
+// A Senior Manager RSVPing for themselves, alongside marking their JMs.
+export const ownEventAttendanceFormSchema = z
+  .object({
+    calendar_event_id: z.string().uuid(),
+    is_attending: z.boolean(),
+    reason: z.string().trim().max(500).optional().or(z.literal("")),
+    answers: z.record(z.string().uuid(), z.boolean()).optional(),
+  })
+  .refine((v) => v.is_attending || (v.reason && v.reason.trim().length > 0), {
+    message: "Give a reason for not attending",
+    path: ["reason"],
+  });
+
+export type OwnEventAttendanceFormValues = z.infer<typeof ownEventAttendanceFormSchema>;
