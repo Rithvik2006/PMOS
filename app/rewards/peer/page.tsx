@@ -2,6 +2,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getActivePeerQuestions, getPublicPeerResponses } from "@/lib/rewards-public-data";
 import { PeerRecognitionForm } from "./peer-form";
 
+// Reads via the admin (service-role) client at request time. Without this,
+// Next statically prerenders the page at build time — the only route in
+// app/rewards/* that would, since it has no searchParams to force dynamic
+// rendering the way leaderboard/recognitions do — and the service-role env
+// var isn't available during that build step, crashing the build.
+export const dynamic = "force-dynamic";
+
 export default async function PeerRecognitionPage() {
   const [questions, responses] = await Promise.all([getActivePeerQuestions(), getPublicPeerResponses()]);
 
