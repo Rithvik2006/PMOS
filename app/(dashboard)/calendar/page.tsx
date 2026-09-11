@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isOrgManager } from "@/lib/auth/guards";
 import { Button } from "@/components/ui/button";
 import { MonthCalendar, type CalendarEventLite } from "./month-calendar";
@@ -37,10 +38,22 @@ export default async function CalendarPage({
   const supabase = await createClient();
   const { data: events } = await supabase
     .from("calendar_events")
-    .select("*, creator:users!calendar_events_created_by_fkey(full_name)")
+    .select("*")
     .gte("event_date", start)
     .lte("event_date", end)
     .order("event_time", { ascending: true, nullsFirst: true });
+
+  // "Added by" needs the creator's name even when the viewer's own RLS on
+  // users wouldn't let them read that row directly (e.g. a Senior Manager
+  // viewing an event an org manager created) — narrow admin-client lookup,
+  // same basis as the RSVP page's cross-team name reads.
+  const creatorIds = [...new Set((events ?? []).map((e) => e.created_by).filter((id): id is string => !!id))];
+  const admin = createAdminClient();
+  const { data: creators } =
+    creatorIds.length > 0
+      ? await admin.from("users").select("id, full_name").in("id", creatorIds)
+      : { data: [] as { id: string; full_name: string }[] };
+  const creatorNameById = new Map((creators ?? []).map((c) => [c.id, c.full_name]));
 
   const eventsByDate: Record<string, CalendarEventLite[]> = {};
   for (const e of events ?? []) {
@@ -55,7 +68,7 @@ export default async function CalendarPage({
       event_date: e.event_date,
       event_time: e.event_time,
       visibility: e.visibility as EventVisibility,
-      creatorName: e.creator?.full_name ?? null,
+      creatorName: e.created_by ? (creatorNameById.get(e.created_by) ?? null) : null,
       formLink: e.form_link,
       canManage,
     });
