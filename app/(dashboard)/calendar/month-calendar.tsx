@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { EventActions } from "./event-actions";
@@ -149,7 +151,17 @@ export function MonthCalendar({
                     {event.location_detail}
                   </p>
                 )}
-                {event.canManage && <EventActions eventId={event.id} />}
+                <div className="flex gap-2 pt-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    nativeButton={false}
+                    render={<Link href={`/calendar/${event.id}/rsvp`} />}
+                  >
+                    RSVP
+                  </Button>
+                  {event.canManage && <EventActions eventId={event.id} />}
+                </div>
               </CardContent>
             </Card>
           ))}
