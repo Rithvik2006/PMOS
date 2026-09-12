@@ -70,6 +70,7 @@ export default async function CalendarPage({
       visibility: e.visibility as EventVisibility,
       creatorName: e.created_by ? (creatorNameById.get(e.created_by) ?? null) : null,
       formLink: e.form_link,
+      remindBeforeMinutes: e.remind_before_minutes,
       canManage,
     });
     eventsByDate[e.event_date] = list;

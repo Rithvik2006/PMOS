@@ -69,6 +69,50 @@ export async function createCalendarEvent(values: unknown) {
   return data;
 }
 
+export async function updateCalendarEvent(id: string, values: unknown) {
+  const actor = await requireUser();
+  const parsed = calendarEventFormSchema.parse(values);
+
+  if (actor.role === "senior_manager" && !SM_EVENT_VISIBILITIES.includes(parsed.visibility)) {
+    throw new Error("Senior Managers can only share events with themselves or their own team.");
+  }
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("calendar_events").select("*").eq("id", id).single();
+  if (!before) throw new Error("Event not found");
+
+  const { data, error } = await supabase
+    .from("calendar_events")
+    .update({
+      title: parsed.title,
+      description: parsed.description || null,
+      mode: parsed.mode,
+      location_detail: parsed.location_detail || null,
+      event_date: parsed.event_date,
+      event_time: parsed.event_time || null,
+      visibility: parsed.visibility,
+      remind_before_minutes: parsed.remind_before_minutes,
+      form_link: parsed.form_link || null,
+    })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "calendar_events",
+    recordId: id,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+
+  revalidatePath("/calendar");
+  return data;
+}
+
 export async function deleteCalendarEvent(id: string) {
   const actor = await requireUser();
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { X } from "lucide-react";
@@ -45,10 +45,201 @@ import {
   type EventMode,
   type EventVisibility,
 } from "@/lib/validation/calendar";
-import { createCalendarEvent } from "@/lib/actions/calendar";
+import { createCalendarEvent, updateCalendarEvent } from "@/lib/actions/calendar";
 import type { Database } from "@/lib/types/database.types";
 
 type Role = Database["public"]["Enums"]["user_role"];
+
+// Shared by AddEventDialog and EditEventDialog — everything except the
+// custom-questions list, which only makes sense at creation time (editing
+// existing questions isn't supported yet).
+function EventFormFields({
+  form,
+  visibilityOptions,
+}: {
+  form: UseFormReturn<CalendarEventFormValues>;
+  visibilityOptions: readonly EventVisibility[];
+}) {
+  const mode = form.watch("mode");
+
+  return (
+    <>
+      <FormField
+        control={form.control}
+        name="title"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Title</FormLabel>
+            <FormControl>
+              <Input {...field} />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="description"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Description (optional)</FormLabel>
+            <FormControl>
+              <Textarea {...field} />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <div className="grid grid-cols-2 gap-4">
+        <FormField
+          control={form.control}
+          name="event_date"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Date</FormLabel>
+              <FormControl>
+                <Input type="date" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="event_time"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Time (optional)</FormLabel>
+              <FormControl>
+                <Input type="time" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+      <FormField
+        control={form.control}
+        name="mode"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Where is it happening?</FormLabel>
+            <Select
+              value={field.value}
+              onValueChange={(v) => {
+                if (!v) return;
+                field.onChange(v);
+                form.setValue("location_detail", "");
+              }}
+            >
+              <FormControl>
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {(value: EventMode | null) => (value ? EVENT_MODE_LABELS[value] : "Select")}
+                  </SelectValue>
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {EVENT_MODES.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {EVENT_MODE_LABELS[m]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="location_detail"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{EVENT_MODE_LOCATION_LABEL[mode]}</FormLabel>
+            <FormControl>
+              <Input {...field} />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="visibility"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Who can see this?</FormLabel>
+            <Select value={field.value} onValueChange={(v) => v && field.onChange(v)}>
+              <FormControl>
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {(value: EventVisibility | null) => (value ? EVENT_VISIBILITY_LABELS[value] : "Select")}
+                  </SelectValue>
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {visibilityOptions.map((v) => (
+                  <SelectItem key={v} value={v}>
+                    {EVENT_VISIBILITY_LABELS[v]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="remind_before_minutes"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Reminder</FormLabel>
+            <Select
+              value={field.value === null ? "none" : String(field.value)}
+              onValueChange={(v) => {
+                const opt = REMINDER_OPTIONS.find((o) => o.value === v);
+                field.onChange(opt?.minutes ?? null);
+              }}
+            >
+              <FormControl>
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {(value: string | null) =>
+                      REMINDER_OPTIONS.find((o) => o.value === value)?.label ?? "No reminder"
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {REMINDER_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="form_link"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>RSVP form link (optional)</FormLabel>
+            <FormControl>
+              <Input placeholder="https://forms.google.com/..." {...field} />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    </>
+  );
+}
 
 export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?: string }) {
   const [open, setOpen] = useState(false);
@@ -72,7 +263,6 @@ export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?
     },
   });
 
-  const mode = form.watch("mode");
   const [questions, setQuestions] = useState<string[]>([]);
 
   function addQuestion() {
@@ -110,179 +300,7 @@ export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Title</FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description (optional)</FormLabel>
-                  <FormControl>
-                    <Textarea {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="event_date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="event_time"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Time (optional)</FormLabel>
-                    <FormControl>
-                      <Input type="time" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            <FormField
-              control={form.control}
-              name="mode"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Where is it happening?</FormLabel>
-                  <Select
-                    value={field.value}
-                    onValueChange={(v) => {
-                      if (!v) return;
-                      field.onChange(v);
-                      form.setValue("location_detail", "");
-                    }}
-                  >
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue>
-                          {(value: EventMode | null) => (value ? EVENT_MODE_LABELS[value] : "Select")}
-                        </SelectValue>
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {EVENT_MODES.map((m) => (
-                        <SelectItem key={m} value={m}>
-                          {EVENT_MODE_LABELS[m]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="location_detail"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{EVENT_MODE_LOCATION_LABEL[mode]}</FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="visibility"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Who can see this?</FormLabel>
-                  <Select value={field.value} onValueChange={(v) => v && field.onChange(v)}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue>
-                          {(value: EventVisibility | null) => (value ? EVENT_VISIBILITY_LABELS[value] : "Select")}
-                        </SelectValue>
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {visibilityOptions.map((v) => (
-                        <SelectItem key={v} value={v}>
-                          {EVENT_VISIBILITY_LABELS[v]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="remind_before_minutes"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Reminder</FormLabel>
-                  <Select
-                    value={field.value === null ? "none" : String(field.value)}
-                    onValueChange={(v) => {
-                      const opt = REMINDER_OPTIONS.find((o) => o.value === v);
-                      field.onChange(opt?.minutes ?? null);
-                    }}
-                  >
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue>
-                          {(value: string | null) =>
-                            REMINDER_OPTIONS.find((o) => o.value === value)?.label ?? "No reminder"
-                          }
-                        </SelectValue>
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {REMINDER_OPTIONS.map((o) => (
-                        <SelectItem key={o.value} value={o.value}>
-                          {o.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="form_link"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>RSVP form link (optional)</FormLabel>
-                  <FormControl>
-                    <Input placeholder="https://forms.google.com/..." {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <EventFormFields form={form} visibilityOptions={visibilityOptions} />
             <div className="space-y-2">
               <FormLabel>Custom RSVP questions (optional)</FormLabel>
               <p className="text-muted-foreground text-xs">
@@ -308,6 +326,63 @@ export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Adding..." : "Add event"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function EditEventDialog({
+  eventId,
+  role,
+  defaultValues,
+}: {
+  eventId: string;
+  role: Role;
+  defaultValues: CalendarEventFormValues;
+}) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const visibilityOptions = role === "senior_manager" ? SM_EVENT_VISIBILITIES : EVENT_VISIBILITIES;
+
+  const form = useForm<CalendarEventFormValues>({
+    resolver: zodResolver(calendarEventFormSchema),
+    defaultValues,
+  });
+
+  async function onSubmit(values: CalendarEventFormValues) {
+    try {
+      await updateCalendarEvent(eventId, values);
+      toast.success("Event updated");
+      setOpen(false);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to update event");
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) form.reset(defaultValues);
+      }}
+    >
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>Edit</DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Edit calendar event</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <EventFormFields form={form} visibilityOptions={visibilityOptions} />
+            <DialogFooter>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? "Saving..." : "Save changes"}
               </Button>
             </DialogFooter>
           </form>

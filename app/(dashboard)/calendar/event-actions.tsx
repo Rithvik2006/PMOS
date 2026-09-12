@@ -5,8 +5,21 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { deleteCalendarEvent, sendCalendarEventReminder } from "@/lib/actions/calendar";
+import { EditEventDialog } from "./event-dialogs";
+import type { CalendarEventFormValues } from "@/lib/validation/calendar";
+import type { Database } from "@/lib/types/database.types";
 
-export function EventActions({ eventId }: { eventId: string }) {
+type Role = Database["public"]["Enums"]["user_role"];
+
+export function EventActions({
+  eventId,
+  role,
+  defaultValues,
+}: {
+  eventId: string;
+  role: Role;
+  defaultValues: CalendarEventFormValues;
+}) {
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
 
@@ -38,6 +51,7 @@ export function EventActions({ eventId }: { eventId: string }) {
 
   return (
     <div className="flex gap-2 pt-1">
+      <EditEventDialog eventId={eventId} role={role} defaultValues={defaultValues} />
       <Button variant="outline" size="sm" onClick={handleRemind} disabled={isPending}>
         Send reminder now
       </Button>

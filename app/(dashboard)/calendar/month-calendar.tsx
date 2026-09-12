@@ -30,6 +30,7 @@ export type CalendarEventLite = {
   visibility: EventVisibility;
   creatorName: string | null;
   formLink: string | null;
+  remindBeforeMinutes: number | null;
   canManage: boolean;
 };
 
@@ -174,7 +175,23 @@ export function MonthCalendar({
                   >
                     RSVP
                   </Button>
-                  {event.canManage && <EventActions eventId={event.id} />}
+                  {event.canManage && (
+                    <EventActions
+                      eventId={event.id}
+                      role={role}
+                      defaultValues={{
+                        title: event.title,
+                        description: event.description ?? "",
+                        mode: event.mode,
+                        location_detail: event.location_detail ?? "",
+                        event_date: event.event_date,
+                        event_time: event.event_time ?? "",
+                        visibility: event.visibility,
+                        remind_before_minutes: event.remindBeforeMinutes,
+                        form_link: event.formLink ?? "",
+                      }}
+                    />
+                  )}
                 </div>
               </CardContent>
             </Card>
