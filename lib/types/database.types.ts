@@ -81,6 +81,270 @@ export type Database = {
           },
         ]
       }
+      application_questions: {
+        Row: {
+          application_id: string
+          branching: Json | null
+          created_at: string
+          help_text: string | null
+          id: string
+          is_required: boolean
+          options: Json | null
+          question_order: number
+          question_text: string
+          question_type: Database["public"]["Enums"]["application_question_type_enum"]
+          section_id: string
+          updated_at: string
+        }
+        Insert: {
+          application_id: string
+          branching?: Json | null
+          created_at?: string
+          help_text?: string | null
+          id?: string
+          is_required?: boolean
+          options?: Json | null
+          question_order?: number
+          question_text: string
+          question_type: Database["public"]["Enums"]["application_question_type_enum"]
+          section_id: string
+          updated_at?: string
+        }
+        Update: {
+          application_id?: string
+          branching?: Json | null
+          created_at?: string
+          help_text?: string | null
+          id?: string
+          is_required?: boolean
+          options?: Json | null
+          question_order?: number
+          question_text?: string
+          question_type?: Database["public"]["Enums"]["application_question_type_enum"]
+          section_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_questions_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_questions_section_id_fkey"
+            columns: ["section_id"]
+            isOneToOne: false
+            referencedRelation: "application_sections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      application_resources: {
+        Row: {
+          application_id: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          file_path: string | null
+          id: string
+          title: string
+          url: string | null
+        }
+        Insert: {
+          application_id: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          file_path?: string | null
+          id?: string
+          title: string
+          url?: string | null
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          file_path?: string | null
+          id?: string
+          title?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_resources_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_resources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      application_sections: {
+        Row: {
+          application_id: string
+          created_at: string
+          default_next: string | null
+          description: string | null
+          id: string
+          section_order: number
+          title: string
+        }
+        Insert: {
+          application_id: string
+          created_at?: string
+          default_next?: string | null
+          description?: string | null
+          id?: string
+          section_order?: number
+          title: string
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          default_next?: string | null
+          description?: string | null
+          id?: string
+          section_order?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_sections_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      application_submissions: {
+        Row: {
+          answers: Json
+          application_id: string
+          attempt_number: number
+          id: string
+          submitted_at: string
+          team_member_id: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          answers?: Json
+          application_id: string
+          attempt_number?: number
+          id?: string
+          submitted_at?: string
+          team_member_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          answers?: Json
+          application_id?: string
+          attempt_number?: number
+          id?: string
+          submitted_at?: string
+          team_member_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_submissions_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_submissions_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_submissions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      applications: {
+        Row: {
+          allow_edit_after_submit: boolean
+          allow_multiple_submissions: boolean
+          created_at: string
+          created_by: string | null
+          description: string | null
+          end_at: string
+          id: string
+          is_published: boolean
+          max_submissions_per_person: number | null
+          start_at: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          allow_edit_after_submit?: boolean
+          allow_multiple_submissions?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_at: string
+          id?: string
+          is_published?: boolean
+          max_submissions_per_person?: number | null
+          start_at: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          allow_edit_after_submit?: boolean
+          allow_multiple_submissions?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_at?: string
+          id?: string
+          is_published?: boolean
+          max_submissions_per_person?: number | null
+          start_at?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "applications_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "applications_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       attendance: {
         Row: {
           agenda_image_url: string | null
@@ -3272,6 +3536,15 @@ export type Database = {
       }
     }
     Enums: {
+      application_question_type_enum:
+        | "short_answer"
+        | "long_answer"
+        | "single_choice"
+        | "multiple_select"
+        | "dropdown"
+        | "rating"
+        | "date"
+        | "file_upload"
       attendance_status_enum: "present" | "absent" | "excused"
       audit_cycle_status_enum: "draft" | "active" | "closed"
       audit_question_type_enum:
@@ -3436,6 +3709,16 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      application_question_type_enum: [
+        "short_answer",
+        "long_answer",
+        "single_choice",
+        "multiple_select",
+        "dropdown",
+        "rating",
+        "date",
+        "file_upload",
+      ],
       attendance_status_enum: ["present", "absent", "excused"],
       audit_cycle_status_enum: ["draft", "active", "closed"],
       audit_question_type_enum: [

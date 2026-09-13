@@ -164,3 +164,45 @@ export async function removeAuditFile(path: string) {
   const supabase = createClient();
   await supabase.storage.from(AUDIT_FILES_BUCKET).remove([path]);
 }
+
+const APPLICATION_FILES_BUCKET = "application-files";
+
+// Private bucket for OC/CC application resources (${applicationId}/resources/...)
+// and question-answer file uploads (${applicationId}/${userId}/${questionId}/...)
+// — same shape as AUDIT_FILES_BUCKET above.
+export async function uploadApplicationFile(
+  applicationId: string,
+  questionId: string,
+  userId: string,
+  file: File,
+): Promise<string> {
+  const supabase = createClient();
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+  const path = `${applicationId}/${userId}/${questionId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(APPLICATION_FILES_BUCKET).upload(path, file);
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export async function uploadApplicationResourceFile(applicationId: string, file: File): Promise<string> {
+  const supabase = createClient();
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+  const path = `${applicationId}/resources/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(APPLICATION_FILES_BUCKET).upload(path, file);
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export async function getApplicationFileUrl(
+  path: string,
+): Promise<{ url: string | null; error: string | null }> {
+  const supabase = createClient();
+  const { data, error } = await supabase.storage.from(APPLICATION_FILES_BUCKET).createSignedUrl(path, 3600);
+  if (error) return { url: null, error: error.message };
+  return { url: data.signedUrl, error: null };
+}
+
+export async function removeApplicationFile(path: string) {
+  const supabase = createClient();
+  await supabase.storage.from(APPLICATION_FILES_BUCKET).remove([path]);
+}
