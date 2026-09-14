@@ -7,6 +7,7 @@ import { isOrgManager } from "@/lib/auth/guards";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApplicationSettingsForm } from "./settings-form";
+import { AudienceForm } from "./audience-form";
 
 export default async function ApplicationSettingsPage({
   params,
@@ -21,6 +22,41 @@ export default async function ApplicationSettingsPage({
   const supabase = await createClient();
   const { data: application } = await supabase.from("applications").select("*").eq("id", applicationId).single();
   if (!application) notFound();
+
+  const [{ data: departments }, { data: seniorManagers }, { data: juniorManagers }, { data: audienceMembers }] =
+    await Promise.all([
+      supabase.from("departments").select("id, name").eq("is_active", true).order("name"),
+      supabase
+        .from("users")
+        .select("id, full_name, department:departments!users_department_id_fkey(name)")
+        .eq("role", "senior_manager")
+        .eq("is_active", true)
+        .order("full_name"),
+      supabase
+        .from("team_members")
+        .select("id, full_name, team:teams(department:departments(name))")
+        .eq("is_active", true)
+        .order("full_name"),
+      supabase.from("application_audience_members").select("team_member_id, user_id").eq("application_id", applicationId),
+    ]);
+
+  const people = [
+    ...(seniorManagers ?? []).map((sm) => ({
+      type: "sm" as const,
+      user_id: sm.id,
+      full_name: sm.full_name,
+      department_name: sm.department?.name ?? null,
+    })),
+    ...(juniorManagers ?? []).map((jm) => ({
+      type: "jm" as const,
+      team_member_id: jm.id,
+      full_name: jm.full_name,
+      department_name: jm.team?.department?.name ?? null,
+    })),
+  ];
+  const initialSelectedKeys = (audienceMembers ?? []).map((m) =>
+    m.user_id ? `sm:${m.user_id}` : `jm:${m.team_member_id}`,
+  );
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -44,6 +80,15 @@ export default async function ApplicationSettingsPage({
           <ApplicationSettingsForm application={application} />
         </CardContent>
       </Card>
+
+      <AudienceForm
+        applicationId={applicationId}
+        departments={departments ?? []}
+        people={people}
+        initialAudienceType={application.audience_type}
+        initialDepartmentId={application.audience_department_id}
+        initialSelectedKeys={initialSelectedKeys}
+      />
     </div>
   );
 }

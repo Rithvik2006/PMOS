@@ -74,7 +74,8 @@ export const applicationQuestionFormSchema = z.object({
   question_text: z.string().trim().min(1, "Question text is required").max(1000),
   help_text: z.string().trim().max(1000).optional().or(z.literal("")),
   question_type: z.enum(APPLICATION_QUESTION_TYPES),
-  options: z.array(z.string().trim().min(1)).nullable(),
+  // A string array for choice-ish types, {max} for rating, or null.
+  options: z.union([z.array(z.string().trim().min(1)), z.object({ max: z.number().int().min(2).max(10) }), z.null()]),
   is_required: z.boolean(),
   question_order: z.number().int(),
   // Keyed by option value (or "__default__") -> target section id, "__next__", or "__submit__".
@@ -98,6 +99,55 @@ export const applicationResourceFormSchema = z.object({
 });
 
 export type ApplicationResourceFormValues = z.infer<typeof applicationResourceFormSchema>;
+
+export const APPLICATION_AUDIENCE_TYPES = [
+  "everyone",
+  "specific_people",
+  "department",
+  "department_senior_managers",
+  "department_junior_managers",
+  "all_senior_managers",
+  "all_junior_managers",
+] as const;
+export type ApplicationAudienceType = (typeof APPLICATION_AUDIENCE_TYPES)[number];
+
+export const APPLICATION_AUDIENCE_TYPE_LABELS: Record<ApplicationAudienceType, string> = {
+  everyone: "Everyone",
+  specific_people: "Specific people",
+  department: "Everyone in a department",
+  department_senior_managers: "Senior Managers in a department",
+  department_junior_managers: "Junior Managers in a department",
+  all_senior_managers: "All Senior Managers",
+  all_junior_managers: "All Junior Managers",
+};
+
+// Types that need a department picker alongside them.
+export const AUDIENCE_TYPES_WITH_DEPARTMENT = new Set<ApplicationAudienceType>([
+  "department",
+  "department_senior_managers",
+  "department_junior_managers",
+]);
+
+export const applicationAudienceFormSchema = z
+  .object({
+    application_id: z.string().uuid(),
+    audience_type: z.enum(APPLICATION_AUDIENCE_TYPES),
+    audience_department_id: z.string().uuid().nullable(),
+    // Only used when audience_type is "specific_people".
+    specific_people: z.array(
+      z.union([z.object({ type: z.literal("sm"), user_id: z.string().uuid() }), z.object({ type: z.literal("jm"), team_member_id: z.string().uuid() })]),
+    ),
+  })
+  .refine((v) => !AUDIENCE_TYPES_WITH_DEPARTMENT.has(v.audience_type) || !!v.audience_department_id, {
+    message: "Choose a department",
+    path: ["audience_department_id"],
+  })
+  .refine((v) => v.audience_type !== "specific_people" || v.specific_people.length > 0, {
+    message: "Select at least one person",
+    path: ["specific_people"],
+  });
+
+export type ApplicationAudienceFormValues = z.infer<typeof applicationAudienceFormSchema>;
 
 // Submitted answers, keyed by question id. Value shape depends on type:
 // short_answer/long_answer/dropdown/single_choice/date -> string,

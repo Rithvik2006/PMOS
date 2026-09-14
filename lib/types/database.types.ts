@@ -81,6 +81,52 @@ export type Database = {
           },
         ]
       }
+      application_audience_members: {
+        Row: {
+          application_id: string
+          created_at: string
+          id: string
+          team_member_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          application_id: string
+          created_at?: string
+          id?: string
+          team_member_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          id?: string
+          team_member_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_audience_members_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_audience_members_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_audience_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       application_questions: {
         Row: {
           application_id: string
@@ -286,6 +332,8 @@ export type Database = {
         Row: {
           allow_edit_after_submit: boolean
           allow_multiple_submissions: boolean
+          audience_department_id: string | null
+          audience_type: Database["public"]["Enums"]["application_audience_type_enum"]
           created_at: string
           created_by: string | null
           description: string | null
@@ -301,6 +349,8 @@ export type Database = {
         Insert: {
           allow_edit_after_submit?: boolean
           allow_multiple_submissions?: boolean
+          audience_department_id?: string | null
+          audience_type?: Database["public"]["Enums"]["application_audience_type_enum"]
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -316,6 +366,8 @@ export type Database = {
         Update: {
           allow_edit_after_submit?: boolean
           allow_multiple_submissions?: boolean
+          audience_department_id?: string | null
+          audience_type?: Database["public"]["Enums"]["application_audience_type_enum"]
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -329,6 +381,13 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "applications_audience_department_id_fkey"
+            columns: ["audience_department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "applications_created_by_fkey"
             columns: ["created_by"]
@@ -3536,6 +3595,14 @@ export type Database = {
       }
     }
     Enums: {
+      application_audience_type_enum:
+        | "everyone"
+        | "specific_people"
+        | "department"
+        | "department_senior_managers"
+        | "department_junior_managers"
+        | "all_senior_managers"
+        | "all_junior_managers"
       application_question_type_enum:
         | "short_answer"
         | "long_answer"
@@ -3709,6 +3776,15 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      application_audience_type_enum: [
+        "everyone",
+        "specific_people",
+        "department",
+        "department_senior_managers",
+        "department_junior_managers",
+        "all_senior_managers",
+        "all_junior_managers",
+      ],
       application_question_type_enum: [
         "short_answer",
         "long_answer",

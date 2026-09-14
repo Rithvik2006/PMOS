@@ -10,6 +10,8 @@ import {
   applicationQuestionFormSchema,
   updateApplicationQuestionFormSchema,
   applicationResourceFormSchema,
+  applicationAudienceFormSchema,
+  AUDIENCE_TYPES_WITH_DEPARTMENT,
   applicationAnswersSchema,
   QUESTION_TYPES_WITH_BRANCHING,
   BRANCH_NEXT,
@@ -87,6 +89,62 @@ export async function updateApplication(id: string, values: unknown) {
   revalidatePath("/applications");
   revalidatePath(`/applications/${id}`);
   revalidatePath(`/applications/${id}/settings`);
+  return data;
+}
+
+// Who can see/fill this application. Replaces the whole
+// application_audience_members set on every save (simplest correct
+// approach for what's normally a short list) rather than diffing it.
+export async function updateApplicationAudience(applicationId: string, values: unknown) {
+  const actor = await requireOrgManager();
+  const parsed = applicationAudienceFormSchema.parse(values);
+  if (parsed.application_id !== applicationId) throw new Error("Application mismatch");
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("applications").select("*").eq("id", applicationId).single();
+  if (!before) throw new Error("Application not found");
+
+  const { data, error } = await supabase
+    .from("applications")
+    .update({
+      audience_type: parsed.audience_type,
+      audience_department_id: AUDIENCE_TYPES_WITH_DEPARTMENT.has(parsed.audience_type)
+        ? parsed.audience_department_id
+        : null,
+    })
+    .eq("id", applicationId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  const { error: deleteError } = await supabase
+    .from("application_audience_members")
+    .delete()
+    .eq("application_id", applicationId);
+  if (deleteError) throw new Error(deleteError.message);
+
+  if (parsed.audience_type === "specific_people" && parsed.specific_people.length > 0) {
+    const { error: insertError } = await supabase.from("application_audience_members").insert(
+      parsed.specific_people.map((p) =>
+        p.type === "sm"
+          ? { application_id: applicationId, user_id: p.user_id, team_member_id: null }
+          : { application_id: applicationId, team_member_id: p.team_member_id, user_id: null },
+      ),
+    );
+    if (insertError) throw new Error(insertError.message);
+  }
+
+  await logActivity({
+    actor,
+    module: "applications",
+    recordId: applicationId,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+
+  revalidatePath(`/applications/${applicationId}/settings`);
+  revalidatePath("/applications");
   return data;
 }
 
