@@ -107,7 +107,11 @@ export function AudienceForm({
         </Select>
 
         {needsDepartment && (
-          <Select value={departmentId ?? undefined} onValueChange={(v) => v && setDepartmentId(v)}>
+          // value is always a defined string (never undefined) so the Select
+          // stays controlled from the first render — switching between
+          // undefined and a string trips Base UI's controlled/uncontrolled
+          // warning.
+          <Select value={departmentId ?? ""} onValueChange={(v) => v && setDepartmentId(v)}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select a department">
                 {(v: string | null) => (v ? (departments.find((d) => d.id === v)?.name ?? "Select a department") : "Select a department")}
