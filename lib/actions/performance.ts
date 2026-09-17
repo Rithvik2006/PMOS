@@ -6,6 +6,7 @@ import { requireUser, requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import {
   performanceParameterFormSchema,
+  bulkPerformanceParameterFormSchema,
   performanceRecordFormSchema,
   weeklyTaskFormSchema,
 } from "@/lib/validation/performance";
@@ -86,6 +87,67 @@ export async function createTeamPerformanceParameter(values: unknown) {
 
   revalidatePath("/performance");
   return data;
+}
+
+// Org manager applies one or more parameter names to one or more
+// departments at once (a cartesian product of names x departments), instead
+// of repeating the single-department/single-name dialog per combination.
+export async function bulkCreateDepartmentPerformanceParameters(values: unknown) {
+  const actor = await requireRole("administrator", "pm_manager", "lcp", "vice_president");
+  const parsed = bulkPerformanceParameterFormSchema.parse(values);
+
+  const rows = parsed.department_ids.flatMap((departmentId) =>
+    parsed.parameter_names.map((parameterName) => ({
+      department_id: departmentId,
+      team_id: null,
+      parameter_name: parameterName,
+    })),
+  );
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("performance_parameters").insert(rows).select();
+  if (error) throw new Error(error.message);
+
+  await Promise.all(
+    data.map((row) =>
+      logActivity({
+        actor,
+        module: "performance_parameters",
+        recordId: row.id,
+        action: "create",
+        newValue: row,
+      }),
+    ),
+  );
+
+  revalidatePath("/performance");
+  revalidatePath("/performance-parameters");
+  return data;
+}
+
+// Real, permanent removal (not the is_active toggle below). This cascades
+// to performance_records for every team member scored against this
+// parameter — the caller must confirm that loss before calling this.
+export async function deleteDepartmentPerformanceParameter(id: string) {
+  const actor = await requireRole("administrator", "pm_manager", "lcp", "vice_president");
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("performance_parameters").select("*").eq("id", id).single();
+  if (!before) throw new Error("Parameter not found");
+
+  const { error } = await supabase.from("performance_parameters").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "performance_parameters",
+    recordId: id,
+    action: "delete",
+    previousValue: before,
+  });
+
+  revalidatePath("/performance");
+  revalidatePath("/performance-parameters");
 }
 
 export async function setPerformanceParameterActive(id: string, isActive: boolean) {

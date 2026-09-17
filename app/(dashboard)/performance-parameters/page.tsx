@@ -11,7 +11,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { CreateParameterDialog, ToggleParameterActiveButton } from "./parameter-dialogs";
+import {
+  CreateParameterDialog,
+  BulkCreateParametersDialog,
+  ToggleParameterActiveButton,
+  DeleteParameterButton,
+} from "./parameter-dialogs";
 
 export default async function PerformanceParametersPage() {
   const user = await getCurrentUser();
@@ -43,7 +48,10 @@ export default async function PerformanceParametersPage() {
             Department-wide defaults. Senior Managers can also add their own custom parameters.
           </p>
         </div>
-        <CreateParameterDialog departments={departments ?? []} />
+        <div className="flex gap-2">
+          <BulkCreateParametersDialog departments={departments ?? []} />
+          <CreateParameterDialog departments={departments ?? []} />
+        </div>
       </div>
 
       <Card>
@@ -71,7 +79,10 @@ export default async function PerformanceParametersPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <ToggleParameterActiveButton parameter={p} />
+                      <div className="flex justify-end gap-2">
+                        <ToggleParameterActiveButton parameter={p} />
+                        <DeleteParameterButton parameter={p} />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

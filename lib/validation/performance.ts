@@ -6,6 +6,15 @@ export const performanceParameterFormSchema = z.object({
 
 export type PerformanceParameterFormValues = z.infer<typeof performanceParameterFormSchema>;
 
+export const bulkPerformanceParameterFormSchema = z.object({
+  department_ids: z.array(z.string().uuid()).min(1, "Select at least one department"),
+  parameter_names: z
+    .array(z.string().trim().min(2, "Parameter name is required").max(150))
+    .min(1, "Add at least one parameter name"),
+});
+
+export type BulkPerformanceParameterFormValues = z.infer<typeof bulkPerformanceParameterFormSchema>;
+
 export const performanceRecordFormSchema = z.object({
   parameter_id: z.string().uuid(),
   team_member_id: z.string().uuid(),
