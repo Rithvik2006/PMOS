@@ -1,208 +1,167 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
+import {
+  getEngagementUploadUrl,
+  getEngagementReadUrl,
+  deleteEngagementFile as deleteEngagementFileAction,
+  getAvatarUploadUrl,
+  deleteAvatarFile as deleteAvatarFileAction,
+  getTeamPhotoUploadUrl,
+  deleteTeamPhotoFile as deleteTeamPhotoFileAction,
+  getRewardPhotoUploadUrl,
+  getMbPictureUploadUrl,
+  deleteMbPictureFile as deleteMbPictureFileAction,
+  getAuditUploadUrl,
+  getAuditResourceUploadUrl,
+  getAuditReadUrl,
+  deleteAuditFile as deleteAuditFileAction,
+  getApplicationUploadUrl,
+  getApplicationResourceUploadUrl,
+  getApplicationReadUrl,
+  deleteApplicationFile as deleteApplicationFileAction,
+} from "@/lib/actions/storage";
 
-const BUCKET = "engagement-files";
-
-// Uploads happen directly from the browser (not through a server action) so
-// large files never round-trip through the Next.js server — RLS on
-// storage.objects enforces the same team-scoping as everywhere else, keyed
-// off the team_id path segment.
-export async function uploadEngagementFile(teamId: string, file: File): Promise<string> {
-  const supabase = createClient();
-  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
-  const path = `${teamId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, file);
-  if (error) throw new Error(error.message);
-  return path;
+function extOf(file: File) {
+  return file.name.includes(".") ? file.name.split(".").pop() : "bin";
 }
 
-// The bucket is private, so every read needs a short-lived signed URL rather
-// than a stable public link. Returns the error message instead of swallowing
-// it — a caller that only checked for a null URL had no way to tell "still
-// loading" apart from "will never load" (e.g. a storage RLS policy gap).
+async function putDirect(url: string, file: File) {
+  const res = await fetch(url, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+  if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+}
+
+// R2 keys are stored/returned exactly like the old Supabase Storage paths
+// (no bucket prefix) — the server action adds the feature-specific prefix
+// internally, so every call site and DB column keeps working unchanged.
+
+export async function uploadEngagementFile(teamId: string, file: File): Promise<string> {
+  const key = `${teamId}/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url } = await getEngagementUploadUrl(teamId, key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return key;
+}
+
 export async function getEngagementFileUrl(
   path: string,
 ): Promise<{ url: string | null; error: string | null }> {
-  const supabase = createClient();
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
-  if (error) return { url: null, error: error.message };
-  return { url: data.signedUrl, error: null };
+  return getEngagementReadUrl(path);
 }
 
 export async function removeEngagementFile(path: string) {
-  const supabase = createClient();
-  await supabase.storage.from(BUCKET).remove([path]);
+  await deleteEngagementFileAction(path);
 }
 
-const AVATARS_BUCKET = "avatars";
-const TEAM_PHOTOS_BUCKET = "team-photos";
-const REWARD_PHOTOS_BUCKET = "reward-photos";
-
-// Avatars and team photos live in public buckets (unlike engagement-files)
-// — the columns that store them (users.avatar_url, team_building.
-// team_picture_url) already just held an arbitrary pasted URL with zero
-// access control, so a public-bucket URL is a strict improvement, not a
-// regression, and every existing display site can keep rendering the
-// column value directly with no signed-URL/loading-state plumbing.
 export async function uploadAvatarFile(userId: string, file: File): Promise<string> {
-  const supabase = createClient();
-  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
-  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(AVATARS_BUCKET).upload(path, file);
-  if (error) throw new Error(error.message);
-  return supabase.storage.from(AVATARS_BUCKET).getPublicUrl(path).data.publicUrl;
+  const key = `${userId}/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url, publicUrl } = await getAvatarUploadUrl(userId, key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return publicUrl;
 }
 
 export async function uploadTeamPhotoFile(teamId: string, file: File): Promise<string> {
-  const supabase = createClient();
-  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
-  const path = `${teamId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(TEAM_PHOTOS_BUCKET).upload(path, file);
-  if (error) throw new Error(error.message);
-  return supabase.storage.from(TEAM_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+  const key = `${teamId}/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url, publicUrl } = await getTeamPhotoUploadUrl(teamId, key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return publicUrl;
 }
 
-// Event photo attached to a points award. `pathAnchor` is the awarding
-// Senior Manager's own team id (storage RLS checks that against
-// team_leader_id) — org managers awarding an SM bypass that check entirely,
-// so any anchor works for them; "org" keeps the path readable either way.
 export async function uploadRewardPhotoFile(pathAnchor: string, file: File): Promise<string> {
-  const supabase = createClient();
-  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
-  const path = `${pathAnchor}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(REWARD_PHOTOS_BUCKET).upload(path, file);
-  if (error) throw new Error(error.message);
-  return supabase.storage.from(REWARD_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+  const key = `${pathAnchor}/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url, publicUrl } = await getRewardPhotoUploadUrl(pathAnchor, key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return publicUrl;
 }
 
 // Best-effort cleanup of a previous public-bucket upload when replacing it —
-// parses the storage path back out of the public URL. Silently no-ops for
+// parses the storage key back out of the public R2 URL. Silently no-ops for
 // URLs that aren't from our own bucket (e.g. old freeform pasted links from
 // before this feature existed), since there's nothing of ours to delete.
-function pathFromPublicUrl(url: string, bucket: string): string | null {
-  const marker = `/object/public/${bucket}/`;
+function keyFromPublicUrl(url: string, prefix: string): string | null {
+  const marker = `/${prefix}/`;
   const idx = url.indexOf(marker);
   if (idx === -1) return null;
   return decodeURIComponent(url.slice(idx + marker.length));
 }
 
 export async function removeAvatarFile(previousUrl: string) {
-  const path = pathFromPublicUrl(previousUrl, AVATARS_BUCKET);
-  if (!path) return;
-  const supabase = createClient();
-  await supabase.storage.from(AVATARS_BUCKET).remove([path]);
+  const key = keyFromPublicUrl(previousUrl, "avatars");
+  if (!key) return;
+  await deleteAvatarFileAction(key);
 }
 
 export async function removeTeamPhotoFile(previousUrl: string) {
-  const path = pathFromPublicUrl(previousUrl, TEAM_PHOTOS_BUCKET);
-  if (!path) return;
-  const supabase = createClient();
-  await supabase.storage.from(TEAM_PHOTOS_BUCKET).remove([path]);
+  const key = keyFromPublicUrl(previousUrl, "team-photos");
+  if (!key) return;
+  await deleteTeamPhotoFileAction(key);
 }
 
-const MB_PHOTOS_BUCKET = "mb-photos";
-
-// mb_identity is a singleton, org-wide row with no team/user owner column to
-// namespace a path by, unlike avatars/team-photos — every upload just goes
-// under a fixed prefix.
 export async function uploadMbPictureFile(file: File): Promise<string> {
-  const supabase = createClient();
-  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
-  const path = `mb/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(MB_PHOTOS_BUCKET).upload(path, file);
-  if (error) throw new Error(error.message);
-  return supabase.storage.from(MB_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+  const key = `mb/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url, publicUrl } = await getMbPictureUploadUrl(key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return publicUrl;
 }
 
 export async function removeMbPictureFile(previousUrl: string) {
-  const path = pathFromPublicUrl(previousUrl, MB_PHOTOS_BUCKET);
-  if (!path) return;
-  const supabase = createClient();
-  await supabase.storage.from(MB_PHOTOS_BUCKET).remove([path]);
+  const key = keyFromPublicUrl(previousUrl, "mb-photos");
+  if (!key) return;
+  await deleteMbPictureFileAction(key);
 }
 
-const AUDIT_FILES_BUCKET = "audit-files";
-
-// Private bucket — audit submissions and their attached evidence files are
-// sensitive per-person compliance data, unlike avatars/team photos. Shared
-// by cycle resources (${cycleId}/resources/...) and question-answer
-// uploads (${cycleId}/${userId}/${questionId}/...).
 export async function uploadAuditFile(
   cycleId: string,
   questionId: string,
   userId: string,
   file: File,
 ): Promise<string> {
-  const supabase = createClient();
-  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
-  const path = `${cycleId}/${userId}/${questionId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(AUDIT_FILES_BUCKET).upload(path, file);
-  if (error) throw new Error(error.message);
-  return path;
+  const key = `${cycleId}/${userId}/${questionId}/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url } = await getAuditUploadUrl(userId, key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return key;
 }
 
 export async function uploadAuditResourceFile(cycleId: string, file: File): Promise<string> {
-  const supabase = createClient();
-  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
-  const path = `${cycleId}/resources/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(AUDIT_FILES_BUCKET).upload(path, file);
-  if (error) throw new Error(error.message);
-  return path;
+  const key = `${cycleId}/resources/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url } = await getAuditResourceUploadUrl(key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return key;
 }
 
 export async function getAuditFileUrl(
   path: string,
 ): Promise<{ url: string | null; error: string | null }> {
-  const supabase = createClient();
-  const { data, error } = await supabase.storage.from(AUDIT_FILES_BUCKET).createSignedUrl(path, 3600);
-  if (error) return { url: null, error: error.message };
-  return { url: data.signedUrl, error: null };
+  return getAuditReadUrl(path);
 }
 
 export async function removeAuditFile(path: string) {
-  const supabase = createClient();
-  await supabase.storage.from(AUDIT_FILES_BUCKET).remove([path]);
+  await deleteAuditFileAction(path);
 }
 
-const APPLICATION_FILES_BUCKET = "application-files";
-
-// Private bucket for OC/CC application resources (${applicationId}/resources/...)
-// and question-answer file uploads (${applicationId}/${userId}/${questionId}/...)
-// — same shape as AUDIT_FILES_BUCKET above.
 export async function uploadApplicationFile(
   applicationId: string,
   questionId: string,
   userId: string,
   file: File,
 ): Promise<string> {
-  const supabase = createClient();
-  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
-  const path = `${applicationId}/${userId}/${questionId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(APPLICATION_FILES_BUCKET).upload(path, file);
-  if (error) throw new Error(error.message);
-  return path;
+  const key = `${applicationId}/${userId}/${questionId}/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url } = await getApplicationUploadUrl(userId, key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return key;
 }
 
 export async function uploadApplicationResourceFile(applicationId: string, file: File): Promise<string> {
-  const supabase = createClient();
-  const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
-  const path = `${applicationId}/resources/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(APPLICATION_FILES_BUCKET).upload(path, file);
-  if (error) throw new Error(error.message);
-  return path;
+  const key = `${applicationId}/resources/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url } = await getApplicationResourceUploadUrl(key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return key;
 }
 
 export async function getApplicationFileUrl(
   path: string,
 ): Promise<{ url: string | null; error: string | null }> {
-  const supabase = createClient();
-  const { data, error } = await supabase.storage.from(APPLICATION_FILES_BUCKET).createSignedUrl(path, 3600);
-  if (error) return { url: null, error: error.message };
-  return { url: data.signedUrl, error: null };
+  return getApplicationReadUrl(path);
 }
 
 export async function removeApplicationFile(path: string) {
-  const supabase = createClient();
-  await supabase.storage.from(APPLICATION_FILES_BUCKET).remove([path]);
+  await deleteApplicationFileAction(path);
 }
