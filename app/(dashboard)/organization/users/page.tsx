@@ -14,9 +14,10 @@ import {
 import { CreateUserDialog } from "./create-user-dialog";
 import { BulkImportUsersDialog } from "./bulk-import-users-dialog";
 import { EditUserDialog } from "./edit-user-dialog";
-import { ToggleUserActiveButton } from "./toggle-user-active-button";
 import { SetPasswordDialog } from "./set-password-dialog";
 import { DeleteUserButton } from "./delete-user-button";
+import { TerminateUserButton, ResignUserButton, RestoreUserButton } from "./terminate-user-button";
+import { MoveUserDialog } from "./move-user-dialog";
 import { ROLE_LABEL } from "@/lib/nav-config";
 import { isOrgManager } from "@/lib/auth/guards";
 
@@ -30,13 +31,25 @@ export default async function UsersPage() {
 
   const supabase = await createClient();
 
-  const [{ data: users }, { data: departments }] = await Promise.all([
+  const [{ data: users }, { data: departments }, { data: teams }] = await Promise.all([
     supabase
       .from("users")
       .select("*, department:departments!users_department_id_fkey(name)")
       .order("full_name"),
     supabase.from("departments").select("*").eq("is_active", true).order("name"),
+    supabase
+      .from("teams")
+      .select(
+        "id, team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name)",
+      )
+      .eq("is_active", true)
+      .order("created_at"),
   ]);
+
+  const teamOptions = (teams ?? []).map((t) => ({
+    id: t.id,
+    label: `${t.team_leader?.full_name ?? "Unknown"}'s team — ${t.department?.name ?? "No department"}`,
+  }));
 
   const vpIds = (users ?? []).filter((u) => u.role === "vice_president").map((u) => u.id);
   const { data: extraDeptRows } =
@@ -122,7 +135,15 @@ export default async function UsersPage() {
                         extraDepartmentIds={extraDeptIdsByUser.get(u.id) ?? []}
                       />
                       <SetPasswordDialog userId={u.id} userName={u.full_name} />
-                      <ToggleUserActiveButton id={u.id} isActive={u.is_active} />
+                      <MoveUserDialog targetUser={u} departments={departments ?? []} teams={teamOptions} />
+                      {u.is_active ? (
+                        <>
+                          <ResignUserButton id={u.id} fullName={u.full_name} />
+                          <TerminateUserButton id={u.id} fullName={u.full_name} />
+                        </>
+                      ) : (
+                        <RestoreUserButton id={u.id} fullName={u.full_name} />
+                      )}
                       <DeleteUserButton id={u.id} fullName={u.full_name} />
                     </TableCell>
                   </TableRow>

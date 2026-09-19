@@ -11,6 +11,8 @@ import {
   createUserFormSchema,
   updateUserFormSchema,
   setPasswordFormSchema,
+  terminateUserFormSchema,
+  resignUserFormSchema,
   bulkImportRowSchema,
   resolveBulkImportRole,
   type CreateUserFormValues,
@@ -341,6 +343,179 @@ export async function deleteUser(id: string) {
   });
 
   revalidatePath("/organization/users");
+}
+
+// Ends someone's membership: same is_active=false as setUserActive's
+// disable direction, but requires a reason (recorded on the activity log)
+// since this is meant to be a deliberate, accountable action rather than a
+// quick toggle.
+export async function terminateUser(id: string, values: unknown) {
+  const actor = await requireOrgManager();
+  if (id === actor.id) throw new Error("You can't terminate your own account.");
+  const { reason } = terminateUserFormSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("users").select("*").eq("id", id).single();
+  if (!before) throw new Error("User not found");
+
+  const { data, error } = await supabase
+    .from("users")
+    .update({ is_active: false })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "users",
+    recordId: id,
+    action: "archive",
+    previousValue: before,
+    newValue: data,
+    reason,
+  });
+
+  revalidatePath("/organization/users");
+  return data;
+}
+
+// Same is_active=false effect as terminateUser, logged separately (action
+// "resign") so the activity log can distinguish someone who chose to leave
+// from someone who was let go — a note is optional rather than required
+// since "they resigned" is already the reason.
+export async function resignUser(id: string, values: unknown) {
+  const actor = await requireOrgManager();
+  if (id === actor.id) throw new Error("You can't resign your own account.");
+  const { note } = resignUserFormSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("users").select("*").eq("id", id).single();
+  if (!before) throw new Error("User not found");
+
+  const { data, error } = await supabase
+    .from("users")
+    .update({ is_active: false })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "users",
+    recordId: id,
+    action: "resign",
+    previousValue: before,
+    newValue: data,
+    reason: note || null,
+  });
+
+  revalidatePath("/organization/users");
+  return data;
+}
+
+// Reassigns a non-Junior-Manager user's department. A Senior Manager's led
+// team is kept in sync (its department_id normally mirrors theirs) so
+// team-scoped pages/RLS reflect the move immediately. Junior Managers move
+// via moveJuniorManagerTeam instead, since their department is derived from
+// their team rather than stored directly against them alone.
+export async function moveUserDepartment(id: string, departmentId: string) {
+  const actor = await requireOrgManager();
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("users").select("*").eq("id", id).single();
+  if (!before) throw new Error("User not found");
+  if (before.role === "junior_manager") {
+    throw new Error("Move this Junior Manager's team instead — their department follows their team.");
+  }
+
+  const { data, error } = await supabase
+    .from("users")
+    .update({ department_id: departmentId })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  if (before.role === "senior_manager") {
+    await supabase.from("teams").update({ department_id: departmentId }).eq("team_leader_id", id);
+  }
+
+  await logActivity({
+    actor,
+    module: "users",
+    recordId: id,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+
+  revalidatePath("/organization/users");
+  revalidatePath("/organization/departments");
+  revalidatePath("/team-tracker");
+  return data;
+}
+
+// Reassigns a Junior Manager's login to a different team (and, since teams
+// belong to departments, their department along with it) — updates the
+// linked team_members row's team_id plus users.department_id to match.
+export async function moveJuniorManagerTeam(id: string, teamId: string) {
+  const actor = await requireOrgManager();
+
+  const supabase = await createClient();
+  const { data: user } = await supabase.from("users").select("*").eq("id", id).single();
+  if (!user) throw new Error("User not found");
+  if (user.role !== "junior_manager" || !user.team_member_id) {
+    throw new Error("This user isn't a Junior Manager with a login.");
+  }
+
+  const { data: team } = await supabase.from("teams").select("id, department_id").eq("id", teamId).single();
+  if (!team) throw new Error("Team not found");
+
+  const { data: beforeMember } = await supabase
+    .from("team_members")
+    .select("*")
+    .eq("id", user.team_member_id)
+    .single();
+
+  const { error: memberError } = await supabase
+    .from("team_members")
+    .update({ team_id: teamId })
+    .eq("id", user.team_member_id);
+  if (memberError) throw new Error(memberError.message);
+
+  const { data, error } = await supabase
+    .from("users")
+    .update({ department_id: team.department_id })
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "team_members",
+    recordId: user.team_member_id,
+    action: "update",
+    previousValue: beforeMember,
+    newValue: { ...beforeMember, team_id: teamId },
+  });
+  await logActivity({
+    actor,
+    module: "users",
+    recordId: id,
+    action: "update",
+    previousValue: user,
+    newValue: data,
+  });
+
+  revalidatePath("/organization/users");
+  revalidatePath("/team-tracker");
+  return data;
 }
 
 export async function setUserActive(id: string, isActive: boolean) {

@@ -1,0 +1,170 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  terminateUserFormSchema,
+  type TerminateUserFormValues,
+  resignUserFormSchema,
+  type ResignUserFormValues,
+} from "@/lib/validation/user";
+import { terminateUser, resignUser, setUserActive } from "@/lib/actions/users";
+
+export function TerminateUserButton({ id, fullName }: { id: string; fullName: string }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const form = useForm<TerminateUserFormValues>({
+    resolver: zodResolver(terminateUserFormSchema),
+    defaultValues: { reason: "" },
+  });
+
+  async function onSubmit(values: TerminateUserFormValues) {
+    try {
+      await terminateUser(id, values);
+      toast.success(`${fullName} terminated`);
+      setOpen(false);
+      form.reset();
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to terminate user");
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="destructive" size="sm" />}>Terminate</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Terminate {fullName}</DialogTitle>
+        </DialogHeader>
+        <p className="text-muted-foreground text-sm">
+          Their login is disabled immediately. This can be reversed later from the Disabled status.
+        </p>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="reason"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Reason</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="Why is this person being terminated?" rows={3} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <DialogFooter>
+              <Button type="submit" variant="destructive" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? "Terminating..." : "Terminate"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ResignUserButton({ id, fullName }: { id: string; fullName: string }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const form = useForm<ResignUserFormValues>({
+    resolver: zodResolver(resignUserFormSchema),
+    defaultValues: { note: "" },
+  });
+
+  async function onSubmit(values: ResignUserFormValues) {
+    try {
+      await resignUser(id, values);
+      toast.success(`${fullName} marked as resigned`);
+      setOpen(false);
+      form.reset();
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to mark user as resigned");
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>Resigned</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Mark {fullName} as resigned</DialogTitle>
+        </DialogHeader>
+        <p className="text-muted-foreground text-sm">
+          Their login is disabled immediately. This can be reversed later from the Disabled status.
+        </p>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="note"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Note (optional)</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="e.g. last working day, handover notes" rows={3} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <DialogFooter>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? "Saving..." : "Confirm resignation"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function RestoreUserButton({ id, fullName }: { id: string; fullName: string }) {
+  const router = useRouter();
+  const [isPending, setIsPending] = useState(false);
+
+  async function handleClick() {
+    setIsPending(true);
+    try {
+      await setUserActive(id, true);
+      toast.success(`${fullName} re-enabled`);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to re-enable user");
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <Button variant="ghost" size="sm" onClick={handleClick} disabled={isPending}>
+      Restore
+    </Button>
+  );
+}

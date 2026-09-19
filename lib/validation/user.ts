@@ -100,6 +100,21 @@ export const bulkImportRowSchema = z.object({
 
 export type BulkImportRow = z.infer<typeof bulkImportRowSchema>;
 
+export const terminateUserFormSchema = z.object({
+  reason: z.string().trim().min(3, "A reason is required").max(500),
+});
+
+export type TerminateUserFormValues = z.infer<typeof terminateUserFormSchema>;
+
+// Resignation is self-explanatory (they chose to leave), so unlike
+// terminateUserFormSchema a reason/note is optional here — just a place to
+// record something like a last working day if it's useful.
+export const resignUserFormSchema = z.object({
+  note: z.string().trim().max(500).optional().or(z.literal("")),
+});
+
+export type ResignUserFormValues = z.infer<typeof resignUserFormSchema>;
+
 export type BulkImportResult = {
   row: number;
   full_name: string;
