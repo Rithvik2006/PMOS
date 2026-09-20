@@ -2859,6 +2859,115 @@ export type Database = {
           },
         ]
       }
+      rnr_metric_parameters: {
+        Row: {
+          bands: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          max_points: number
+          name: string
+          parameter_order: number
+          source_note: string | null
+          tab_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          bands?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          max_points: number
+          name: string
+          parameter_order?: number
+          source_note?: string | null
+          tab_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          bands?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          max_points?: number
+          name?: string
+          parameter_order?: number
+          source_note?: string | null
+          tab_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rnr_metric_parameters_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rnr_metric_parameters_tab_id_fkey"
+            columns: ["tab_id"]
+            isOneToOne: false
+            referencedRelation: "rnr_metric_tabs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rnr_metric_parameters_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rnr_metric_tabs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string
+          tab_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label: string
+          tab_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string
+          tab_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rnr_metric_tabs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rnr_metric_tabs_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sm_tasks: {
         Row: {
           assigned_by: string | null

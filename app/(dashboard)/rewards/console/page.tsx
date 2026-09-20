@@ -116,6 +116,9 @@ export default async function RewardsConsolePage() {
               <Link href="/rewards/console/categories" className="text-primary text-sm hover:underline">
                 Categories
               </Link>
+              <Link href="/rewards/console/metrics" className="text-primary text-sm hover:underline">
+                Metrics
+              </Link>
               <Link href="/rewards/console/peer-questions" className="text-primary text-sm hover:underline">
                 Peer Recognition
               </Link>

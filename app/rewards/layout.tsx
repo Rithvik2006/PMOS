@@ -21,6 +21,9 @@ export default function RewardsPublicLayout({ children }: { children: React.Reac
             <Link href="/rewards" className="hover:underline">
               Framework
             </Link>
+            <Link href="/rewards/metrics" className="hover:underline">
+              Metrics
+            </Link>
             <Link href="/rewards/leaderboard" className="hover:underline">
               Leaderboard
             </Link>

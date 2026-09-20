@@ -11,7 +11,13 @@ const PUBLIC_PATHS = ["/login", "/reset-password", "/forgot-password", "/auth/ca
 // not a startsWith("/rewards") prefix, so the authenticated award/approval
 // console at /rewards/console* (app/(dashboard)/rewards/console/*) stays
 // behind login.
-const REWARDS_PUBLIC_PATHS = ["/rewards", "/rewards/leaderboard", "/rewards/recognitions", "/rewards/peer"];
+const REWARDS_PUBLIC_PATHS = [
+  "/rewards",
+  "/rewards/metrics",
+  "/rewards/leaderboard",
+  "/rewards/recognitions",
+  "/rewards/peer",
+];
 
 // The public Newsletters page (app/newsletters/page.tsx) — exact match, so
 // the org-manager console at /newsletters/console (app/(dashboard)/newsletters/console)
