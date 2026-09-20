@@ -191,6 +191,37 @@ export async function deleteMbPictureFile(key: string) {
   await r2DeleteObject(R2_PUBLIC_BUCKET, `mb-photos/${key}`);
 }
 
+// ---------- newsletter thumbnails/PDFs (public — the whole feature is a
+// no-login page, so both live in the public bucket like mb-photos) ----------
+
+export async function getNewsletterThumbnailUploadUrl(key: string, contentType: string) {
+  const actor = await requireUser();
+  if (!isBroadOrgManager(actor)) throw new UnauthorizedError();
+  const fullKey = `newsletter-thumbnails/${key}`;
+  const url = await r2UploadUrl(R2_PUBLIC_BUCKET, fullKey, contentType);
+  return { url, publicUrl: r2PublicUrl(fullKey) };
+}
+
+export async function deleteNewsletterThumbnailFile(key: string) {
+  const actor = await requireUser();
+  if (!isBroadOrgManager(actor)) throw new UnauthorizedError();
+  await r2DeleteObject(R2_PUBLIC_BUCKET, `newsletter-thumbnails/${key}`);
+}
+
+export async function getNewsletterPdfUploadUrl(key: string, contentType: string) {
+  const actor = await requireUser();
+  if (!isBroadOrgManager(actor)) throw new UnauthorizedError();
+  const fullKey = `newsletter-pdfs/${key}`;
+  const url = await r2UploadUrl(R2_PUBLIC_BUCKET, fullKey, contentType);
+  return { url, publicUrl: r2PublicUrl(fullKey) };
+}
+
+export async function deleteNewsletterPdfFile(key: string) {
+  const actor = await requireUser();
+  if (!isBroadOrgManager(actor)) throw new UnauthorizedError();
+  await r2DeleteObject(R2_PUBLIC_BUCKET, `newsletter-pdfs/${key}`);
+}
+
 // ---------- audit-files (private) ----------
 
 export async function getAuditUploadUrl(userId: string, key: string, contentType: string) {

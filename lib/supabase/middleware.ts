@@ -13,6 +13,11 @@ const PUBLIC_PATHS = ["/login", "/reset-password", "/forgot-password", "/auth/ca
 // behind login.
 const REWARDS_PUBLIC_PATHS = ["/rewards", "/rewards/leaderboard", "/rewards/recognitions", "/rewards/peer"];
 
+// The public Newsletters page (app/newsletters/page.tsx) — exact match, so
+// the org-manager console at /newsletters/console (app/(dashboard)/newsletters/console)
+// stays behind login.
+const NEWSLETTER_PUBLIC_PATHS = ["/newsletters"];
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -43,7 +48,8 @@ export async function updateSession(request: NextRequest) {
   const isPublicPath =
     pathname === "/" ||
     PUBLIC_PATHS.some((p) => pathname.startsWith(p)) ||
-    REWARDS_PUBLIC_PATHS.includes(pathname);
+    REWARDS_PUBLIC_PATHS.includes(pathname) ||
+    NEWSLETTER_PUBLIC_PATHS.includes(pathname);
 
   // Any redirect below must carry the cookies collected on supabaseResponse
   // (set via setAll above) — Supabase rotates refresh tokens on use, so a

@@ -11,6 +11,10 @@ import {
   getRewardPhotoUploadUrl,
   getMbPictureUploadUrl,
   deleteMbPictureFile as deleteMbPictureFileAction,
+  getNewsletterThumbnailUploadUrl,
+  deleteNewsletterThumbnailFile as deleteNewsletterThumbnailFileAction,
+  getNewsletterPdfUploadUrl,
+  deleteNewsletterPdfFile as deleteNewsletterPdfFileAction,
   getAuditUploadUrl,
   getAuditResourceUploadUrl,
   getAuditReadUrl,
@@ -106,6 +110,32 @@ export async function removeMbPictureFile(previousUrl: string) {
   const key = keyFromPublicUrl(previousUrl, "mb-photos");
   if (!key) return;
   await deleteMbPictureFileAction(key);
+}
+
+export async function uploadNewsletterThumbnailFile(file: File): Promise<string> {
+  const key = `${crypto.randomUUID()}.${extOf(file)}`;
+  const { url, publicUrl } = await getNewsletterThumbnailUploadUrl(key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return publicUrl;
+}
+
+export async function removeNewsletterThumbnailFile(previousUrl: string) {
+  const key = keyFromPublicUrl(previousUrl, "newsletter-thumbnails");
+  if (!key) return;
+  await deleteNewsletterThumbnailFileAction(key);
+}
+
+export async function uploadNewsletterPdfFile(file: File): Promise<string> {
+  const key = `${crypto.randomUUID()}.${extOf(file)}`;
+  const { url, publicUrl } = await getNewsletterPdfUploadUrl(key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return publicUrl;
+}
+
+export async function removeNewsletterPdfFile(previousUrl: string) {
+  const key = keyFromPublicUrl(previousUrl, "newsletter-pdfs");
+  if (!key) return;
+  await deleteNewsletterPdfFileAction(key);
 }
 
 export async function uploadAuditFile(
