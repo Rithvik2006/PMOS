@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import dynamic from "next/dynamic";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 // react-pageflip's own prop types mark every FlipSetting field as required,
 // which doesn't match how the component is actually used (sensible
@@ -57,23 +57,29 @@ export function NewsletterFlipbookDialog({
         pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
         const pdf = await pdfjsLib.getDocument({ url: pdfUrl }).promise;
-        const rendered: string[] = [];
+        let renderedCount = 0;
         for (let i = 1; i <= pdf.numPages; i++) {
           if (cancelled) return;
           const page = await pdf.getPage(i);
-          const viewport = page.getViewport({ scale: 1.5 });
+          // 1.2 instead of 1.5 — noticeably faster to render and encode
+          // with barely any visible quality loss at flipbook size.
+          const viewport = page.getViewport({ scale: 1.2 });
           const canvas = document.createElement("canvas");
           canvas.width = viewport.width;
           canvas.height = viewport.height;
           const ctx = canvas.getContext("2d");
           if (!ctx) continue;
           await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-          rendered.push(canvas.toDataURL("image/jpeg", 0.85));
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+          if (cancelled) return;
+          // Append page-by-page so the book appears as soon as page 1 is
+          // ready instead of blocking on every page rendering first — the
+          // biggest lever on perceived wait time for longer newsletters.
+          setPages((prev) => [...prev, dataUrl]);
+          renderedCount++;
+          if (renderedCount === 1) setLoading(false);
         }
-        if (!cancelled) {
-          setPages(rendered);
-          loadedFor.current = pdfUrl;
-        }
+        if (!cancelled) loadedFor.current = pdfUrl;
       } catch {
         if (!cancelled) {
           setError("Couldn't render this as a flipbook — it may not be a PDF.");
@@ -95,8 +101,20 @@ export function NewsletterFlipbookDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
+        <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
+          <span className="text-muted-foreground">Flipbook taking too long?</span>
+          <a href={pdfUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+            Open in a new tab
+          </a>
+          <a href={pdfUrl} className="text-primary hover:underline">
+            Open in this tab
+          </a>
+        </div>
+
         <div className="flex min-h-[300px] items-center justify-center py-2">
-          {loading && <p className="text-muted-foreground text-sm">Loading newsletter…</p>}
+          {loading && pages.length === 0 && (
+            <p className="text-muted-foreground text-sm">Loading newsletter…</p>
+          )}
           {error && (
             <div className="space-y-2 text-center">
               <p className="text-destructive text-sm">{error}</p>
@@ -105,7 +123,7 @@ export function NewsletterFlipbookDialog({
               </a>
             </div>
           )}
-          {!loading && !error && pages.length > 0 && (
+          {!error && pages.length > 0 && (
             <HTMLFlipBook
               width={width}
               height={height}
@@ -128,12 +146,6 @@ export function NewsletterFlipbookDialog({
             </HTMLFlipBook>
           )}
         </div>
-
-        <p className="text-muted-foreground text-center text-xs">
-          <a href={pdfUrl} target="_blank" rel="noreferrer" className="hover:underline">
-            Open original file in a new tab
-          </a>
-        </p>
       </DialogContent>
     </Dialog>
   );
