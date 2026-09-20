@@ -691,3 +691,159 @@
     opacity: 0;
   }
 }
+
+/* Gift-reveal overlay (components/shared/gift-reveal.tsx) — a one-off
+   presentation gimmick, not a persistent app feature. The whole screen
+   reads as a top-down view of a wrapped gift: four paper quadrants tiled
+   edge-to-edge, a cross-shaped ribbon seamed between them, and a bow at
+   the center where the ribbon crosses. */
+.gift-panel {
+  position: fixed;
+  width: 50vw;
+  height: 50vh;
+  background: var(--primary);
+}
+.gift-panel-tl {
+  top: 0;
+  left: 0;
+}
+.gift-panel-tr {
+  top: 0;
+  right: 0;
+}
+.gift-panel-bl {
+  bottom: 0;
+  left: 0;
+}
+.gift-panel-br {
+  bottom: 0;
+  right: 0;
+}
+
+.gift-ribbon-v-top,
+.gift-ribbon-v-bottom {
+  position: fixed;
+  left: 50%;
+  width: min(9vw, 70px);
+  height: 50vh;
+  background: #f4c430;
+  transform: translateX(-50%);
+}
+.gift-ribbon-v-top {
+  top: 0;
+}
+.gift-ribbon-v-bottom {
+  bottom: 0;
+}
+
+.gift-ribbon-h-left,
+.gift-ribbon-h-right {
+  position: fixed;
+  top: 50%;
+  width: 50vw;
+  height: min(9vh, 70px);
+  background: #f4c430;
+  transform: translateY(-50%);
+}
+.gift-ribbon-h-left {
+  left: 0;
+}
+.gift-ribbon-h-right {
+  right: 0;
+}
+
+.gift-bow {
+  transform-box: fill-box;
+}
+
+.gift-reveal-opening .gift-bow {
+  animation: gift-bow-fly 0.5s ease-in forwards;
+}
+.gift-reveal-opening .gift-ribbon-v-top {
+  animation: gift-ribbon-v-top 0.5s ease-in 0.3s forwards;
+}
+.gift-reveal-opening .gift-ribbon-v-bottom {
+  animation: gift-ribbon-v-bottom 0.5s ease-in 0.3s forwards;
+}
+.gift-reveal-opening .gift-ribbon-h-left {
+  animation: gift-ribbon-h-left 0.5s ease-in 0.3s forwards;
+}
+.gift-reveal-opening .gift-ribbon-h-right {
+  animation: gift-ribbon-h-right 0.5s ease-in 0.3s forwards;
+}
+.gift-reveal-opening .gift-panel-tl {
+  animation: gift-panel-tl 0.7s ease-in 0.9s forwards;
+}
+.gift-reveal-opening .gift-panel-tr {
+  animation: gift-panel-tr 0.7s ease-in 0.9s forwards;
+}
+.gift-reveal-opening .gift-panel-bl {
+  animation: gift-panel-bl 0.7s ease-in 0.9s forwards;
+}
+.gift-reveal-opening .gift-panel-br {
+  animation: gift-panel-br 0.7s ease-in 0.9s forwards;
+}
+.gift-reveal-opening {
+  animation: gift-overlay-fade 0.4s ease-in 1.8s forwards;
+}
+
+@keyframes gift-bow-fly {
+  to {
+    transform: translate(-50%, calc(-50% - 40vh)) scale(0.4) rotate(25deg);
+    opacity: 0;
+  }
+}
+@keyframes gift-ribbon-v-top {
+  to {
+    transform: translate(-50%, -100vh);
+    opacity: 0;
+  }
+}
+@keyframes gift-ribbon-v-bottom {
+  to {
+    transform: translate(-50%, 100vh);
+    opacity: 0;
+  }
+}
+@keyframes gift-ribbon-h-left {
+  to {
+    transform: translate(-100vw, -50%);
+    opacity: 0;
+  }
+}
+@keyframes gift-ribbon-h-right {
+  to {
+    transform: translate(100vw, -50%);
+    opacity: 0;
+  }
+}
+@keyframes gift-panel-tl {
+  to {
+    transform: translate(-100%, -100%) rotate(-8deg);
+    opacity: 0;
+  }
+}
+@keyframes gift-panel-tr {
+  to {
+    transform: translate(100%, -100%) rotate(8deg);
+    opacity: 0;
+  }
+}
+@keyframes gift-panel-bl {
+  to {
+    transform: translate(-100%, 100%) rotate(8deg);
+    opacity: 0;
+  }
+}
+@keyframes gift-panel-br {
+  to {
+    transform: translate(100%, 100%) rotate(-8deg);
+    opacity: 0;
+  }
+}
+@keyframes gift-overlay-fade {
+  to {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
