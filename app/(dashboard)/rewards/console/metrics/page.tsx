@@ -16,6 +16,7 @@ import {
   EditTabDialog,
   DeleteTabButton,
   CreateParameterDialog,
+  BulkAddParametersDialog,
   EditParameterDialog,
   DeleteParameterButton,
 } from "./metrics-dialogs";
@@ -96,7 +97,10 @@ export default async function RnrMetricsConsolePage() {
           <Card key={t.id}>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{t.label} parameters</CardTitle>
-              <CreateParameterDialog tabId={t.id} tabs={tabOptions} />
+              <div className="flex gap-2">
+                <BulkAddParametersDialog tabId={t.id} />
+                <CreateParameterDialog tabId={t.id} tabs={tabOptions} />
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               {params.length === 0 ? (

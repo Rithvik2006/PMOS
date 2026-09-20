@@ -32,17 +32,28 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   rnrMetricTabFormSchema,
   type RnrMetricTabFormValues,
   rnrMetricParameterFormSchema,
   type RnrMetricParameterFormValues,
+  type BulkRnrMetricParameterResult,
 } from "@/lib/validation/rnr-metrics";
 import {
   createRnrMetricTab,
   updateRnrMetricTab,
   deleteRnrMetricTab,
   createRnrMetricParameter,
+  bulkCreateRnrMetricParameters,
   updateRnrMetricParameter,
   deleteRnrMetricParameter,
 } from "@/lib/actions/rnr-metrics";
@@ -340,6 +351,113 @@ export function CreateParameterDialog({
             </DialogFooter>
           </form>
         </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const BULK_PLACEHOLDER = `APDs | 80 | 80:Every APD | Data can be verified from Expa
+REs | 120 | 120:Every RE | Data can be verified from Expa
+Operational Revenue BvA | 120 | 30:60%-74%; 50:75%-84%; 100:85%-94%; 120:95%-110% | Operations BvA involves both Exchanges & BD revenue`;
+
+export function BulkAddParametersDialog({ tabId }: { tabId: string }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [results, setResults] = useState<BulkRnrMetricParameterResult[] | null>(null);
+  const router = useRouter();
+
+  function reset() {
+    setText("");
+    setResults(null);
+  }
+
+  async function handleSubmit() {
+    setIsSubmitting(true);
+    try {
+      const outcome = await bulkCreateRnrMetricParameters(tabId, text);
+      setResults(outcome);
+      const succeeded = outcome.filter((r) => r.status === "success").length;
+      toast.success(`${succeeded} of ${outcome.length} parameter${outcome.length === 1 ? "" : "s"} added`);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to bulk add parameters");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  const lineCount = text.split("\n").filter((l) => l.trim()).length;
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) reset();
+      }}
+    >
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>Bulk add</DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Bulk add parameters</DialogTitle>
+        </DialogHeader>
+
+        {!results ? (
+          <div className="space-y-3">
+            <p className="text-muted-foreground text-sm">
+              One parameter per line: <code>Name | Max Points | Bands | Source (optional)</code>. Bands
+              are <code>points:label</code> pairs separated by <code>;</code> — e.g.{" "}
+              <code>30:60%-74%; 50:75%-84%</code>.
+            </p>
+            <Textarea
+              rows={8}
+              placeholder={BULK_PLACEHOLDER}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              className="font-mono text-xs"
+            />
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm">
+              {results.filter((r) => r.status === "success").length} succeeded ·{" "}
+              {results.filter((r) => r.status === "error").length} failed
+            </p>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Row</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Error</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {results.map((r) => (
+                  <TableRow key={r.row}>
+                    <TableCell>{r.row}</TableCell>
+                    <TableCell>{r.name}</TableCell>
+                    <TableCell>
+                      <Badge variant={r.status === "success" ? "success" : "destructive"}>{r.status}</Badge>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs">{r.error_message ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+
+        <DialogFooter>
+          {!results ? (
+            <Button onClick={handleSubmit} disabled={isSubmitting || lineCount === 0}>
+              {isSubmitting ? "Adding..." : `Add ${lineCount || ""} parameter${lineCount === 1 ? "" : "s"}`}
+            </Button>
+          ) : (
+            <Button onClick={() => setOpen(false)}>Done</Button>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
