@@ -65,6 +65,9 @@ export default function RootPage() {
           <Button variant="outline" nativeButton={false} render={<Link href="/rewards" />}>
             Rewards &amp; Recognition
           </Button>
+          <Button variant="outline" nativeButton={false} render={<Link href="/newsletters" />}>
+            Newsletters
+          </Button>
           <Button nativeButton={false} render={<Link href="/login" />}>Sign in</Button>
         </div>
       </header>
