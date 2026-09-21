@@ -2222,6 +2222,464 @@ export type Database = {
           },
         ]
       }
+      pdp_categories: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          display_order: number
+          id: string
+          is_published: boolean
+          title: string
+          tribe_responsible_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          display_order?: number
+          id?: string
+          is_published?: boolean
+          title: string
+          tribe_responsible_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          display_order?: number
+          id?: string
+          is_published?: boolean
+          title?: string
+          tribe_responsible_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_categories_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_categories_tribe_responsible_id_fkey"
+            columns: ["tribe_responsible_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_categories_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_certificate_templates: {
+        Row: {
+          background_image_url: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_default: boolean
+          name_font_size: number
+          name_x: number
+          name_y: number
+          page_height: number
+          page_width: number
+          pdp_title_font_size: number
+          pdp_title_x: number
+          pdp_title_y: number
+          title: string
+        }
+        Insert: {
+          background_image_url: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_default?: boolean
+          name_font_size?: number
+          name_x?: number
+          name_y?: number
+          page_height?: number
+          page_width?: number
+          pdp_title_font_size?: number
+          pdp_title_x?: number
+          pdp_title_y?: number
+          title: string
+        }
+        Update: {
+          background_image_url?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_default?: boolean
+          name_font_size?: number
+          name_x?: number
+          name_y?: number
+          page_height?: number
+          page_width?: number
+          pdp_title_font_size?: number
+          pdp_title_x?: number
+          pdp_title_y?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_certificate_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_checkin_questions: {
+        Row: {
+          created_at: string
+          help_text: string | null
+          id: string
+          question_order: number
+          question_text: string
+          subcategory_id: string
+        }
+        Insert: {
+          created_at?: string
+          help_text?: string | null
+          id?: string
+          question_order?: number
+          question_text: string
+          subcategory_id: string
+        }
+        Update: {
+          created_at?: string
+          help_text?: string | null
+          id?: string
+          question_order?: number
+          question_text?: string
+          subcategory_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_checkin_questions_subcategory_id_fkey"
+            columns: ["subcategory_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_subcategories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_checkin_submissions: {
+        Row: {
+          answers: Json
+          enrollment_id: string
+          id: string
+          submitted_at: string
+        }
+        Insert: {
+          answers?: Json
+          enrollment_id: string
+          id?: string
+          submitted_at?: string
+        }
+        Update: {
+          answers?: Json
+          enrollment_id?: string
+          id?: string
+          submitted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_checkin_submissions_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_enrollments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_enrollments: {
+        Row: {
+          certificate_issued_at: string | null
+          certificate_url: string | null
+          claimed_at: string
+          id: string
+          quiz_max_score: number | null
+          quiz_passed_at: string | null
+          quiz_score: number | null
+          status: string
+          subcategory_id: string
+          team_member_id: string
+          withdrawn_at: string | null
+        }
+        Insert: {
+          certificate_issued_at?: string | null
+          certificate_url?: string | null
+          claimed_at?: string
+          id?: string
+          quiz_max_score?: number | null
+          quiz_passed_at?: string | null
+          quiz_score?: number | null
+          status?: string
+          subcategory_id: string
+          team_member_id: string
+          withdrawn_at?: string | null
+        }
+        Update: {
+          certificate_issued_at?: string | null
+          certificate_url?: string | null
+          claimed_at?: string
+          id?: string
+          quiz_max_score?: number | null
+          quiz_passed_at?: string | null
+          quiz_score?: number | null
+          status?: string
+          subcategory_id?: string
+          team_member_id?: string
+          withdrawn_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_enrollments_subcategory_id_fkey"
+            columns: ["subcategory_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_subcategories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_enrollments_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_quiz_attempts: {
+        Row: {
+          answers: Json
+          attempt_number: number
+          enrollment_id: string
+          id: string
+          max_score: number
+          passed: boolean
+          score: number
+          submitted_at: string
+        }
+        Insert: {
+          answers?: Json
+          attempt_number: number
+          enrollment_id: string
+          id?: string
+          max_score: number
+          passed: boolean
+          score: number
+          submitted_at?: string
+        }
+        Update: {
+          answers?: Json
+          attempt_number?: number
+          enrollment_id?: string
+          id?: string
+          max_score?: number
+          passed?: boolean
+          score?: number
+          submitted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_quiz_attempts_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_enrollments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_quiz_questions: {
+        Row: {
+          created_at: string
+          id: string
+          options: Json
+          points: number
+          question_order: number
+          question_text: string
+          question_type: string
+          subcategory_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          options?: Json
+          points?: number
+          question_order?: number
+          question_text: string
+          question_type: string
+          subcategory_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          options?: Json
+          points?: number
+          question_order?: number
+          question_text?: string
+          question_type?: string
+          subcategory_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_quiz_questions_subcategory_id_fkey"
+            columns: ["subcategory_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_subcategories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_resources: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          display_order: number
+          file_key: string
+          id: string
+          subcategory_id: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          display_order?: number
+          file_key: string
+          id?: string
+          subcategory_id: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          display_order?: number
+          file_key?: string
+          id?: string
+          subcategory_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_resources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_resources_subcategory_id_fkey"
+            columns: ["subcategory_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_subcategories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_subcategories: {
+        Row: {
+          category_id: string
+          certificate_template_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          display_order: number
+          id: string
+          is_published: boolean
+          pass_threshold_pct: number
+          slots: number
+          title: string
+          tribe_responsible_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          category_id: string
+          certificate_template_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          display_order?: number
+          id?: string
+          is_published?: boolean
+          pass_threshold_pct?: number
+          slots: number
+          title: string
+          tribe_responsible_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          category_id?: string
+          certificate_template_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          display_order?: number
+          id?: string
+          is_published?: boolean
+          pass_threshold_pct?: number
+          slots?: number
+          title?: string
+          tribe_responsible_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_subcategories_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_subcategories_certificate_template_id_fkey"
+            columns: ["certificate_template_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_certificate_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_subcategories_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_subcategories_tribe_responsible_id_fkey"
+            columns: ["tribe_responsible_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_subcategories_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       peer_questions: {
         Row: {
           choices: Json | null

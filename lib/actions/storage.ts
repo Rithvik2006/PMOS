@@ -10,6 +10,7 @@ import {
   R2_PUBLIC_BUCKET,
   R2_PRIVATE_BUCKET,
 } from "@/lib/r2-client";
+import { createClient } from "@/lib/supabase/server";
 import type { CurrentUser } from "@/lib/auth/session";
 
 // These server actions are the sole authorization boundary for file
@@ -97,6 +98,23 @@ async function assertRewardPhotoWriteAccess(actor: CurrentUser, pathAnchor: stri
 function assertOwnOrOrgManager(actor: CurrentUser, userId: string) {
   if (actor.id === userId) return;
   if (isBroadOrgManager(actor)) return;
+  throw new UnauthorizedError();
+}
+
+// pdp-tribe resources: an org manager, or the subcategory's effective tribe
+// responsible (its own tribe_responsible_id, falling back to the parent
+// category's) — mirrors app.is_pdp_tribe_leader() in RLS.
+async function assertPdpTribeWriteAccess(actor: CurrentUser, subcategoryId: string) {
+  if (isBroadOrgManager(actor)) return;
+  if (actor.role !== "senior_manager") throw new UnauthorizedError();
+  const supabase = await createClient();
+  const { data: sub } = await supabase
+    .from("pdp_subcategories")
+    .select("tribe_responsible_id, category:pdp_categories(tribe_responsible_id)")
+    .eq("id", subcategoryId)
+    .maybeSingle();
+  const effective = sub?.tribe_responsible_id ?? sub?.category?.tribe_responsible_id ?? null;
+  if (effective === actor.id) return;
   throw new UnauthorizedError();
 }
 
@@ -276,6 +294,43 @@ export async function deleteApplicationFile(key: string) {
   const actor = await requireUser();
   if (!isBroadOrgManager(actor)) throw new UnauthorizedError();
   await r2DeleteObject(R2_PRIVATE_BUCKET, `application-files/${key}`);
+}
+
+// ---------- pdp-tribe resources (private) ----------
+
+export async function getPdpResourceUploadUrl(subcategoryId: string, key: string, contentType: string) {
+  const actor = await requireUser();
+  await assertPdpTribeWriteAccess(actor, subcategoryId);
+  const url = await r2UploadUrl(R2_PRIVATE_BUCKET, `pdp-tribe-resources/${key}`, contentType);
+  return { url };
+}
+
+export async function getPdpResourceReadUrl(key: string) {
+  await requireUser();
+  const { url, error } = await safeDownloadUrl(R2_PRIVATE_BUCKET, `pdp-tribe-resources/${key}`);
+  return { url, error };
+}
+
+export async function deletePdpResourceFile(subcategoryId: string, key: string) {
+  const actor = await requireUser();
+  await assertPdpTribeWriteAccess(actor, subcategoryId);
+  await r2DeleteObject(R2_PRIVATE_BUCKET, `pdp-tribe-resources/${key}`);
+}
+
+// ---------- pdp certificate templates (public — org manager only) ----------
+
+export async function getPdpCertificateTemplateUploadUrl(key: string, contentType: string) {
+  const actor = await requireUser();
+  if (!isBroadOrgManager(actor)) throw new UnauthorizedError();
+  const fullKey = `pdp-certificate-templates/${key}`;
+  const url = await r2UploadUrl(R2_PUBLIC_BUCKET, fullKey, contentType);
+  return { url, publicUrl: r2PublicUrl(fullKey) };
+}
+
+export async function deletePdpCertificateTemplateFile(key: string) {
+  const actor = await requireUser();
+  if (!isBroadOrgManager(actor)) throw new UnauthorizedError();
+  await r2DeleteObject(R2_PUBLIC_BUCKET, `pdp-certificate-templates/${key}`);
 }
 
 async function safeDownloadUrl(bucket: string, key: string) {

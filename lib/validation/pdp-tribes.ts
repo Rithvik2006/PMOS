@@ -1,0 +1,95 @@
+import { z } from "zod";
+
+export const pdpCategoryFormSchema = z.object({
+  title: z.string().trim().min(1, "Title is required").max(150),
+  description: z.string().trim().max(2000).optional().or(z.literal("")),
+  tribe_responsible_id: z.string().uuid().nullable(),
+  is_published: z.boolean(),
+});
+export type PdpCategoryFormValues = z.infer<typeof pdpCategoryFormSchema>;
+
+export const pdpSubcategoryFormSchema = z.object({
+  category_id: z.string().uuid(),
+  title: z.string().trim().min(1, "Title is required").max(150),
+  description: z.string().trim().max(2000).optional().or(z.literal("")),
+  slots: z.number().int().min(1, "At least 1 slot is required"),
+  tribe_responsible_id: z.string().uuid().nullable(),
+  pass_threshold_pct: z.number().min(0).max(100),
+  certificate_template_id: z.string().uuid().nullable(),
+  is_published: z.boolean(),
+});
+export type PdpSubcategoryFormValues = z.infer<typeof pdpSubcategoryFormSchema>;
+
+export const pdpResourceFormSchema = z.object({
+  subcategory_id: z.string().uuid(),
+  title: z.string().trim().min(1, "Title is required").max(150),
+  description: z.string().trim().max(2000).optional().or(z.literal("")),
+  file_key: z.string().trim().min(1, "Upload a file"),
+});
+export type PdpResourceFormValues = z.infer<typeof pdpResourceFormSchema>;
+
+export const pdpCheckinQuestionFormSchema = z.object({
+  subcategory_id: z.string().uuid(),
+  question_text: z.string().trim().min(1, "Question text is required").max(500),
+  help_text: z.string().trim().max(500).optional().or(z.literal("")),
+});
+export type PdpCheckinQuestionFormValues = z.infer<typeof pdpCheckinQuestionFormSchema>;
+
+// Recurring check-in answers, keyed by question id -> free-text answer.
+export const pdpCheckinAnswersSchema = z.record(z.string().uuid(), z.string().trim().max(2000));
+export type PdpCheckinAnswers = Record<string, string>;
+
+export const PDP_QUIZ_QUESTION_TYPES = [
+  "single_choice",
+  "multi_choice",
+  "true_false",
+  "matching",
+  "rating",
+  "short_answer",
+] as const;
+export type PdpQuizQuestionType = (typeof PDP_QUIZ_QUESTION_TYPES)[number];
+
+export const PDP_QUIZ_QUESTION_TYPE_LABELS: Record<PdpQuizQuestionType, string> = {
+  single_choice: "Single choice",
+  multi_choice: "Multiple choice (multi-correct)",
+  true_false: "True / False",
+  matching: "Matching",
+  rating: "Rating",
+  short_answer: "Short answer (keyword match)",
+};
+
+// `options` shape depends on question_type — see lib/pdp-tribes/grading.ts
+// for the exact per-type correct-answer/submitted-answer contract. Kept as
+// a loose z.record here (same approach as applications' question `options`
+// and `answers` columns) rather than a rigid discriminated union — the
+// per-type editors in the builder UI are the real validation, this schema
+// just gates the envelope fields.
+export const pdpQuizQuestionFormSchema = z.object({
+  subcategory_id: z.string().uuid(),
+  question_text: z.string().trim().min(1, "Question text is required").max(500),
+  question_type: z.enum(PDP_QUIZ_QUESTION_TYPES),
+  options: z.record(z.string(), z.unknown()),
+  points: z.number().min(0.1).max(100),
+});
+export type PdpQuizQuestionFormValues = z.infer<typeof pdpQuizQuestionFormSchema>;
+
+// Submitted quiz answers, keyed by question id. Value shape per type:
+// single_choice -> number, multi_choice -> number[], true_false -> boolean,
+// matching -> number[], rating -> number, short_answer -> string.
+export const pdpQuizAnswersSchema = z.record(z.string().uuid(), z.unknown());
+export type PdpQuizAnswers = Record<string, unknown>;
+
+export const pdpCertificateTemplateFormSchema = z.object({
+  title: z.string().trim().min(1, "Title is required").max(150),
+  background_image_url: z.string().url("Upload a background image"),
+  name_x: z.number(),
+  name_y: z.number(),
+  name_font_size: z.number().min(6).max(200),
+  pdp_title_x: z.number(),
+  pdp_title_y: z.number(),
+  pdp_title_font_size: z.number().min(6).max(200),
+  page_width: z.number().min(50),
+  page_height: z.number().min(50),
+  is_default: z.boolean(),
+});
+export type PdpCertificateTemplateFormValues = z.infer<typeof pdpCertificateTemplateFormSchema>;

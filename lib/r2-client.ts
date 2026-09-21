@@ -38,6 +38,12 @@ export async function r2DeleteObject(bucket: string, key: string) {
   await r2Client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
+// Direct server-side put — for bytes generated on the server (e.g. a PDF
+// certificate) that never need to touch the browser as a presigned upload.
+export async function r2PutObject(bucket: string, key: string, body: Uint8Array, contentType: string) {
+  await r2Client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }));
+}
+
 export function r2PublicUrl(key: string) {
   return `${R2_PUBLIC_BASE_URL}/${key}`;
 }

@@ -59,6 +59,7 @@ function orgManagerSections(includeMyTasks: boolean): NavSection[] {
       { label: "Strikes", href: "/strikes" },
       { label: "Rewards", href: "/rewards/console" },
       { label: "Newsletters", href: "/newsletters/console" },
+      { label: "PDP Tribes", href: "/pdp-tribes/console" },
       { label: "Performance Parameters", href: "/performance-parameters" },
     ]),
     PERSONAL_DEVELOPMENT_SECTION,
@@ -101,6 +102,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Strikes", href: "/strikes" },
           { label: "Rewards", href: "/rewards/console" },
           { label: "Newsletters", href: "/newsletters/console" },
+          { label: "PDP Tribes", href: "/pdp-tribes/console" },
           { label: "Performance Parameters", href: "/performance-parameters" },
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
@@ -130,6 +132,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Strikes", href: "/strikes" },
           { label: "Rewards", href: "/rewards/console" },
           { label: "Newsletters", href: "/newsletters/console" },
+          { label: "PDP Tribes", href: "/pdp-tribes/console" },
           { label: "Performance Parameters", href: "/performance-parameters" },
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
@@ -156,6 +159,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "My Tasks", href: "/my-tasks" },
           { label: "Audits", href: "/audits" },
           { label: "OC/CC Applications", href: "/applications" },
+          { label: "PDP Tribes", href: "/pdp-tribes/console" },
           { label: "SM Directory", href: "/directory" },
           { label: "MB Identity", href: "/mb-identity" },
         ]),
@@ -174,7 +178,10 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Calendar", href: "/calendar" },
         ]),
         section("My Team", [{ label: "Team Identity", href: "/team-building" }]),
-        section("Applications", [{ label: "OC/CC Applications", href: "/applications" }]),
+        section("Applications", [
+          { label: "OC/CC Applications", href: "/applications" },
+          { label: "PDP Tribes", href: "/pdp-tribes" },
+        ]),
         ACCOUNT_SECTION,
       ];
   }

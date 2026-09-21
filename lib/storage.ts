@@ -23,6 +23,11 @@ import {
   getApplicationResourceUploadUrl,
   getApplicationReadUrl,
   deleteApplicationFile as deleteApplicationFileAction,
+  getPdpResourceUploadUrl,
+  getPdpResourceReadUrl,
+  deletePdpResourceFile as deletePdpResourceFileAction,
+  getPdpCertificateTemplateUploadUrl,
+  deletePdpCertificateTemplateFile as deletePdpCertificateTemplateFileAction,
 } from "@/lib/actions/storage";
 
 function extOf(file: File) {
@@ -194,4 +199,36 @@ export async function getApplicationFileUrl(
 
 export async function removeApplicationFile(path: string) {
   await deleteApplicationFileAction(path);
+}
+
+export async function uploadPdpResourceFile(subcategoryId: string, file: File): Promise<string> {
+  const key = `${subcategoryId}/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url } = await getPdpResourceUploadUrl(subcategoryId, key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return key;
+}
+
+export async function getPdpResourceFileUrl(
+  path: string,
+): Promise<{ url: string | null; error: string | null }> {
+  return getPdpResourceReadUrl(path);
+}
+
+export async function removePdpResourceFile(subcategoryId: string, path: string) {
+  await deletePdpResourceFileAction(subcategoryId, path);
+}
+
+export async function uploadPdpCertificateTemplateFile(file: File): Promise<string> {
+  const key = `${crypto.randomUUID()}.${extOf(file)}`;
+  const { url, publicUrl } = await getPdpCertificateTemplateUploadUrl(key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return publicUrl;
+}
+
+export async function removePdpCertificateTemplateFile(previousUrl: string) {
+  const marker = "/pdp-certificate-templates/";
+  const idx = previousUrl.indexOf(marker);
+  if (idx === -1) return;
+  const key = decodeURIComponent(previousUrl.slice(idx + marker.length));
+  await deletePdpCertificateTemplateFileAction(key);
 }

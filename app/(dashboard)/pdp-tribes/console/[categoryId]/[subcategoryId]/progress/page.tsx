@@ -1,0 +1,161 @@
+import { redirect, notFound } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { BackLink } from "@/components/shared/back-link";
+
+const PDP_TRIBE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"];
+
+const STATUS_VARIANT: Record<string, "success" | "warning" | "outline" | "destructive"> = {
+  in_progress: "warning",
+  quiz_passed: "outline",
+  certified: "success",
+  withdrawn: "destructive",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  in_progress: "In progress",
+  quiz_passed: "Quiz passed",
+  certified: "Certified",
+  withdrawn: "Withdrawn",
+};
+
+export default async function PdpSubcategoryProgressPage({
+  params,
+}: {
+  params: Promise<{ categoryId: string; subcategoryId: string }>;
+}) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const canManage = PDP_TRIBE_MANAGER_ROLES.includes(user.role);
+  const isTribeLeader = user.role === "senior_manager";
+  if (!canManage && !isTribeLeader) redirect("/dashboard");
+
+  const { categoryId, subcategoryId } = await params;
+  const supabase = await createClient();
+
+  const { data: subcategory } = await supabase
+    .from("pdp_subcategories")
+    .select("*, category:pdp_categories(*)")
+    .eq("id", subcategoryId)
+    .single();
+  if (!subcategory || !subcategory.category) notFound();
+
+  const effectiveResponsible = subcategory.tribe_responsible_id ?? subcategory.category.tribe_responsible_id;
+  if (!canManage && effectiveResponsible !== user.id) redirect("/pdp-tribes/console");
+
+  const { data: enrollments } = await supabase
+    .from("pdp_enrollments")
+    .select("*, team_member:team_members(full_name)")
+    .eq("subcategory_id", subcategoryId)
+    .order("claimed_at");
+
+  const enrollmentIds = (enrollments ?? []).map((e) => e.id);
+  const [{ data: checkins }, { data: quizAttempts }] = await Promise.all([
+    enrollmentIds.length > 0
+      ? supabase
+          .from("pdp_checkin_submissions")
+          .select("enrollment_id, submitted_at")
+          .in("enrollment_id", enrollmentIds)
+          .order("submitted_at", { ascending: false })
+      : Promise.resolve({ data: [] as { enrollment_id: string; submitted_at: string }[] }),
+    enrollmentIds.length > 0
+      ? supabase
+          .from("pdp_quiz_attempts")
+          .select("enrollment_id, attempt_number, score, max_score, passed, submitted_at")
+          .in("enrollment_id", enrollmentIds)
+          .order("attempt_number", { ascending: false })
+      : Promise.resolve({ data: [] as { enrollment_id: string; attempt_number: number; score: number; max_score: number; passed: boolean; submitted_at: string }[] }),
+  ]);
+
+  type QuizAttemptRow = {
+    enrollment_id: string;
+    attempt_number: number;
+    score: number;
+    max_score: number;
+    passed: boolean;
+    submitted_at: string;
+  };
+
+  const checkinsByEnrollment = new Map<string, { submitted_at: string }[]>();
+  for (const c of checkins ?? []) {
+    checkinsByEnrollment.set(c.enrollment_id, [...(checkinsByEnrollment.get(c.enrollment_id) ?? []), c]);
+  }
+  const latestAttemptByEnrollment = new Map<string, QuizAttemptRow>();
+  for (const a of (quizAttempts ?? []) as QuizAttemptRow[]) {
+    if (!latestAttemptByEnrollment.has(a.enrollment_id)) latestAttemptByEnrollment.set(a.enrollment_id, a);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <BackLink href={`/pdp-tribes/console/${categoryId}`} label="Back to subcategories" />
+        <h1 className="text-2xl font-semibold tracking-tight">{subcategory.title} — Progress</h1>
+        <p className="text-muted-foreground">
+          {enrollments?.length ?? 0} enrolled · {subcategory.slots} slots
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Junior Managers</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {!enrollments || enrollments.length === 0 ? (
+            <p className="text-muted-foreground p-6 text-sm">No one has enrolled yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Junior Manager</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Check-ins</TableHead>
+                  <TableHead>Latest quiz attempt</TableHead>
+                  <TableHead>Certificate</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {enrollments.map((e) => {
+                  const attempt = latestAttemptByEnrollment.get(e.id);
+                  const checkinCount = checkinsByEnrollment.get(e.id)?.length ?? 0;
+                  return (
+                    <TableRow key={e.id}>
+                      <TableCell className="font-medium">{e.team_member?.full_name ?? "—"}</TableCell>
+                      <TableCell>
+                        <Badge variant={STATUS_VARIANT[e.status]}>{STATUS_LABEL[e.status] ?? e.status}</Badge>
+                      </TableCell>
+                      <TableCell>{checkinCount}</TableCell>
+                      <TableCell>
+                        {attempt
+                          ? `#${attempt.attempt_number} · ${attempt.score}/${attempt.max_score} · ${attempt.passed ? "Passed" : "Failed"}`
+                          : "—"}
+                      </TableCell>
+                      <TableCell>
+                        {e.certificate_url ? (
+                          <a href={e.certificate_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                            Download
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

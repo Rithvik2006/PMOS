@@ -1,0 +1,358 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  pdpCertificateTemplateFormSchema,
+  type PdpCertificateTemplateFormValues,
+} from "@/lib/validation/pdp-tribes";
+import {
+  createPdpCertificateTemplate,
+  updatePdpCertificateTemplate,
+  deletePdpCertificateTemplate,
+} from "@/lib/actions/pdp-tribes";
+import { uploadPdpCertificateTemplateFile, removePdpCertificateTemplateFile } from "@/lib/storage";
+import type { Tables } from "@/lib/types/database.types";
+
+function TemplateFields({
+  form,
+  isUploading,
+  onFile,
+}: {
+  form: ReturnType<typeof useForm<PdpCertificateTemplateFormValues>>;
+  isUploading: boolean;
+  onFile: (e: React.ChangeEvent<HTMLInputElement>) => void;
+}) {
+  const imageUrl = form.watch("background_image_url");
+  return (
+    <>
+      <FormField
+        control={form.control}
+        name="title"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Title</FormLabel>
+            <FormControl>
+              <Input {...field} />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormItem>
+        <FormLabel>Background image</FormLabel>
+        <FormControl>
+          <Input type="file" accept="image/*" onChange={onFile} disabled={isUploading} />
+        </FormControl>
+        {isUploading && <p className="text-muted-foreground text-xs">Uploading...</p>}
+        {imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={imageUrl} alt="Template preview" className="h-40 w-auto rounded border object-cover" />
+        )}
+        {form.formState.errors.background_image_url && (
+          <p className="text-destructive text-sm">{form.formState.errors.background_image_url.message}</p>
+        )}
+      </FormItem>
+      <div className="grid grid-cols-2 gap-2">
+        <FormField
+          control={form.control}
+          name="page_width"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Page width (pt)</FormLabel>
+              <FormControl>
+                <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="page_height"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Page height (pt)</FormLabel>
+              <FormControl>
+                <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+      <p className="text-muted-foreground text-xs">
+        Coordinates use the image&apos;s own pixel space, origin bottom-left — match page width/height to the
+        uploaded image&apos;s actual pixel dimensions.
+      </p>
+      <div className="grid grid-cols-3 gap-2">
+        <FormField
+          control={form.control}
+          name="name_x"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Name X</FormLabel>
+              <FormControl>
+                <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="name_y"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Name Y</FormLabel>
+              <FormControl>
+                <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="name_font_size"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Name size</FormLabel>
+              <FormControl>
+                <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <FormField
+          control={form.control}
+          name="pdp_title_x"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>PDP title X</FormLabel>
+              <FormControl>
+                <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="pdp_title_y"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>PDP title Y</FormLabel>
+              <FormControl>
+                <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="pdp_title_font_size"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>PDP title size</FormLabel>
+              <FormControl>
+                <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+      </div>
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <Checkbox checked={form.watch("is_default")} onCheckedChange={(v) => form.setValue("is_default", !!v)} />
+        Use as the default template
+      </label>
+    </>
+  );
+}
+
+export function CreateTemplateDialog() {
+  const [open, setOpen] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const router = useRouter();
+  const form = useForm<PdpCertificateTemplateFormValues>({
+    resolver: zodResolver(pdpCertificateTemplateFormSchema),
+    defaultValues: {
+      title: "",
+      background_image_url: "",
+      name_x: 300,
+      name_y: 300,
+      name_font_size: 28,
+      pdp_title_x: 300,
+      pdp_title_y: 250,
+      pdp_title_font_size: 18,
+      page_width: 800,
+      page_height: 600,
+      is_default: false,
+    },
+  });
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const url = await uploadPdpCertificateTemplateFile(file);
+      form.setValue("background_image_url", url, { shouldValidate: true });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload image");
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  async function onSubmit(values: PdpCertificateTemplateFormValues) {
+    try {
+      await createPdpCertificateTemplate(values);
+      toast.success("Template added");
+      setOpen(false);
+      form.reset();
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to add template");
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button />}>Add template</DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Add certificate template</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <TemplateFields form={form} isUploading={isUploading} onFile={handleFile} />
+            <DialogFooter>
+              <Button type="submit" disabled={form.formState.isSubmitting || isUploading}>
+                {form.formState.isSubmitting ? "Adding..." : "Add template"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function EditTemplateDialog({ template }: { template: Tables<"pdp_certificate_templates"> }) {
+  const [open, setOpen] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const router = useRouter();
+  const form = useForm<PdpCertificateTemplateFormValues>({
+    resolver: zodResolver(pdpCertificateTemplateFormSchema),
+    defaultValues: {
+      title: template.title,
+      background_image_url: template.background_image_url,
+      name_x: template.name_x,
+      name_y: template.name_y,
+      name_font_size: template.name_font_size,
+      pdp_title_x: template.pdp_title_x,
+      pdp_title_y: template.pdp_title_y,
+      pdp_title_font_size: template.pdp_title_font_size,
+      page_width: template.page_width,
+      page_height: template.page_height,
+      is_default: template.is_default,
+    },
+  });
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const previousUrl = form.getValues("background_image_url");
+      const url = await uploadPdpCertificateTemplateFile(file);
+      form.setValue("background_image_url", url, { shouldValidate: true });
+      if (previousUrl) await removePdpCertificateTemplateFile(previousUrl);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload image");
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  async function onSubmit(values: PdpCertificateTemplateFormValues) {
+    try {
+      await updatePdpCertificateTemplate(template.id, values);
+      toast.success("Template updated");
+      setOpen(false);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to update template");
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>Edit</DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Edit certificate template</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <TemplateFields form={form} isUploading={isUploading} onFile={handleFile} />
+            <DialogFooter>
+              <Button type="submit" disabled={form.formState.isSubmitting || isUploading}>
+                {form.formState.isSubmitting ? "Saving..." : "Save"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function DeleteTemplateButton({ id, title }: { id: string; title: string }) {
+  const router = useRouter();
+  const [isPending, setIsPending] = useState(false);
+
+  async function handleDelete() {
+    if (!window.confirm(`Delete "${title}"? Subcategories using it will fall back to the default/plain template.`)) return;
+    setIsPending(true);
+    try {
+      await deletePdpCertificateTemplate(id);
+      toast.success("Template deleted");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to delete template");
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <Button variant="destructive" size="sm" onClick={handleDelete} disabled={isPending}>
+      Delete
+    </Button>
+  );
+}
