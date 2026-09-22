@@ -20,12 +20,26 @@ export const pdpSubcategoryFormSchema = z.object({
 });
 export type PdpSubcategoryFormValues = z.infer<typeof pdpSubcategoryFormSchema>;
 
-export const pdpResourceFormSchema = z.object({
-  subcategory_id: z.string().uuid(),
-  title: z.string().trim().min(1, "Title is required").max(150),
-  description: z.string().trim().max(2000).optional().or(z.literal("")),
-  file_key: z.string().trim().min(1, "Upload a file"),
-});
+export const PDP_RESOURCE_TYPES = ["file", "link"] as const;
+export type PdpResourceType = (typeof PDP_RESOURCE_TYPES)[number];
+
+export const pdpResourceFormSchema = z
+  .object({
+    subcategory_id: z.string().uuid(),
+    title: z.string().trim().min(1, "Title is required").max(150),
+    description: z.string().trim().max(2000).optional().or(z.literal("")),
+    resource_type: z.enum(PDP_RESOURCE_TYPES),
+    file_key: z.string().trim().optional().or(z.literal("")),
+    url: z.string().trim().url("Enter a valid URL").optional().or(z.literal("")),
+  })
+  .refine((v) => (v.resource_type === "file" ? !!v.file_key : true), {
+    message: "Upload a file",
+    path: ["file_key"],
+  })
+  .refine((v) => (v.resource_type === "link" ? !!v.url : true), {
+    message: "Enter a URL",
+    path: ["url"],
+  });
 export type PdpResourceFormValues = z.infer<typeof pdpResourceFormSchema>;
 
 export const pdpCheckinQuestionFormSchema = z.object({

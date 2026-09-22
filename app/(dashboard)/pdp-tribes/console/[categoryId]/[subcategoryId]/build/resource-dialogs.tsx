@@ -24,9 +24,21 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { pdpResourceFormSchema, type PdpResourceFormValues } from "@/lib/validation/pdp-tribes";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { pdpResourceFormSchema, type PdpResourceFormValues, type PdpResourceType } from "@/lib/validation/pdp-tribes";
 import { addPdpResource, removePdpResource } from "@/lib/actions/pdp-tribes";
 import { uploadPdpResourceFile, removePdpResourceFile } from "@/lib/storage";
+
+const RESOURCE_TYPE_LABELS: Record<PdpResourceType, string> = {
+  file: "File upload",
+  link: "Link",
+};
 
 export function AddResourceDialog({ subcategoryId }: { subcategoryId: string }) {
   const [open, setOpen] = useState(false);
@@ -34,8 +46,10 @@ export function AddResourceDialog({ subcategoryId }: { subcategoryId: string }) 
   const router = useRouter();
   const form = useForm<PdpResourceFormValues>({
     resolver: zodResolver(pdpResourceFormSchema),
-    defaultValues: { subcategory_id: subcategoryId, title: "", description: "", file_key: "" },
+    defaultValues: { subcategory_id: subcategoryId, title: "", description: "", resource_type: "file", file_key: "", url: "" },
   });
+
+  const resourceType = form.watch("resource_type");
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -58,7 +72,7 @@ export function AddResourceDialog({ subcategoryId }: { subcategoryId: string }) 
       await addPdpResource(values);
       toast.success("Resource added");
       setOpen(false);
-      form.reset({ subcategory_id: subcategoryId, title: "", description: "", file_key: "" });
+      form.reset({ subcategory_id: subcategoryId, title: "", description: "", resource_type: "file", file_key: "", url: "" });
       router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to add resource");
@@ -101,15 +115,49 @@ export function AddResourceDialog({ subcategoryId }: { subcategoryId: string }) 
               )}
             />
             <FormItem>
-              <FormLabel>File</FormLabel>
-              <FormControl>
-                <Input type="file" onChange={handleFile} disabled={isUploading} />
-              </FormControl>
-              {isUploading && <p className="text-muted-foreground text-xs">Uploading...</p>}
-              {form.formState.errors.file_key && (
-                <p className="text-destructive text-sm">{form.formState.errors.file_key.message}</p>
-              )}
+              <FormLabel>Type</FormLabel>
+              <Select
+                value={resourceType}
+                onValueChange={(v) => v && form.setValue("resource_type", v as PdpResourceType)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>{(v: string | null) => RESOURCE_TYPE_LABELS[(v ?? "file") as PdpResourceType]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {(["file", "link"] as const).map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {RESOURCE_TYPE_LABELS[t]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </FormItem>
+            {resourceType === "file" ? (
+              <FormItem>
+                <FormLabel>File</FormLabel>
+                <FormControl>
+                  <Input type="file" onChange={handleFile} disabled={isUploading} />
+                </FormControl>
+                {isUploading && <p className="text-muted-foreground text-xs">Uploading...</p>}
+                {form.formState.errors.file_key && (
+                  <p className="text-destructive text-sm">{form.formState.errors.file_key.message}</p>
+                )}
+              </FormItem>
+            ) : (
+              <FormField
+                control={form.control}
+                name="url"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>URL</FormLabel>
+                    <FormControl>
+                      <Input placeholder="https://..." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting || isUploading}>
                 {form.formState.isSubmitting ? "Adding..." : "Add resource"}
@@ -125,12 +173,14 @@ export function AddResourceDialog({ subcategoryId }: { subcategoryId: string }) 
 export function DeleteResourceButton({
   id,
   subcategoryId,
+  resourceType,
   fileKey,
   title,
 }: {
   id: string;
   subcategoryId: string;
-  fileKey: string;
+  resourceType: PdpResourceType;
+  fileKey: string | null;
   title: string;
 }) {
   const router = useRouter();
@@ -141,7 +191,7 @@ export function DeleteResourceButton({
     setIsPending(true);
     try {
       await removePdpResource(id, subcategoryId);
-      await removePdpResourceFile(subcategoryId, fileKey);
+      if (resourceType === "file" && fileKey) await removePdpResourceFile(subcategoryId, fileKey);
       toast.success("Resource deleted");
       router.refresh();
     } catch (e) {

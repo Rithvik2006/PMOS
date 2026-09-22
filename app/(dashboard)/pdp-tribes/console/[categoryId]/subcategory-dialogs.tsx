@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -150,8 +151,8 @@ function SubcategoryFields({
       </FormItem>
       <FormItem>
         <label className="flex items-center gap-2 text-sm font-medium">
-          <Checkbox checked={form.watch("is_published")} onCheckedChange={(v) => form.setValue("is_published", !!v)} />
-          Published (visible to Junior Managers)
+          <Switch checked={form.watch("is_published")} onCheckedChange={(v) => form.setValue("is_published", v)} />
+          Slots open (visible and claimable by Junior Managers)
         </label>
       </FormItem>
     </>

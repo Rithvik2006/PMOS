@@ -300,7 +300,9 @@ export async function addPdpResource(values: unknown) {
       subcategory_id: parsed.subcategory_id,
       title: parsed.title,
       description: parsed.description || null,
-      file_key: parsed.file_key,
+      resource_type: parsed.resource_type,
+      file_key: parsed.resource_type === "file" ? parsed.file_key || null : null,
+      url: parsed.resource_type === "link" ? parsed.url || null : null,
       created_by: actor.id,
     })
     .select()

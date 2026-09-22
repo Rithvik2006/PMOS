@@ -141,7 +141,15 @@ export default async function PdpSubcategoryDetailPage({
             <ul className="space-y-1">
               {resources.map((r) => (
                 <li key={r.id}>
-                  <FileLink path={r.file_key} label={r.title} resolveUrl={getPdpResourceFileUrl} />
+                  {r.resource_type === "link" && r.url ? (
+                    <a href={r.url} target="_blank" rel="noreferrer" className="text-primary text-sm hover:underline">
+                      {r.title}
+                    </a>
+                  ) : r.file_key ? (
+                    <FileLink path={r.file_key} label={r.title} resolveUrl={getPdpResourceFileUrl} />
+                  ) : (
+                    r.title
+                  )}
                 </li>
               ))}
             </ul>

@@ -20,7 +20,7 @@ import { AddResourceDialog, DeleteResourceButton } from "./resource-dialogs";
 import { AddCheckinQuestionDialog, EditCheckinQuestionDialog, DeleteCheckinQuestionButton } from "./checkin-question-dialogs";
 import { AddQuizQuestionDialog, EditQuizQuestionDialog, DeleteQuizQuestionButton } from "./quiz-question-dialogs";
 import { AddTaskDialog, EditTaskDialog, DeleteTaskButton } from "./task-dialogs";
-import { PDP_QUIZ_QUESTION_TYPE_LABELS, type PdpQuizQuestionType } from "@/lib/validation/pdp-tribes";
+import { PDP_QUIZ_QUESTION_TYPE_LABELS, type PdpQuizQuestionType, type PdpResourceType } from "@/lib/validation/pdp-tribes";
 
 const PDP_TRIBE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"];
 
@@ -117,7 +117,8 @@ export default async function PdpSubcategoryBuildPage({
                   <TableHeader>
                     <TableRow>
                       <TableHead>Title</TableHead>
-                      <TableHead>File</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Open</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -125,11 +126,26 @@ export default async function PdpSubcategoryBuildPage({
                     {resources.map((r) => (
                       <TableRow key={r.id}>
                         <TableCell className="font-medium">{r.title}</TableCell>
+                        <TableCell>{r.resource_type === "link" ? "Link" : "File"}</TableCell>
                         <TableCell>
-                          <FileLink path={r.file_key} label="Open file" resolveUrl={getPdpResourceFileUrl} />
+                          {r.resource_type === "link" && r.url ? (
+                            <a href={r.url} target="_blank" rel="noreferrer" className="text-primary text-sm hover:underline">
+                              {r.url}
+                            </a>
+                          ) : r.file_key ? (
+                            <FileLink path={r.file_key} label="Open file" resolveUrl={getPdpResourceFileUrl} />
+                          ) : (
+                            "—"
+                          )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <DeleteResourceButton id={r.id} subcategoryId={subcategoryId} fileKey={r.file_key} title={r.title} />
+                          <DeleteResourceButton
+                            id={r.id}
+                            subcategoryId={subcategoryId}
+                            resourceType={r.resource_type as PdpResourceType}
+                            fileKey={r.file_key}
+                            title={r.title}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}

@@ -2664,30 +2664,36 @@ export type Database = {
           created_by: string | null
           description: string | null
           display_order: number
-          file_key: string
+          file_key: string | null
           id: string
+          resource_type: string
           subcategory_id: string
           title: string
+          url: string | null
         }
         Insert: {
           created_at?: string
           created_by?: string | null
           description?: string | null
           display_order?: number
-          file_key: string
+          file_key?: string | null
           id?: string
+          resource_type?: string
           subcategory_id: string
           title: string
+          url?: string | null
         }
         Update: {
           created_at?: string
           created_by?: string | null
           description?: string | null
           display_order?: number
-          file_key?: string
+          file_key?: string | null
           id?: string
+          resource_type?: string
           subcategory_id?: string
           title?: string
+          url?: string | null
         }
         Relationships: [
           {
