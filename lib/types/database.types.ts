@@ -2313,12 +2313,18 @@ export type Database = {
           created_by: string | null
           id: string
           is_default: boolean
+          name_bold: boolean
+          name_font_family: string
           name_font_size: number
+          name_italic: boolean
           name_x: number
           name_y: number
           page_height: number
           page_width: number
+          pdp_title_bold: boolean
+          pdp_title_font_family: string
           pdp_title_font_size: number
+          pdp_title_italic: boolean
           pdp_title_x: number
           pdp_title_y: number
           title: string
@@ -2329,12 +2335,18 @@ export type Database = {
           created_by?: string | null
           id?: string
           is_default?: boolean
+          name_bold?: boolean
+          name_font_family?: string
           name_font_size?: number
+          name_italic?: boolean
           name_x?: number
           name_y?: number
           page_height?: number
           page_width?: number
+          pdp_title_bold?: boolean
+          pdp_title_font_family?: string
           pdp_title_font_size?: number
+          pdp_title_italic?: boolean
           pdp_title_x?: number
           pdp_title_y?: number
           title: string
@@ -2345,12 +2357,18 @@ export type Database = {
           created_by?: string | null
           id?: string
           is_default?: boolean
+          name_bold?: boolean
+          name_font_family?: string
           name_font_size?: number
+          name_italic?: boolean
           name_x?: number
           name_y?: number
           page_height?: number
           page_width?: number
+          pdp_title_bold?: boolean
+          pdp_title_font_family?: string
           pdp_title_font_size?: number
+          pdp_title_italic?: boolean
           pdp_title_x?: number
           pdp_title_y?: number
           title?: string

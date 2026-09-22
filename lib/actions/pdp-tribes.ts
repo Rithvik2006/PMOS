@@ -14,6 +14,7 @@ import {
   pdpQuizQuestionFormSchema,
   pdpQuizAnswersSchema,
   pdpCertificateTemplateFormSchema,
+  type PdpCertificateFontFamily,
 } from "@/lib/validation/pdp-tribes";
 import { gradePdpQuiz, type PdpQuizQuestionForGrading } from "@/lib/pdp-tribes/grading";
 import { generateCertificatePdf } from "@/lib/pdp-tribes/certificate";
@@ -710,9 +711,15 @@ async function issuePdpCertificate(enrollmentId: string) {
           name_x: template.name_x,
           name_y: template.name_y,
           name_font_size: template.name_font_size,
+          name_font_family: template.name_font_family as PdpCertificateFontFamily,
+          name_bold: template.name_bold,
+          name_italic: template.name_italic,
           pdp_title_x: template.pdp_title_x,
           pdp_title_y: template.pdp_title_y,
           pdp_title_font_size: template.pdp_title_font_size,
+          pdp_title_font_family: template.pdp_title_font_family as PdpCertificateFontFamily,
+          pdp_title_bold: template.pdp_title_bold,
+          pdp_title_italic: template.pdp_title_italic,
           page_width: template.page_width,
           page_height: template.page_height,
         }

@@ -25,8 +25,18 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   pdpCertificateTemplateFormSchema,
+  PDP_CERTIFICATE_FONT_FAMILIES,
+  PDP_CERTIFICATE_FONT_FAMILY_LABELS,
   type PdpCertificateTemplateFormValues,
+  type PdpCertificateFontFamily,
 } from "@/lib/validation/pdp-tribes";
 import {
   createPdpCertificateTemplate,
@@ -35,6 +45,48 @@ import {
 } from "@/lib/actions/pdp-tribes";
 import { uploadPdpCertificateTemplateFile, removePdpCertificateTemplateFile } from "@/lib/storage";
 import type { Tables } from "@/lib/types/database.types";
+
+function FontStyleFields({
+  form,
+  fieldPrefix,
+}: {
+  form: ReturnType<typeof useForm<PdpCertificateTemplateFormValues>>;
+  fieldPrefix: "name" | "pdp_title";
+}) {
+  const familyField = `${fieldPrefix}_font_family` as const;
+  const boldField = `${fieldPrefix}_bold` as const;
+  const italicField = `${fieldPrefix}_italic` as const;
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <FormItem>
+        <FormLabel>Font</FormLabel>
+        <Select
+          value={form.watch(familyField)}
+          onValueChange={(v) => form.setValue(familyField, v as PdpCertificateFontFamily)}
+        >
+          <SelectTrigger className="w-36">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PDP_CERTIFICATE_FONT_FAMILIES.map((f) => (
+              <SelectItem key={f} value={f}>
+                {PDP_CERTIFICATE_FONT_FAMILY_LABELS[f]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormItem>
+      <label className="flex items-center gap-2 pb-2 text-sm font-medium">
+        <Checkbox checked={form.watch(boldField)} onCheckedChange={(v) => form.setValue(boldField, !!v)} />
+        Bold
+      </label>
+      <label className="flex items-center gap-2 pb-2 text-sm font-medium">
+        <Checkbox checked={form.watch(italicField)} onCheckedChange={(v) => form.setValue(italicField, !!v)} />
+        Italic
+      </label>
+    </div>
+  );
+}
 
 function TemplateFields({
   form,
@@ -145,6 +197,7 @@ function TemplateFields({
           )}
         />
       </div>
+      <FontStyleFields form={form} fieldPrefix="name" />
       <div className="grid grid-cols-3 gap-2">
         <FormField
           control={form.control}
@@ -183,6 +236,7 @@ function TemplateFields({
           )}
         />
       </div>
+      <FontStyleFields form={form} fieldPrefix="pdp_title" />
       <label className="flex items-center gap-2 text-sm font-medium">
         <Checkbox checked={form.watch("is_default")} onCheckedChange={(v) => form.setValue("is_default", !!v)} />
         Use as the default template
@@ -203,9 +257,15 @@ export function CreateTemplateDialog() {
       name_x: 300,
       name_y: 300,
       name_font_size: 28,
+      name_font_family: "helvetica",
+      name_bold: true,
+      name_italic: false,
       pdp_title_x: 300,
       pdp_title_y: 250,
       pdp_title_font_size: 18,
+      pdp_title_font_family: "helvetica",
+      pdp_title_bold: true,
+      pdp_title_italic: false,
       page_width: 800,
       page_height: 600,
       is_default: false,
@@ -273,9 +333,15 @@ export function EditTemplateDialog({ template }: { template: Tables<"pdp_certifi
       name_x: template.name_x,
       name_y: template.name_y,
       name_font_size: template.name_font_size,
+      name_font_family: template.name_font_family as PdpCertificateFontFamily,
+      name_bold: template.name_bold,
+      name_italic: template.name_italic,
       pdp_title_x: template.pdp_title_x,
       pdp_title_y: template.pdp_title_y,
       pdp_title_font_size: template.pdp_title_font_size,
+      pdp_title_font_family: template.pdp_title_font_family as PdpCertificateFontFamily,
+      pdp_title_bold: template.pdp_title_bold,
+      pdp_title_italic: template.pdp_title_italic,
       page_width: template.page_width,
       page_height: template.page_height,
       is_default: template.is_default,

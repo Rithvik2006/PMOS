@@ -79,15 +79,30 @@ export type PdpQuizQuestionFormValues = z.infer<typeof pdpQuizQuestionFormSchema
 export const pdpQuizAnswersSchema = z.record(z.string().uuid(), z.unknown());
 export type PdpQuizAnswers = Record<string, unknown>;
 
+export const PDP_CERTIFICATE_FONT_FAMILIES = ["helvetica", "times", "courier"] as const;
+export type PdpCertificateFontFamily = (typeof PDP_CERTIFICATE_FONT_FAMILIES)[number];
+
+export const PDP_CERTIFICATE_FONT_FAMILY_LABELS: Record<PdpCertificateFontFamily, string> = {
+  helvetica: "Helvetica",
+  times: "Times",
+  courier: "Courier",
+};
+
 export const pdpCertificateTemplateFormSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(150),
   background_image_url: z.string().url("Upload a background image"),
   name_x: z.number(),
   name_y: z.number(),
   name_font_size: z.number().min(6).max(200),
+  name_font_family: z.enum(PDP_CERTIFICATE_FONT_FAMILIES),
+  name_bold: z.boolean(),
+  name_italic: z.boolean(),
   pdp_title_x: z.number(),
   pdp_title_y: z.number(),
   pdp_title_font_size: z.number().min(6).max(200),
+  pdp_title_font_family: z.enum(PDP_CERTIFICATE_FONT_FAMILIES),
+  pdp_title_bold: z.boolean(),
+  pdp_title_italic: z.boolean(),
   page_width: z.number().min(50),
   page_height: z.number().min(50),
   is_default: z.boolean(),

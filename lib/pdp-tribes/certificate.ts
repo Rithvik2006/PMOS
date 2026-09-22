@@ -1,17 +1,53 @@
 import "server-only";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import type { PdpCertificateFontFamily } from "@/lib/validation/pdp-tribes";
 
 export type CertificateTemplate = {
   background_image_url: string;
   name_x: number;
   name_y: number;
   name_font_size: number;
+  name_font_family: PdpCertificateFontFamily;
+  name_bold: boolean;
+  name_italic: boolean;
   pdp_title_x: number;
   pdp_title_y: number;
   pdp_title_font_size: number;
+  pdp_title_font_family: PdpCertificateFontFamily;
+  pdp_title_bold: boolean;
+  pdp_title_italic: boolean;
   page_width: number;
   page_height: number;
 } | null;
+
+// Maps a (family, bold, italic) combination to the matching pdf-lib
+// StandardFonts constant — pdf-lib only embeds the 14 base-14 PDF fonts,
+// so there's no separate "weight"/"style" axis to set independently.
+const STANDARD_FONT_BY_STYLE: Record<PdpCertificateFontFamily, Record<"regular" | "bold" | "italic" | "boldItalic", StandardFonts>> = {
+  helvetica: {
+    regular: StandardFonts.Helvetica,
+    bold: StandardFonts.HelveticaBold,
+    italic: StandardFonts.HelveticaOblique,
+    boldItalic: StandardFonts.HelveticaBoldOblique,
+  },
+  times: {
+    regular: StandardFonts.TimesRoman,
+    bold: StandardFonts.TimesRomanBold,
+    italic: StandardFonts.TimesRomanItalic,
+    boldItalic: StandardFonts.TimesRomanBoldItalic,
+  },
+  courier: {
+    regular: StandardFonts.Courier,
+    bold: StandardFonts.CourierBold,
+    italic: StandardFonts.CourierOblique,
+    boldItalic: StandardFonts.CourierBoldOblique,
+  },
+};
+
+function resolveStandardFont(family: PdpCertificateFontFamily, bold: boolean, italic: boolean): StandardFonts {
+  const key = bold && italic ? "boldItalic" : bold ? "bold" : italic ? "italic" : "regular";
+  return STANDARD_FONT_BY_STYLE[family][key];
+}
 
 // Generates the certificate PDF bytes. `template` null means no template
 // has been uploaded yet — draws a plain bordered fallback certificate
@@ -85,18 +121,29 @@ export async function generateCertificatePdf(input: {
   const image = isPng ? await pdfDoc.embedPng(imageBytes) : await pdfDoc.embedJpg(imageBytes);
   page.drawImage(image, { x: 0, y: 0, width: template.page_width, height: template.page_height });
 
+  const embeddedFonts = new Map<StandardFonts, PDFFont>();
+  async function fontFor(family: PdpCertificateFontFamily, bold: boolean, italic: boolean) {
+    const standardFont = resolveStandardFont(family, bold, italic);
+    let embedded = embeddedFonts.get(standardFont);
+    if (!embedded) {
+      embedded = await pdfDoc.embedFont(standardFont);
+      embeddedFonts.set(standardFont, embedded);
+    }
+    return embedded;
+  }
+
   page.drawText(jmName, {
     x: template.name_x,
     y: template.name_y,
     size: template.name_font_size,
-    font,
+    font: await fontFor(template.name_font_family, template.name_bold, template.name_italic),
     color: rgb(0.1, 0.1, 0.1),
   });
   page.drawText(pdpTitle, {
     x: template.pdp_title_x,
     y: template.pdp_title_y,
     size: template.pdp_title_font_size,
-    font,
+    font: await fontFor(template.pdp_title_font_family, template.pdp_title_bold, template.pdp_title_italic),
     color: rgb(0.1, 0.1, 0.1),
   });
 
