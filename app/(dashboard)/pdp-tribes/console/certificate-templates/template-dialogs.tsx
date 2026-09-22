@@ -133,7 +133,7 @@ function TemplateFields({
           name="page_width"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Page width (pt)</FormLabel>
+              <FormLabel>Page width (px)</FormLabel>
               <FormControl>
                 <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
               </FormControl>
@@ -146,7 +146,7 @@ function TemplateFields({
           name="page_height"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Page height (pt)</FormLabel>
+              <FormLabel>Page height (px)</FormLabel>
               <FormControl>
                 <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
               </FormControl>
@@ -156,8 +156,9 @@ function TemplateFields({
         />
       </div>
       <p className="text-muted-foreground text-xs">
-        Coordinates use the image&apos;s own pixel space, origin bottom-left — match page width/height to the
-        uploaded image&apos;s actual pixel dimensions.
+        Coordinates use the image&apos;s own pixel space, measured from the top-left corner — the same as
+        Canva, Figma, or Photoshop. Match page width/height to the uploaded image&apos;s actual pixel
+        dimensions, then copy X/Y straight from your design tool.
       </p>
       <div className="grid grid-cols-3 gap-2">
         <FormField
@@ -177,7 +178,7 @@ function TemplateFields({
           name="name_y"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Name Y</FormLabel>
+              <FormLabel>Name Y (from top)</FormLabel>
               <FormControl>
                 <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
               </FormControl>
@@ -216,7 +217,7 @@ function TemplateFields({
           name="pdp_title_y"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>PDP title Y</FormLabel>
+              <FormLabel>PDP title Y (from top)</FormLabel>
               <FormControl>
                 <Input type="number" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.valueAsNumber)} />
               </FormControl>

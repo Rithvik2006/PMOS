@@ -132,18 +132,29 @@ export async function generateCertificatePdf(input: {
     return embedded;
   }
 
+  // Template X/Y are entered as "distance from the top-left corner" — the
+  // convention every design tool (Canva, Figma, Photoshop) shows — not
+  // PDF's native bottom-left/baseline coordinate system. Convert here so
+  // org managers can copy coordinates straight out of their design tool.
+  // ascent-only height approximates the top of the glyphs above the
+  // baseline; subtracting it turns a "top of text" Y into a baseline Y.
+  const nameFont = await fontFor(template.name_font_family, template.name_bold, template.name_italic);
+  const nameAscent = nameFont.heightAtSize(template.name_font_size, { descender: false });
   page.drawText(jmName, {
     x: template.name_x,
-    y: template.name_y,
+    y: template.page_height - template.name_y - nameAscent,
     size: template.name_font_size,
-    font: await fontFor(template.name_font_family, template.name_bold, template.name_italic),
+    font: nameFont,
     color: rgb(0.1, 0.1, 0.1),
   });
+
+  const pdpTitleFont = await fontFor(template.pdp_title_font_family, template.pdp_title_bold, template.pdp_title_italic);
+  const pdpTitleAscent = pdpTitleFont.heightAtSize(template.pdp_title_font_size, { descender: false });
   page.drawText(pdpTitle, {
     x: template.pdp_title_x,
-    y: template.pdp_title_y,
+    y: template.page_height - template.pdp_title_y - pdpTitleAscent,
     size: template.pdp_title_font_size,
-    font: await fontFor(template.pdp_title_font_family, template.pdp_title_bold, template.pdp_title_italic),
+    font: pdpTitleFont,
     color: rgb(0.1, 0.1, 0.1),
   });
 
