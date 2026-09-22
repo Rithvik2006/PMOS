@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { BackLink } from "@/components/shared/back-link";
 import { FileLink } from "@/components/shared/file-link";
 import { getPdpResourceFileUrl } from "@/lib/storage";
+import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
 import { AddResourceDialog, DeleteResourceButton } from "./resource-dialogs";
 import { AddCheckinQuestionDialog, EditCheckinQuestionDialog, DeleteCheckinQuestionButton } from "./checkin-question-dialogs";
 import { AddQuizQuestionDialog, EditQuizQuestionDialog, DeleteQuizQuestionButton } from "./quiz-question-dialogs";
@@ -42,8 +43,10 @@ export default async function PdpSubcategoryBuildPage({
     .single();
   if (!subcategory || !subcategory.category) notFound();
 
-  const effectiveResponsible = subcategory.tribe_responsible_id ?? subcategory.category.tribe_responsible_id;
-  if (!canManage && effectiveResponsible !== user.id) redirect("/pdp-tribes/console");
+  if (!canManage) {
+    const leaderIds = await getEffectiveTribeLeaderIds(supabase, subcategoryId, subcategory.category_id);
+    if (!leaderIds.includes(user.id)) redirect("/pdp-tribes/console");
+  }
 
   const [{ data: resources }, { data: checkinQuestions }, { data: quizQuestions }] = await Promise.all([
     supabase.from("pdp_resources").select("*").eq("subcategory_id", subcategoryId).order("display_order"),

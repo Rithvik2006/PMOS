@@ -30,11 +30,19 @@ export default async function PdpTribesConsolePage() {
 
   const categoriesQuery = supabase
     .from("pdp_categories")
-    .select("*, tribe_responsible:users!pdp_categories_tribe_responsible_id_fkey(full_name)")
+    .select("*, tribe_leaders:pdp_category_tribe_leaders(user:users(id, full_name))")
     .order("display_order");
-  const { data: categories } = orgManager
-    ? await categoriesQuery
-    : await categoriesQuery.eq("tribe_responsible_id", user.id);
+  let categories;
+  if (orgManager) {
+    ({ data: categories } = await categoriesQuery);
+  } else {
+    const { data: ledCategories } = await supabase
+      .from("pdp_category_tribe_leaders")
+      .select("category_id")
+      .eq("user_id", user.id);
+    const ledCategoryIds = (ledCategories ?? []).map((l) => l.category_id);
+    ({ data: categories } = ledCategoryIds.length > 0 ? await categoriesQuery.in("id", ledCategoryIds) : { data: [] });
+  }
 
   const { data: seniorManagers } = canManage
     ? await supabase.from("users").select("id, full_name").eq("role", "senior_manager").eq("is_active", true).order("full_name")
@@ -86,7 +94,11 @@ export default async function PdpTribesConsolePage() {
                         {c.title}
                       </Link>
                     </TableCell>
-                    <TableCell>{c.tribe_responsible?.full_name ?? "—"}</TableCell>
+                    <TableCell>
+                      {c.tribe_leaders.length > 0
+                        ? c.tribe_leaders.map((l) => l.user?.full_name).filter(Boolean).join(", ")
+                        : "—"}
+                    </TableCell>
                     <TableCell>
                       <Badge variant={c.is_published ? "success" : "outline"}>
                         {c.is_published ? "Published" : "Draft"}

@@ -17,6 +17,7 @@ import {
 } from "@/lib/validation/pdp-tribes";
 import { gradePdpQuiz, type PdpQuizQuestionForGrading } from "@/lib/pdp-tribes/grading";
 import { generateCertificatePdf } from "@/lib/pdp-tribes/certificate";
+import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
 import { r2PutObject, r2PublicUrl, R2_PUBLIC_BUCKET } from "@/lib/r2-client";
 import type { CurrentUser } from "@/lib/auth/session";
 import type { Json } from "@/lib/types/database.types";
@@ -32,20 +33,49 @@ function isBroadOrgManager(actor: Pick<CurrentUser, "role">) {
   );
 }
 
-// Org manager, or the subcategory's effective tribe responsible (its own
-// override, falling back to the parent category's) — mirrors
+// Org manager, or one of the subcategory's effective tribe responsibles
+// (its own overrides, falling back to the parent category's) — mirrors
 // app.is_pdp_tribe_leader() in RLS.
 async function assertTribeWriteAccess(actor: CurrentUser, subcategoryId: string) {
   if (isBroadOrgManager(actor)) return;
   if (actor.role !== "senior_manager") throw new UnauthorizedError();
   const supabase = await createClient();
-  const { data: sub } = await supabase
-    .from("pdp_subcategories")
-    .select("tribe_responsible_id, category:pdp_categories(tribe_responsible_id)")
-    .eq("id", subcategoryId)
-    .maybeSingle();
-  const effective = sub?.tribe_responsible_id ?? sub?.category?.tribe_responsible_id ?? null;
-  if (effective !== actor.id) throw new UnauthorizedError();
+  const leaderIds = await getEffectiveTribeLeaderIds(supabase, subcategoryId);
+  if (!leaderIds.includes(actor.id)) throw new UnauthorizedError();
+}
+
+async function syncCategoryTribeLeaders(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  categoryId: string,
+  userIds: string[],
+) {
+  const { error: delError } = await supabase
+    .from("pdp_category_tribe_leaders")
+    .delete()
+    .eq("category_id", categoryId);
+  if (delError) throw new Error(delError.message);
+  if (userIds.length === 0) return;
+  const { error: insError } = await supabase
+    .from("pdp_category_tribe_leaders")
+    .insert(userIds.map((user_id) => ({ category_id: categoryId, user_id })));
+  if (insError) throw new Error(insError.message);
+}
+
+async function syncSubcategoryTribeLeaders(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  subcategoryId: string,
+  userIds: string[],
+) {
+  const { error: delError } = await supabase
+    .from("pdp_subcategory_tribe_leaders")
+    .delete()
+    .eq("subcategory_id", subcategoryId);
+  if (delError) throw new Error(delError.message);
+  if (userIds.length === 0) return;
+  const { error: insError } = await supabase
+    .from("pdp_subcategory_tribe_leaders")
+    .insert(userIds.map((user_id) => ({ subcategory_id: subcategoryId, user_id })));
+  if (insError) throw new Error(insError.message);
 }
 
 // ---------- Categories ----------
@@ -60,13 +90,13 @@ export async function createPdpCategory(values: unknown) {
     .insert({
       title: parsed.title,
       description: parsed.description || null,
-      tribe_responsible_id: parsed.tribe_responsible_id,
       is_published: parsed.is_published,
       created_by: actor.id,
     })
     .select()
     .single();
   if (error) throw new Error(error.message);
+  await syncCategoryTribeLeaders(supabase, data.id, parsed.tribe_responsible_ids);
 
   await logActivity({ actor, module: "pdp_categories", recordId: data.id, action: "create", newValue: data });
   revalidatePath("/pdp-tribes");
@@ -85,7 +115,6 @@ export async function updatePdpCategory(id: string, values: unknown) {
     .update({
       title: parsed.title,
       description: parsed.description || null,
-      tribe_responsible_id: parsed.tribe_responsible_id,
       is_published: parsed.is_published,
       updated_by: actor.id,
     })
@@ -93,6 +122,7 @@ export async function updatePdpCategory(id: string, values: unknown) {
     .select()
     .single();
   if (error) throw new Error(error.message);
+  await syncCategoryTribeLeaders(supabase, id, parsed.tribe_responsible_ids);
 
   await logActivity({
     actor,
@@ -135,7 +165,6 @@ export async function createPdpSubcategory(values: unknown) {
       title: parsed.title,
       description: parsed.description || null,
       slots: parsed.slots,
-      tribe_responsible_id: parsed.tribe_responsible_id,
       pass_threshold_pct: parsed.pass_threshold_pct,
       certificate_template_id: parsed.certificate_template_id,
       is_published: parsed.is_published,
@@ -144,6 +173,7 @@ export async function createPdpSubcategory(values: unknown) {
     .select()
     .single();
   if (error) throw new Error(error.message);
+  await syncSubcategoryTribeLeaders(supabase, data.id, parsed.tribe_responsible_ids);
 
   await logActivity({ actor, module: "pdp_subcategories", recordId: data.id, action: "create", newValue: data });
   revalidatePath("/pdp-tribes");
@@ -164,7 +194,6 @@ export async function updatePdpSubcategory(id: string, values: unknown) {
       title: parsed.title,
       description: parsed.description || null,
       slots: parsed.slots,
-      tribe_responsible_id: parsed.tribe_responsible_id,
       pass_threshold_pct: parsed.pass_threshold_pct,
       certificate_template_id: parsed.certificate_template_id,
       is_published: parsed.is_published,
@@ -174,6 +203,7 @@ export async function updatePdpSubcategory(id: string, values: unknown) {
     .select()
     .single();
   if (error) throw new Error(error.message);
+  await syncSubcategoryTribeLeaders(supabase, id, parsed.tribe_responsible_ids);
 
   await logActivity({
     actor,

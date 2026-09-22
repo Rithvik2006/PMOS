@@ -11,6 +11,7 @@ import {
   R2_PRIVATE_BUCKET,
 } from "@/lib/r2-client";
 import { createClient } from "@/lib/supabase/server";
+import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
 import type { CurrentUser } from "@/lib/auth/session";
 
 // These server actions are the sole authorization boundary for file
@@ -101,20 +102,15 @@ function assertOwnOrOrgManager(actor: CurrentUser, userId: string) {
   throw new UnauthorizedError();
 }
 
-// pdp-tribe resources: an org manager, or the subcategory's effective tribe
-// responsible (its own tribe_responsible_id, falling back to the parent
+// pdp-tribe resources: an org manager, or one of the subcategory's effective
+// tribe responsibles (its own overrides, falling back to the parent
 // category's) — mirrors app.is_pdp_tribe_leader() in RLS.
 async function assertPdpTribeWriteAccess(actor: CurrentUser, subcategoryId: string) {
   if (isBroadOrgManager(actor)) return;
   if (actor.role !== "senior_manager") throw new UnauthorizedError();
   const supabase = await createClient();
-  const { data: sub } = await supabase
-    .from("pdp_subcategories")
-    .select("tribe_responsible_id, category:pdp_categories(tribe_responsible_id)")
-    .eq("id", subcategoryId)
-    .maybeSingle();
-  const effective = sub?.tribe_responsible_id ?? sub?.category?.tribe_responsible_id ?? null;
-  if (effective === actor.id) return;
+  const leaderIds = await getEffectiveTribeLeaderIds(supabase, subcategoryId);
+  if (leaderIds.includes(actor.id)) return;
   throw new UnauthorizedError();
 }
 

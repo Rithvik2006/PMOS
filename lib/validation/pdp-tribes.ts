@@ -3,7 +3,7 @@ import { z } from "zod";
 export const pdpCategoryFormSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(150),
   description: z.string().trim().max(2000).optional().or(z.literal("")),
-  tribe_responsible_id: z.string().uuid().nullable(),
+  tribe_responsible_ids: z.array(z.string().uuid()),
   is_published: z.boolean(),
 });
 export type PdpCategoryFormValues = z.infer<typeof pdpCategoryFormSchema>;
@@ -13,7 +13,7 @@ export const pdpSubcategoryFormSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(150),
   description: z.string().trim().max(2000).optional().or(z.literal("")),
   slots: z.number().int().min(1, "At least 1 slot is required"),
-  tribe_responsible_id: z.string().uuid().nullable(),
+  tribe_responsible_ids: z.array(z.string().uuid()),
   pass_threshold_pct: z.number().min(0).max(100),
   certificate_template_id: z.string().uuid().nullable(),
   is_published: z.boolean(),

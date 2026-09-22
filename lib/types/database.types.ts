@@ -2231,7 +2231,6 @@ export type Database = {
           id: string
           is_published: boolean
           title: string
-          tribe_responsible_id: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -2243,7 +2242,6 @@ export type Database = {
           id?: string
           is_published?: boolean
           title: string
-          tribe_responsible_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -2255,7 +2253,6 @@ export type Database = {
           id?: string
           is_published?: boolean
           title?: string
-          tribe_responsible_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -2268,15 +2265,41 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "pdp_categories_tribe_responsible_id_fkey"
-            columns: ["tribe_responsible_id"]
+            foreignKeyName: "pdp_categories_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      pdp_category_tribe_leaders: {
+        Row: {
+          category_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          category_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "pdp_categories_updated_by_fkey"
-            columns: ["updated_by"]
+            foreignKeyName: "pdp_category_tribe_leaders_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_category_tribe_leaders_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -2606,7 +2629,6 @@ export type Database = {
           pass_threshold_pct: number
           slots: number
           title: string
-          tribe_responsible_id: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -2622,7 +2644,6 @@ export type Database = {
           pass_threshold_pct?: number
           slots: number
           title: string
-          tribe_responsible_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -2638,7 +2659,6 @@ export type Database = {
           pass_threshold_pct?: number
           slots?: number
           title?: string
-          tribe_responsible_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -2665,15 +2685,41 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "pdp_subcategories_tribe_responsible_id_fkey"
-            columns: ["tribe_responsible_id"]
+            foreignKeyName: "pdp_subcategories_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      pdp_subcategory_tribe_leaders: {
+        Row: {
+          created_at: string
+          subcategory_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          subcategory_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          subcategory_id?: string
+          user_id?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "pdp_subcategories_updated_by_fkey"
-            columns: ["updated_by"]
+            foreignKeyName: "pdp_subcategory_tribe_leaders_subcategory_id_fkey"
+            columns: ["subcategory_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_subcategories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_subcategory_tribe_leaders_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]

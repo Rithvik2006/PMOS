@@ -103,24 +103,30 @@ function SubcategoryFields({
         )}
       />
       <FormItem>
-        <FormLabel>Tribe responsible override (optional)</FormLabel>
-        <Select
-          value={form.watch("tribe_responsible_id") ?? ""}
-          onValueChange={(v) => form.setValue("tribe_responsible_id", v || null)}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Use category's tribe responsible">
-              {(v: string | null) => seniorManagers.find((s) => s.id === v)?.full_name ?? "Use category's tribe responsible"}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {seniorManagers.map((sm) => (
-              <SelectItem key={sm.id} value={sm.id}>
-                {sm.full_name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FormLabel>Tribe responsible override (optional — leave empty to use the category&apos;s)</FormLabel>
+        <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border p-2">
+          {seniorManagers.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No Senior Managers available.</p>
+          ) : (
+            seniorManagers.map((sm) => {
+              const selected = form.watch("tribe_responsible_ids");
+              return (
+                <label key={sm.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={selected.includes(sm.id)}
+                    onCheckedChange={(checked) =>
+                      form.setValue(
+                        "tribe_responsible_ids",
+                        checked ? [...selected, sm.id] : selected.filter((id) => id !== sm.id),
+                      )
+                    }
+                  />
+                  {sm.full_name}
+                </label>
+              );
+            })
+          )}
+        </div>
       </FormItem>
       <FormItem>
         <FormLabel>Certificate template (optional)</FormLabel>
@@ -170,7 +176,7 @@ export function CreateSubcategoryDialog({
       title: "",
       description: "",
       slots: 10,
-      tribe_responsible_id: null,
+      tribe_responsible_ids: [],
       pass_threshold_pct: 70,
       certificate_template_id: null,
       is_published: false,
@@ -216,7 +222,7 @@ export function EditSubcategoryDialog({
   seniorManagers,
   templates,
 }: {
-  subcategory: Tables<"pdp_subcategories">;
+  subcategory: Tables<"pdp_subcategories"> & { tribe_leaders: { user: { id: string; full_name: string } | null }[] };
   seniorManagers: SmOption[];
   templates: TemplateOption[];
 }) {
@@ -229,7 +235,7 @@ export function EditSubcategoryDialog({
       title: subcategory.title,
       description: subcategory.description ?? "",
       slots: subcategory.slots,
-      tribe_responsible_id: subcategory.tribe_responsible_id,
+      tribe_responsible_ids: subcategory.tribe_leaders.map((l) => l.user?.id).filter((id): id is string => !!id),
       pass_threshold_pct: subcategory.pass_threshold_pct,
       certificate_template_id: subcategory.certificate_template_id,
       is_published: subcategory.is_published,

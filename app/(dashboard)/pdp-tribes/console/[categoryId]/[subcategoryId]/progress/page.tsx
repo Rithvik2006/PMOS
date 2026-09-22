@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { BackLink } from "@/components/shared/back-link";
+import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
 
 const PDP_TRIBE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"];
 
@@ -50,8 +51,10 @@ export default async function PdpSubcategoryProgressPage({
     .single();
   if (!subcategory || !subcategory.category) notFound();
 
-  const effectiveResponsible = subcategory.tribe_responsible_id ?? subcategory.category.tribe_responsible_id;
-  if (!canManage && effectiveResponsible !== user.id) redirect("/pdp-tribes/console");
+  if (!canManage) {
+    const leaderIds = await getEffectiveTribeLeaderIds(supabase, subcategoryId, subcategory.category_id);
+    if (!leaderIds.includes(user.id)) redirect("/pdp-tribes/console");
+  }
 
   const { data: enrollments } = await supabase
     .from("pdp_enrollments")

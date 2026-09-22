@@ -25,13 +25,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { pdpCategoryFormSchema, type PdpCategoryFormValues } from "@/lib/validation/pdp-tribes";
 import { createPdpCategory, updatePdpCategory, deletePdpCategory } from "@/lib/actions/pdp-tribes";
 import type { Tables } from "@/lib/types/database.types";
@@ -43,27 +36,30 @@ function TribeResponsibleField({
   onChange,
   seniorManagers,
 }: {
-  value: string | null;
-  onChange: (id: string | null) => void;
+  value: string[];
+  onChange: (ids: string[]) => void;
   seniorManagers: SmOption[];
 }) {
   return (
     <FormItem>
-      <FormLabel>Tribe responsible</FormLabel>
-      <Select value={value ?? ""} onValueChange={(v) => onChange(v || null)}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder="Unassigned">
-            {(v: string | null) => seniorManagers.find((s) => s.id === v)?.full_name ?? "Unassigned"}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {seniorManagers.map((sm) => (
-            <SelectItem key={sm.id} value={sm.id}>
+      <FormLabel>Tribe responsible (one or more Senior Managers)</FormLabel>
+      <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border p-2">
+        {seniorManagers.length === 0 ? (
+          <p className="text-muted-foreground text-sm">No Senior Managers available.</p>
+        ) : (
+          seniorManagers.map((sm) => (
+            <label key={sm.id} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={value.includes(sm.id)}
+                onCheckedChange={(checked) =>
+                  onChange(checked ? [...value, sm.id] : value.filter((id) => id !== sm.id))
+                }
+              />
               {sm.full_name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+            </label>
+          ))
+        )}
+      </div>
     </FormItem>
   );
 }
@@ -73,7 +69,7 @@ export function CreateCategoryDialog({ seniorManagers }: { seniorManagers: SmOpt
   const router = useRouter();
   const form = useForm<PdpCategoryFormValues>({
     resolver: zodResolver(pdpCategoryFormSchema),
-    defaultValues: { title: "", description: "", tribe_responsible_id: null, is_published: false },
+    defaultValues: { title: "", description: "", tribe_responsible_ids: [], is_published: false },
   });
 
   async function onSubmit(values: PdpCategoryFormValues) {
@@ -124,8 +120,8 @@ export function CreateCategoryDialog({ seniorManagers }: { seniorManagers: SmOpt
               )}
             />
             <TribeResponsibleField
-              value={form.watch("tribe_responsible_id")}
-              onChange={(id) => form.setValue("tribe_responsible_id", id)}
+              value={form.watch("tribe_responsible_ids")}
+              onChange={(ids) => form.setValue("tribe_responsible_ids", ids)}
               seniorManagers={seniorManagers}
             />
             <FormItem>
@@ -153,7 +149,7 @@ export function EditCategoryDialog({
   category,
   seniorManagers,
 }: {
-  category: Tables<"pdp_categories">;
+  category: Tables<"pdp_categories"> & { tribe_leaders: { user: { id: string; full_name: string } | null }[] };
   seniorManagers: SmOption[];
 }) {
   const [open, setOpen] = useState(false);
@@ -163,7 +159,7 @@ export function EditCategoryDialog({
     defaultValues: {
       title: category.title,
       description: category.description ?? "",
-      tribe_responsible_id: category.tribe_responsible_id,
+      tribe_responsible_ids: category.tribe_leaders.map((l) => l.user?.id).filter((id): id is string => !!id),
       is_published: category.is_published,
     },
   });
@@ -215,8 +211,8 @@ export function EditCategoryDialog({
               )}
             />
             <TribeResponsibleField
-              value={form.watch("tribe_responsible_id")}
-              onChange={(id) => form.setValue("tribe_responsible_id", id)}
+              value={form.watch("tribe_responsible_ids")}
+              onChange={(ids) => form.setValue("tribe_responsible_ids", ids)}
               seniorManagers={seniorManagers}
             />
             <FormItem>

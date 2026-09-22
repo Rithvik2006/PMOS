@@ -33,17 +33,20 @@ export default async function PdpCategoryConsolePage({
 
   const { data: category } = await supabase
     .from("pdp_categories")
-    .select("*, tribe_responsible:users!pdp_categories_tribe_responsible_id_fkey(full_name)")
+    .select("*, tribe_leaders:pdp_category_tribe_leaders(user:users(id, full_name))")
     .eq("id", categoryId)
     .single();
   if (!category) notFound();
-  if (!canManage && category.tribe_responsible_id !== user.id) redirect("/pdp-tribes/console");
+  if (!canManage) {
+    const isLeader = category.tribe_leaders.some((l) => l.user?.id === user.id);
+    if (!isLeader) redirect("/pdp-tribes/console");
+  }
 
   const [{ data: subcategories }, { data: seniorManagers }, { data: templates }, { data: enrollmentCounts }] =
     await Promise.all([
       supabase
         .from("pdp_subcategories")
-        .select("*, tribe_responsible:users!pdp_subcategories_tribe_responsible_id_fkey(full_name)")
+        .select("*, tribe_leaders:pdp_subcategory_tribe_leaders(user:users(id, full_name))")
         .eq("category_id", categoryId)
         .order("display_order"),
       canManage
@@ -67,7 +70,10 @@ export default async function PdpCategoryConsolePage({
           <BackLink href="/pdp-tribes/console" label="Back to categories" />
           <h1 className="text-2xl font-semibold tracking-tight">{category.title}</h1>
           <p className="text-muted-foreground">
-            Tribe responsible: {category.tribe_responsible?.full_name ?? "Unassigned"}
+            Tribe responsible:{" "}
+            {category.tribe_leaders.length > 0
+              ? category.tribe_leaders.map((l) => l.user?.full_name).filter(Boolean).join(", ")
+              : "Unassigned"}
           </p>
         </div>
         {canManage && (
@@ -101,7 +107,11 @@ export default async function PdpCategoryConsolePage({
                         {s.title}
                       </Link>
                     </TableCell>
-                    <TableCell>{s.tribe_responsible?.full_name ?? "(category default)"}</TableCell>
+                    <TableCell>
+                      {s.tribe_leaders.length > 0
+                        ? s.tribe_leaders.map((l) => l.user?.full_name).filter(Boolean).join(", ")
+                        : "(category default)"}
+                    </TableCell>
                     <TableCell>
                       {enrolledCountBySubcategory.get(s.id) ?? 0} / {s.slots}
                     </TableCell>
