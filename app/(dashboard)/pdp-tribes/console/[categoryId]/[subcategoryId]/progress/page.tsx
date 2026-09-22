@@ -13,6 +13,20 @@ import {
 } from "@/components/ui/table";
 import { BackLink } from "@/components/shared/back-link";
 import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
+import { IssueCertificateButton } from "./issue-certificate-button";
+import { TaskReviewButtons } from "./task-review-buttons";
+
+const TASK_STATUS_VARIANT: Record<string, "success" | "warning" | "outline" | "destructive"> = {
+  submitted: "warning",
+  approved: "success",
+  rejected: "destructive",
+};
+
+const TASK_STATUS_LABEL: Record<string, string> = {
+  submitted: "Submitted",
+  approved: "Approved",
+  rejected: "Needs rework",
+};
 
 const PDP_TRIBE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"];
 
@@ -63,7 +77,7 @@ export default async function PdpSubcategoryProgressPage({
     .order("claimed_at");
 
   const enrollmentIds = (enrollments ?? []).map((e) => e.id);
-  const [{ data: checkins }, { data: quizAttempts }] = await Promise.all([
+  const [{ data: checkins }, { data: quizAttempts }, { data: tasks }, { data: taskSubmissions }] = await Promise.all([
     enrollmentIds.length > 0
       ? supabase
           .from("pdp_checkin_submissions")
@@ -78,6 +92,31 @@ export default async function PdpSubcategoryProgressPage({
           .in("enrollment_id", enrollmentIds)
           .order("attempt_number", { ascending: false })
       : Promise.resolve({ data: [] as { enrollment_id: string; attempt_number: number; score: number; max_score: number; passed: boolean; submitted_at: string }[] }),
+    supabase
+      .from("pdp_tasks")
+      .select("id, is_published, assignments:pdp_task_assignments(team_member_id)")
+      .eq("subcategory_id", subcategoryId)
+      .eq("is_published", true),
+    enrollmentIds.length > 0
+      ? supabase
+          .from("pdp_task_submissions")
+          .select(
+            "id, task_id, enrollment_id, status, note, submitted_at, task:pdp_tasks(title), enrollment:pdp_enrollments(team_member:team_members(full_name))",
+          )
+          .in("enrollment_id", enrollmentIds)
+          .order("submitted_at", { ascending: false })
+      : Promise.resolve({
+          data: [] as {
+            id: string;
+            task_id: string;
+            enrollment_id: string;
+            status: string;
+            note: string | null;
+            submitted_at: string;
+            task: { title: string } | null;
+            enrollment: { team_member: { full_name: string } | null } | null;
+          }[],
+        }),
   ]);
 
   type QuizAttemptRow = {
@@ -96,6 +135,19 @@ export default async function PdpSubcategoryProgressPage({
   const latestAttemptByEnrollment = new Map<string, QuizAttemptRow>();
   for (const a of (quizAttempts ?? []) as QuizAttemptRow[]) {
     if (!latestAttemptByEnrollment.has(a.enrollment_id)) latestAttemptByEnrollment.set(a.enrollment_id, a);
+  }
+
+  // Per-JM assigned-task count follows the same "empty assignments = everyone"
+  // targeting rule used on the JM-facing side.
+  function assignedTaskIdsFor(teamMemberId: string) {
+    return (tasks ?? [])
+      .filter((t) => t.assignments.length === 0 || t.assignments.some((a) => a.team_member_id === teamMemberId))
+      .map((t) => t.id);
+  }
+  const approvedTaskCountByEnrollment = new Map<string, number>();
+  for (const s of taskSubmissions ?? []) {
+    if (s.status !== "approved") continue;
+    approvedTaskCountByEnrollment.set(s.enrollment_id, (approvedTaskCountByEnrollment.get(s.enrollment_id) ?? 0) + 1);
   }
 
   return (
@@ -123,6 +175,7 @@ export default async function PdpSubcategoryProgressPage({
                   <TableHead>Status</TableHead>
                   <TableHead>Check-ins</TableHead>
                   <TableHead>Latest quiz attempt</TableHead>
+                  <TableHead>Tasks</TableHead>
                   <TableHead>Certificate</TableHead>
                 </TableRow>
               </TableHeader>
@@ -130,6 +183,8 @@ export default async function PdpSubcategoryProgressPage({
                 {enrollments.map((e) => {
                   const attempt = latestAttemptByEnrollment.get(e.id);
                   const checkinCount = checkinsByEnrollment.get(e.id)?.length ?? 0;
+                  const assignedTaskCount = assignedTaskIdsFor(e.team_member_id).length;
+                  const approvedTaskCount = approvedTaskCountByEnrollment.get(e.id) ?? 0;
                   return (
                     <TableRow key={e.id}>
                       <TableCell className="font-medium">{e.team_member?.full_name ?? "—"}</TableCell>
@@ -142,18 +197,59 @@ export default async function PdpSubcategoryProgressPage({
                           ? `#${attempt.attempt_number} · ${attempt.score}/${attempt.max_score} · ${attempt.passed ? "Passed" : "Failed"}`
                           : "—"}
                       </TableCell>
+                      <TableCell>{assignedTaskCount > 0 ? `${approvedTaskCount}/${assignedTaskCount} approved` : "—"}</TableCell>
                       <TableCell>
                         {e.certificate_url ? (
                           <a href={e.certificate_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
                             Download
                           </a>
-                        ) : (
+                        ) : e.status === "withdrawn" ? (
                           "—"
+                        ) : (
+                          <IssueCertificateButton enrollmentId={e.id} />
                         )}
                       </TableCell>
                     </TableRow>
                   );
                 })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Task submissions</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {!taskSubmissions || taskSubmissions.length === 0 ? (
+            <p className="text-muted-foreground p-6 text-sm">No task submissions yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Junior Manager</TableHead>
+                  <TableHead>Task</TableHead>
+                  <TableHead>Note</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {taskSubmissions.map((s) => (
+                  <TableRow key={s.id}>
+                    <TableCell className="font-medium">{s.enrollment?.team_member?.full_name ?? "—"}</TableCell>
+                    <TableCell>{s.task?.title ?? "—"}</TableCell>
+                    <TableCell className="max-w-xs truncate">{s.note ?? "—"}</TableCell>
+                    <TableCell>
+                      <Badge variant={TASK_STATUS_VARIANT[s.status]}>{TASK_STATUS_LABEL[s.status] ?? s.status}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {s.status === "submitted" ? <TaskReviewButtons submissionId={s.id} /> : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           )}

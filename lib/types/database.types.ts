@@ -2314,6 +2314,7 @@ export type Database = {
           id: string
           is_default: boolean
           name_bold: boolean
+          name_color: string
           name_font_family: string
           name_font_size: number
           name_italic: boolean
@@ -2322,6 +2323,7 @@ export type Database = {
           page_height: number
           page_width: number
           pdp_title_bold: boolean
+          pdp_title_color: string
           pdp_title_font_family: string
           pdp_title_font_size: number
           pdp_title_italic: boolean
@@ -2336,6 +2338,7 @@ export type Database = {
           id?: string
           is_default?: boolean
           name_bold?: boolean
+          name_color?: string
           name_font_family?: string
           name_font_size?: number
           name_italic?: boolean
@@ -2344,6 +2347,7 @@ export type Database = {
           page_height?: number
           page_width?: number
           pdp_title_bold?: boolean
+          pdp_title_color?: string
           pdp_title_font_family?: string
           pdp_title_font_size?: number
           pdp_title_italic?: boolean
@@ -2358,6 +2362,7 @@ export type Database = {
           id?: string
           is_default?: boolean
           name_bold?: boolean
+          name_color?: string
           name_font_family?: string
           name_font_size?: number
           name_italic?: boolean
@@ -2366,6 +2371,7 @@ export type Database = {
           page_height?: number
           page_width?: number
           pdp_title_bold?: boolean
+          pdp_title_color?: string
           pdp_title_font_family?: string
           pdp_title_font_size?: number
           pdp_title_italic?: boolean
@@ -2383,11 +2389,42 @@ export type Database = {
           },
         ]
       }
+      pdp_checkin_question_assignments: {
+        Row: {
+          question_id: string
+          team_member_id: string
+        }
+        Insert: {
+          question_id: string
+          team_member_id: string
+        }
+        Update: {
+          question_id?: string
+          team_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_checkin_question_assignments_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_checkin_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_checkin_question_assignments_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pdp_checkin_questions: {
         Row: {
           created_at: string
           help_text: string | null
           id: string
+          is_published: boolean
           question_order: number
           question_text: string
           subcategory_id: string
@@ -2396,6 +2433,7 @@ export type Database = {
           created_at?: string
           help_text?: string | null
           id?: string
+          is_published?: boolean
           question_order?: number
           question_text: string
           subcategory_id: string
@@ -2404,6 +2442,7 @@ export type Database = {
           created_at?: string
           help_text?: string | null
           id?: string
+          is_published?: boolean
           question_order?: number
           question_text?: string
           subcategory_id?: string
@@ -2545,10 +2584,41 @@ export type Database = {
           },
         ]
       }
+      pdp_quiz_question_assignments: {
+        Row: {
+          question_id: string
+          team_member_id: string
+        }
+        Insert: {
+          question_id: string
+          team_member_id: string
+        }
+        Update: {
+          question_id?: string
+          team_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_quiz_question_assignments_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_quiz_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_quiz_question_assignments_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pdp_quiz_questions: {
         Row: {
           created_at: string
           id: string
+          is_published: boolean
           options: Json
           points: number
           question_order: number
@@ -2559,6 +2629,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          is_published?: boolean
           options?: Json
           points?: number
           question_order?: number
@@ -2569,6 +2640,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          is_published?: boolean
           options?: Json
           points?: number
           question_order?: number
@@ -2740,6 +2812,142 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_task_assignments: {
+        Row: {
+          task_id: string
+          team_member_id: string
+        }
+        Insert: {
+          task_id: string
+          team_member_id: string
+        }
+        Update: {
+          task_id?: string
+          team_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_task_assignments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_task_assignments_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_task_submissions: {
+        Row: {
+          enrollment_id: string
+          id: string
+          note: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          submitted_at: string
+          task_id: string
+        }
+        Insert: {
+          enrollment_id: string
+          id?: string
+          note?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status: string
+          submitted_at?: string
+          task_id: string
+        }
+        Update: {
+          enrollment_id?: string
+          id?: string
+          note?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_task_submissions_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_enrollments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_task_submissions_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_task_submissions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_tasks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_published: boolean
+          subcategory_id: string
+          task_order: number
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_published?: boolean
+          subcategory_id: string
+          task_order?: number
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_published?: boolean
+          subcategory_id?: string
+          task_order?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_tasks_subcategory_id_fkey"
+            columns: ["subcategory_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_subcategories"
             referencedColumns: ["id"]
           },
         ]

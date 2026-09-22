@@ -14,6 +14,9 @@ import {
   pdpQuizQuestionFormSchema,
   pdpQuizAnswersSchema,
   pdpCertificateTemplateFormSchema,
+  pdpTaskFormSchema,
+  pdpTaskSubmissionSchema,
+  pdpTaskReviewSchema,
   type PdpCertificateFontFamily,
 } from "@/lib/validation/pdp-tribes";
 import { gradePdpQuiz, type PdpQuizQuestionForGrading } from "@/lib/pdp-tribes/grading";
@@ -76,6 +79,56 @@ async function syncSubcategoryTribeLeaders(
   const { error: insError } = await supabase
     .from("pdp_subcategory_tribe_leaders")
     .insert(userIds.map((user_id) => ({ subcategory_id: subcategoryId, user_id })));
+  if (insError) throw new Error(insError.message);
+}
+
+// Targeting for tasks/quiz questions/check-in questions: empty = visible to
+// every enrolled JM, rows present = restricted to just those members.
+async function syncTaskAssignments(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  taskId: string,
+  teamMemberIds: string[],
+) {
+  const { error: delError } = await supabase.from("pdp_task_assignments").delete().eq("task_id", taskId);
+  if (delError) throw new Error(delError.message);
+  if (teamMemberIds.length === 0) return;
+  const { error: insError } = await supabase
+    .from("pdp_task_assignments")
+    .insert(teamMemberIds.map((team_member_id) => ({ task_id: taskId, team_member_id })));
+  if (insError) throw new Error(insError.message);
+}
+
+async function syncQuizQuestionAssignments(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  questionId: string,
+  teamMemberIds: string[],
+) {
+  const { error: delError } = await supabase
+    .from("pdp_quiz_question_assignments")
+    .delete()
+    .eq("question_id", questionId);
+  if (delError) throw new Error(delError.message);
+  if (teamMemberIds.length === 0) return;
+  const { error: insError } = await supabase
+    .from("pdp_quiz_question_assignments")
+    .insert(teamMemberIds.map((team_member_id) => ({ question_id: questionId, team_member_id })));
+  if (insError) throw new Error(insError.message);
+}
+
+async function syncCheckinQuestionAssignments(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  questionId: string,
+  teamMemberIds: string[],
+) {
+  const { error: delError } = await supabase
+    .from("pdp_checkin_question_assignments")
+    .delete()
+    .eq("question_id", questionId);
+  if (delError) throw new Error(delError.message);
+  if (teamMemberIds.length === 0) return;
+  const { error: insError } = await supabase
+    .from("pdp_checkin_question_assignments")
+    .insert(teamMemberIds.map((team_member_id) => ({ question_id: questionId, team_member_id })));
   if (insError) throw new Error(insError.message);
 }
 
@@ -293,11 +346,13 @@ export async function addPdpCheckinQuestion(values: unknown) {
       subcategory_id: parsed.subcategory_id,
       question_text: parsed.question_text,
       help_text: parsed.help_text || null,
+      is_published: parsed.is_published,
       question_order: count ?? 0,
     })
     .select()
     .single();
   if (error) throw new Error(error.message);
+  await syncCheckinQuestionAssignments(supabase, data.id, parsed.assigned_team_member_ids);
 
   await logActivity({ actor, module: "pdp_checkin_questions", recordId: data.id, action: "create", newValue: data });
   revalidatePath(`/pdp-tribes/${parsed.subcategory_id}`);
@@ -314,11 +369,16 @@ export async function updatePdpCheckinQuestion(id: string, values: unknown) {
   const { data: before } = await supabase.from("pdp_checkin_questions").select("*").eq("id", id).single();
   const { data, error } = await supabase
     .from("pdp_checkin_questions")
-    .update({ question_text: parsed.question_text, help_text: parsed.help_text || null })
+    .update({
+      question_text: parsed.question_text,
+      help_text: parsed.help_text || null,
+      is_published: parsed.is_published,
+    })
     .eq("id", id)
     .select()
     .single();
   if (error) throw new Error(error.message);
+  await syncCheckinQuestionAssignments(supabase, id, parsed.assigned_team_member_ids);
 
   await logActivity({
     actor,
@@ -368,11 +428,13 @@ export async function addPdpQuizQuestion(values: unknown) {
       question_type: parsed.question_type,
       options: parsed.options as Json,
       points: parsed.points,
+      is_published: parsed.is_published,
       question_order: count ?? 0,
     })
     .select()
     .single();
   if (error) throw new Error(error.message);
+  await syncQuizQuestionAssignments(supabase, data.id, parsed.assigned_team_member_ids);
 
   await logActivity({ actor, module: "pdp_quiz_questions", recordId: data.id, action: "create", newValue: data });
   revalidatePath("/pdp-tribes/console");
@@ -393,11 +455,13 @@ export async function updatePdpQuizQuestion(id: string, values: unknown) {
       question_type: parsed.question_type,
       options: parsed.options as Json,
       points: parsed.points,
+      is_published: parsed.is_published,
     })
     .eq("id", id)
     .select()
     .single();
   if (error) throw new Error(error.message);
+  await syncQuizQuestionAssignments(supabase, id, parsed.assigned_team_member_ids);
 
   await logActivity({
     actor,
@@ -422,6 +486,163 @@ export async function removePdpQuizQuestion(id: string, subcategoryId: string) {
 
   await logActivity({ actor, module: "pdp_quiz_questions", recordId: id, action: "delete", previousValue: before });
   revalidatePath("/pdp-tribes/console");
+}
+
+// ---------- Tasks ----------
+
+export async function addPdpTask(values: unknown) {
+  const actor = await requireUser();
+  const parsed = pdpTaskFormSchema.parse(values);
+  await assertTribeWriteAccess(actor, parsed.subcategory_id);
+
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("pdp_tasks")
+    .select("id", { count: "exact", head: true })
+    .eq("subcategory_id", parsed.subcategory_id);
+
+  const { data, error } = await supabase
+    .from("pdp_tasks")
+    .insert({
+      subcategory_id: parsed.subcategory_id,
+      title: parsed.title,
+      description: parsed.description || null,
+      is_published: parsed.is_published,
+      task_order: count ?? 0,
+      created_by: actor.id,
+    })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  await syncTaskAssignments(supabase, data.id, parsed.assigned_team_member_ids);
+
+  await logActivity({ actor, module: "pdp_tasks", recordId: data.id, action: "create", newValue: data });
+  revalidatePath("/pdp-tribes/console");
+  return data;
+}
+
+export async function updatePdpTask(id: string, values: unknown) {
+  const actor = await requireUser();
+  const parsed = pdpTaskFormSchema.parse(values);
+  await assertTribeWriteAccess(actor, parsed.subcategory_id);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("pdp_tasks").select("*").eq("id", id).single();
+  const { data, error } = await supabase
+    .from("pdp_tasks")
+    .update({
+      title: parsed.title,
+      description: parsed.description || null,
+      is_published: parsed.is_published,
+    })
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  await syncTaskAssignments(supabase, id, parsed.assigned_team_member_ids);
+
+  await logActivity({
+    actor,
+    module: "pdp_tasks",
+    recordId: id,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+  revalidatePath("/pdp-tribes/console");
+  return data;
+}
+
+export async function removePdpTask(id: string, subcategoryId: string) {
+  const actor = await requireUser();
+  await assertTribeWriteAccess(actor, subcategoryId);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("pdp_tasks").select("*").eq("id", id).single();
+  const { error } = await supabase.from("pdp_tasks").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "pdp_tasks", recordId: id, action: "delete", previousValue: before });
+  revalidatePath("/pdp-tribes/console");
+}
+
+// JM submits (or resubmits) a task — always lands as "submitted", clearing
+// any prior review, since pdp_task_submissions_guard_write blocks a JM's
+// own session from setting status to approved/rejected or touching the
+// review fields directly.
+export async function submitPdpTask(enrollmentId: string, taskId: string, values: unknown) {
+  const actor = await requireRole("junior_manager");
+  const teamMemberId = requireOwnTeamMemberId(actor);
+  const parsed = pdpTaskSubmissionSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data: enrollment } = await supabase
+    .from("pdp_enrollments")
+    .select("id, subcategory_id, team_member_id")
+    .eq("id", enrollmentId)
+    .single();
+  if (!enrollment || enrollment.team_member_id !== teamMemberId) throw new Error("Enrollment not found");
+
+  const { data, error } = await supabase
+    .from("pdp_task_submissions")
+    .upsert(
+      {
+        task_id: taskId,
+        enrollment_id: enrollmentId,
+        status: "submitted",
+        note: parsed.note || null,
+        submitted_at: new Date().toISOString(),
+        reviewed_by: null,
+        reviewed_at: null,
+        review_note: null,
+      },
+      { onConflict: "task_id,enrollment_id" },
+    )
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "pdp_task_submissions", recordId: data.id, action: "create", newValue: data });
+  revalidatePath(`/pdp-tribes/${enrollment.subcategory_id}`);
+  return data;
+}
+
+export async function reviewPdpTaskSubmission(submissionId: string, values: unknown) {
+  const actor = await requireUser();
+  const parsed = pdpTaskReviewSchema.parse(values);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase
+    .from("pdp_task_submissions")
+    .select("*, task:pdp_tasks(subcategory_id)")
+    .eq("id", submissionId)
+    .single();
+  if (!before || !before.task) throw new Error("Submission not found");
+  await assertTribeWriteAccess(actor, before.task.subcategory_id);
+
+  const { data, error } = await supabase
+    .from("pdp_task_submissions")
+    .update({
+      status: parsed.status,
+      review_note: parsed.review_note || null,
+      reviewed_by: actor.id,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq("id", submissionId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "pdp_task_submissions",
+    recordId: submissionId,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+  revalidatePath("/pdp-tribes/console");
+  return data;
 }
 
 // ---------- Certificate templates ----------
@@ -644,10 +865,13 @@ export async function submitPdpQuizAttempt(enrollmentId: string, answersInput: u
 
   await logActivity({ actor, module: "pdp_quiz_attempts", recordId: attempt.id, action: "create", newValue: attempt });
 
-  // Quiz pass/certificate issuance is a system-computed state transition —
-  // written with the service-role client (see pdp_enrollments_guard_update
-  // trigger, which blocks a JM's own session from writing these fields
-  // directly) rather than the caller's own RLS-scoped client.
+  // Quiz-pass is a system-computed state transition — written with the
+  // service-role client (see pdp_enrollments_guard_update trigger, which
+  // blocks a JM's own session from writing these fields directly) rather
+  // than the caller's own RLS-scoped client. This is informational only:
+  // it no longer auto-issues a certificate — the tribe responsible/org
+  // manager decides that explicitly via certifyPdpEnrollment, informed by
+  // (not gated by) this score plus any task approvals.
   if (grading.passed && enrollment.status === "in_progress") {
     const admin = createAdminClient();
     const { data: updatedEnrollment, error: updateError } = await admin
@@ -671,24 +895,39 @@ export async function submitPdpQuizAttempt(enrollmentId: string, answersInput: u
       previousValue: enrollment,
       newValue: updatedEnrollment,
     });
-
-    await issuePdpCertificate(enrollmentId);
   }
 
   revalidatePath(`/pdp-tribes/${enrollment.subcategory_id}`);
   return attempt;
 }
 
-// Generates the certificate PDF and marks the enrollment certified. Runs
-// entirely with the service-role client — see submitPdpQuizAttempt above.
-async function issuePdpCertificate(enrollmentId: string) {
+// Tribe responsible/org manager's explicit decision to certify a JM —
+// generates the certificate PDF and marks the enrollment certified,
+// regardless of quiz/task state (that judgment already happened before
+// this was called). Runs with the service-role client for the same reason
+// as the quiz-pass transition above: this is a system-computed write the
+// guard trigger blocks from a plain JM session, and the org
+// manager/tribe-leader authorization already happened in assertTribeWriteAccess.
+export async function certifyPdpEnrollment(enrollmentId: string) {
+  const actor = await requireUser();
+  const supabase = await createClient();
+  const { data: enrollmentForAuth } = await supabase
+    .from("pdp_enrollments")
+    .select("subcategory_id")
+    .eq("id", enrollmentId)
+    .single();
+  if (!enrollmentForAuth) throw new Error("Enrollment not found");
+  await assertTribeWriteAccess(actor, enrollmentForAuth.subcategory_id);
+
   const admin = createAdminClient();
   const { data: enrollment } = await admin
     .from("pdp_enrollments")
     .select("*, subcategory:pdp_subcategories(*), team_member:team_members(full_name)")
     .eq("id", enrollmentId)
     .single();
-  if (!enrollment || !enrollment.subcategory || !enrollment.team_member) return;
+  if (!enrollment || !enrollment.subcategory || !enrollment.team_member) {
+    throw new Error("Could not load enrollment details to generate a certificate.");
+  }
 
   let template = null;
   if (enrollment.subcategory.certificate_template_id) {
@@ -714,12 +953,14 @@ async function issuePdpCertificate(enrollmentId: string) {
           name_font_family: template.name_font_family as PdpCertificateFontFamily,
           name_bold: template.name_bold,
           name_italic: template.name_italic,
+          name_color: template.name_color,
           pdp_title_x: template.pdp_title_x,
           pdp_title_y: template.pdp_title_y,
           pdp_title_font_size: template.pdp_title_font_size,
           pdp_title_font_family: template.pdp_title_font_family as PdpCertificateFontFamily,
           pdp_title_bold: template.pdp_title_bold,
           pdp_title_italic: template.pdp_title_italic,
+          pdp_title_color: template.pdp_title_color,
           page_width: template.page_width,
           page_height: template.page_height,
         }
@@ -732,12 +973,27 @@ async function issuePdpCertificate(enrollmentId: string) {
   await r2PutObject(R2_PUBLIC_BUCKET, key, pdfBytes, "application/pdf");
   const certificateUrl = r2PublicUrl(key);
 
-  await admin
+  const { data: updatedEnrollment, error: updateError } = await admin
     .from("pdp_enrollments")
     .update({
       status: "certified",
       certificate_url: certificateUrl,
       certificate_issued_at: new Date().toISOString(),
     })
-    .eq("id", enrollmentId);
+    .eq("id", enrollmentId)
+    .select()
+    .single();
+  if (updateError) throw new Error(updateError.message);
+
+  await logActivity({
+    actor,
+    module: "pdp_enrollments",
+    recordId: enrollmentId,
+    action: "update",
+    previousValue: enrollment,
+    newValue: updatedEnrollment,
+  });
+  revalidatePath("/pdp-tribes/console");
+  revalidatePath(`/pdp-tribes/${enrollment.subcategory_id}`);
+  return updatedEnrollment;
 }

@@ -10,12 +10,14 @@ export type CertificateTemplate = {
   name_font_family: PdpCertificateFontFamily;
   name_bold: boolean;
   name_italic: boolean;
+  name_color: string;
   pdp_title_x: number;
   pdp_title_y: number;
   pdp_title_font_size: number;
   pdp_title_font_family: PdpCertificateFontFamily;
   pdp_title_bold: boolean;
   pdp_title_italic: boolean;
+  pdp_title_color: string;
   page_width: number;
   page_height: number;
 } | null;
@@ -47,6 +49,13 @@ const STANDARD_FONT_BY_STYLE: Record<PdpCertificateFontFamily, Record<"regular" 
 function resolveStandardFont(family: PdpCertificateFontFamily, bold: boolean, italic: boolean): StandardFonts {
   const key = bold && italic ? "boldItalic" : bold ? "bold" : italic ? "italic" : "regular";
   return STANDARD_FONT_BY_STYLE[family][key];
+}
+
+function hexToRgb(hex: string) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  return rgb(r, g, b);
 }
 
 // Generates the certificate PDF bytes. `template` null means no template
@@ -145,7 +154,7 @@ export async function generateCertificatePdf(input: {
     y: template.page_height - template.name_y - nameAscent,
     size: template.name_font_size,
     font: nameFont,
-    color: rgb(0.1, 0.1, 0.1),
+    color: hexToRgb(template.name_color),
   });
 
   const pdpTitleFont = await fontFor(template.pdp_title_font_family, template.pdp_title_bold, template.pdp_title_italic);
@@ -155,7 +164,7 @@ export async function generateCertificatePdf(input: {
     y: template.page_height - template.pdp_title_y - pdpTitleAscent,
     size: template.pdp_title_font_size,
     font: pdpTitleFont,
-    color: rgb(0.1, 0.1, 0.1),
+    color: hexToRgb(template.pdp_title_color),
   });
 
   return pdfDoc.save();

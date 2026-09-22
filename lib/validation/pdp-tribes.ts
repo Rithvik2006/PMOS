@@ -32,8 +32,33 @@ export const pdpCheckinQuestionFormSchema = z.object({
   subcategory_id: z.string().uuid(),
   question_text: z.string().trim().min(1, "Question text is required").max(500),
   help_text: z.string().trim().max(500).optional().or(z.literal("")),
+  is_published: z.boolean(),
+  assigned_team_member_ids: z.array(z.string().uuid()),
 });
 export type PdpCheckinQuestionFormValues = z.infer<typeof pdpCheckinQuestionFormSchema>;
+
+export const pdpTaskFormSchema = z.object({
+  subcategory_id: z.string().uuid(),
+  title: z.string().trim().min(1, "Title is required").max(150),
+  description: z.string().trim().max(2000).optional().or(z.literal("")),
+  is_published: z.boolean(),
+  assigned_team_member_ids: z.array(z.string().uuid()),
+});
+export type PdpTaskFormValues = z.infer<typeof pdpTaskFormSchema>;
+
+export const PDP_TASK_SUBMISSION_STATUSES = ["submitted", "approved", "rejected"] as const;
+export type PdpTaskSubmissionStatus = (typeof PDP_TASK_SUBMISSION_STATUSES)[number];
+
+export const pdpTaskSubmissionSchema = z.object({
+  note: z.string().trim().max(2000).optional().or(z.literal("")),
+});
+export type PdpTaskSubmissionValues = z.infer<typeof pdpTaskSubmissionSchema>;
+
+export const pdpTaskReviewSchema = z.object({
+  status: z.enum(["approved", "rejected"]),
+  review_note: z.string().trim().max(2000).optional().or(z.literal("")),
+});
+export type PdpTaskReviewValues = z.infer<typeof pdpTaskReviewSchema>;
 
 // Recurring check-in answers, keyed by question id -> free-text answer.
 export const pdpCheckinAnswersSchema = z.record(z.string().uuid(), z.string().trim().max(2000));
@@ -70,6 +95,8 @@ export const pdpQuizQuestionFormSchema = z.object({
   question_type: z.enum(PDP_QUIZ_QUESTION_TYPES),
   options: z.record(z.string(), z.unknown()),
   points: z.number().min(0.1).max(100),
+  is_published: z.boolean(),
+  assigned_team_member_ids: z.array(z.string().uuid()),
 });
 export type PdpQuizQuestionFormValues = z.infer<typeof pdpQuizQuestionFormSchema>;
 
@@ -97,12 +124,14 @@ export const pdpCertificateTemplateFormSchema = z.object({
   name_font_family: z.enum(PDP_CERTIFICATE_FONT_FAMILIES),
   name_bold: z.boolean(),
   name_italic: z.boolean(),
+  name_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a hex color like #1a1a1a"),
   pdp_title_x: z.number(),
   pdp_title_y: z.number(),
   pdp_title_font_size: z.number().min(6).max(200),
   pdp_title_font_family: z.enum(PDP_CERTIFICATE_FONT_FAMILIES),
   pdp_title_bold: z.boolean(),
   pdp_title_italic: z.boolean(),
+  pdp_title_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a hex color like #1a1a1a"),
   page_width: z.number().min(50),
   page_height: z.number().min(50),
   is_default: z.boolean(),

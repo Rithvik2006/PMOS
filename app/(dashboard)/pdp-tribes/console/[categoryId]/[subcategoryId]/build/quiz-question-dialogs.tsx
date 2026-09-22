@@ -29,12 +29,15 @@ import {
   type PdpQuizQuestionType,
 } from "@/lib/validation/pdp-tribes";
 import { addPdpQuizQuestion, updatePdpQuizQuestion, removePdpQuizQuestion } from "@/lib/actions/pdp-tribes";
+import { MemberAssignmentField, type EnrolledMemberOption } from "./member-assignment-field";
 import type { Tables } from "@/lib/types/database.types";
 
 type FormState = {
   question_text: string;
   question_type: PdpQuizQuestionType;
   points: number;
+  is_published: boolean;
+  assignedTeamMemberIds: string[];
   // single/multi choice
   choices: string[];
   correctIndex: number;
@@ -60,6 +63,8 @@ function defaultState(): FormState {
     question_text: "",
     question_type: "single_choice",
     points: 1,
+    is_published: true,
+    assignedTeamMemberIds: [],
     choices: ["", ""],
     correctIndex: 0,
     correctIndices: new Set(),
@@ -76,12 +81,14 @@ function defaultState(): FormState {
   };
 }
 
-function stateFromQuestion(q: Tables<"pdp_quiz_questions">): FormState {
+function stateFromQuestion(q: Tables<"pdp_quiz_questions"> & { assignments: { team_member_id: string }[] }): FormState {
   const opts = (q.options as Record<string, unknown>) ?? {};
   const s = defaultState();
   s.question_text = q.question_text;
   s.question_type = q.question_type as PdpQuizQuestionType;
   s.points = q.points;
+  s.is_published = q.is_published;
+  s.assignedTeamMemberIds = q.assignments.map((a) => a.team_member_id);
   if (q.question_type === "single_choice") {
     s.choices = (opts.choices as string[]) ?? s.choices;
     s.correctIndex = (opts.correctIndex as number) ?? 0;
@@ -180,7 +187,15 @@ function ChoiceListEditor({
   );
 }
 
-function QuizQuestionFields({ state, setState }: { state: FormState; setState: (s: FormState) => void }) {
+function QuizQuestionFields({
+  state,
+  setState,
+  members,
+}: {
+  state: FormState;
+  setState: (s: FormState) => void;
+  members: EnrolledMemberOption[];
+}) {
   return (
     <>
       <div className="space-y-2">
@@ -191,7 +206,17 @@ function QuizQuestionFields({ state, setState }: { state: FormState; setState: (
         <label className="text-sm font-medium">Type</label>
         <Select
           value={state.question_type}
-          onValueChange={(v) => v && setState({ ...defaultState(), question_text: state.question_text, points: state.points, question_type: v as PdpQuizQuestionType })}
+          onValueChange={(v) =>
+            v &&
+            setState({
+              ...defaultState(),
+              question_text: state.question_text,
+              points: state.points,
+              is_published: state.is_published,
+              assignedTeamMemberIds: state.assignedTeamMemberIds,
+              question_type: v as PdpQuizQuestionType,
+            })
+          }
         >
           <SelectTrigger className="w-full">
             <SelectValue>{(v: string | null) => PDP_QUIZ_QUESTION_TYPE_LABELS[(v ?? "single_choice") as PdpQuizQuestionType]}</SelectValue>
@@ -348,11 +373,26 @@ function QuizQuestionFields({ state, setState }: { state: FormState; setState: (
           </label>
         </div>
       )}
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <Checkbox checked={state.is_published} onCheckedChange={(v) => setState({ ...state, is_published: !!v })} />
+        Visible to enrolled members
+      </label>
+      <MemberAssignmentField
+        value={state.assignedTeamMemberIds}
+        onChange={(ids) => setState({ ...state, assignedTeamMemberIds: ids })}
+        members={members}
+      />
     </>
   );
 }
 
-export function AddQuizQuestionDialog({ subcategoryId }: { subcategoryId: string }) {
+export function AddQuizQuestionDialog({
+  subcategoryId,
+  members,
+}: {
+  subcategoryId: string;
+  members: EnrolledMemberOption[];
+}) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<FormState>(defaultState());
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -367,6 +407,8 @@ export function AddQuizQuestionDialog({ subcategoryId }: { subcategoryId: string
         question_type: state.question_type,
         options: buildOptions(state),
         points: state.points,
+        is_published: state.is_published,
+        assigned_team_member_ids: state.assignedTeamMemberIds,
       });
       await addPdpQuizQuestion(values);
       toast.success("Quiz question added");
@@ -388,7 +430,7 @@ export function AddQuizQuestionDialog({ subcategoryId }: { subcategoryId: string
           <DialogTitle>Add quiz question</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <QuizQuestionFields state={state} setState={setState} />
+          <QuizQuestionFields state={state} setState={setState} members={members} />
         </div>
         <DialogFooter>
           <Button onClick={handleSubmit} disabled={isSubmitting}>
@@ -400,7 +442,13 @@ export function AddQuizQuestionDialog({ subcategoryId }: { subcategoryId: string
   );
 }
 
-export function EditQuizQuestionDialog({ question }: { question: Tables<"pdp_quiz_questions"> }) {
+export function EditQuizQuestionDialog({
+  question,
+  members,
+}: {
+  question: Tables<"pdp_quiz_questions"> & { assignments: { team_member_id: string }[] };
+  members: EnrolledMemberOption[];
+}) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<FormState>(() => stateFromQuestion(question));
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -415,6 +463,8 @@ export function EditQuizQuestionDialog({ question }: { question: Tables<"pdp_qui
         question_type: state.question_type,
         options: buildOptions(state),
         points: state.points,
+        is_published: state.is_published,
+        assigned_team_member_ids: state.assignedTeamMemberIds,
       });
       await updatePdpQuizQuestion(question.id, values);
       toast.success("Quiz question updated");
@@ -435,7 +485,7 @@ export function EditQuizQuestionDialog({ question }: { question: Tables<"pdp_qui
           <DialogTitle>Edit quiz question</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <QuizQuestionFields state={state} setState={setState} />
+          <QuizQuestionFields state={state} setState={setState} members={members} />
         </div>
         <DialogFooter>
           <Button onClick={handleSubmit} disabled={isSubmitting}>

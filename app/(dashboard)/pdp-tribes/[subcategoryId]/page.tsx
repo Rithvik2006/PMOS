@@ -10,6 +10,16 @@ import { getPublicQuizOptions } from "@/lib/pdp-tribes/grading";
 import type { PdpQuizQuestionType } from "@/lib/validation/pdp-tribes";
 import { CheckinPanel } from "./checkin-panel";
 import { QuizPanel } from "./quiz-panel";
+import { TaskPanel } from "./task-panel";
+
+// An item is visible to this JM if it's published and either untargeted
+// (visible to everyone enrolled) or specifically assigned to them.
+function isVisibleToMe<T extends { is_published: boolean; assignments: { team_member_id: string }[] }>(
+  item: T,
+  teamMemberId: string,
+) {
+  return item.is_published && (item.assignments.length === 0 || item.assignments.some((a) => a.team_member_id === teamMemberId));
+}
 
 export default async function PdpSubcategoryDetailPage({
   params,
@@ -39,20 +49,46 @@ export default async function PdpSubcategoryDetailPage({
     .maybeSingle();
   if (!enrollment) redirect("/pdp-tribes");
 
-  const [{ data: resources }, { data: checkinQuestions }, { data: myCheckins }, { data: quizQuestions }, { data: myAttempts }] =
-    await Promise.all([
-      supabase.from("pdp_resources").select("*").eq("subcategory_id", subcategoryId).order("display_order"),
-      supabase.from("pdp_checkin_questions").select("*").eq("subcategory_id", subcategoryId).order("question_order"),
-      supabase
-        .from("pdp_checkin_submissions")
-        .select("*")
-        .eq("enrollment_id", enrollment.id)
-        .order("submitted_at", { ascending: false }),
-      supabase.from("pdp_quiz_questions").select("*").eq("subcategory_id", subcategoryId).order("question_order"),
-      supabase.from("pdp_quiz_attempts").select("*").eq("enrollment_id", enrollment.id).order("attempt_number", { ascending: false }),
-    ]);
+  const [
+    { data: resources },
+    { data: checkinQuestions },
+    { data: myCheckins },
+    { data: quizQuestions },
+    { data: myAttempts },
+    { data: tasks },
+    { data: myTaskSubmissions },
+  ] = await Promise.all([
+    supabase.from("pdp_resources").select("*").eq("subcategory_id", subcategoryId).order("display_order"),
+    supabase
+      .from("pdp_checkin_questions")
+      .select("*, assignments:pdp_checkin_question_assignments(team_member_id)")
+      .eq("subcategory_id", subcategoryId)
+      .order("question_order"),
+    supabase
+      .from("pdp_checkin_submissions")
+      .select("*")
+      .eq("enrollment_id", enrollment.id)
+      .order("submitted_at", { ascending: false }),
+    supabase
+      .from("pdp_quiz_questions")
+      .select("*, assignments:pdp_quiz_question_assignments(team_member_id)")
+      .eq("subcategory_id", subcategoryId)
+      .order("question_order"),
+    supabase.from("pdp_quiz_attempts").select("*").eq("enrollment_id", enrollment.id).order("attempt_number", { ascending: false }),
+    supabase
+      .from("pdp_tasks")
+      .select("*, assignments:pdp_task_assignments(team_member_id)")
+      .eq("subcategory_id", subcategoryId)
+      .order("task_order"),
+    supabase.from("pdp_task_submissions").select("*").eq("enrollment_id", enrollment.id),
+  ]);
 
-  const publicQuizQuestions = (quizQuestions ?? []).map((q) => ({
+  const teamMemberId = user.team_member_id;
+  const visibleCheckinQuestions = (checkinQuestions ?? []).filter((q) => isVisibleToMe(q, teamMemberId));
+  const visibleQuizQuestions = (quizQuestions ?? []).filter((q) => isVisibleToMe(q, teamMemberId));
+  const visibleTasks = (tasks ?? []).filter((t) => isVisibleToMe(t, teamMemberId));
+
+  const publicQuizQuestions = visibleQuizQuestions.map((q) => ({
     id: q.id,
     question_text: q.question_text,
     question_type: q.question_type as PdpQuizQuestionType,
@@ -60,7 +96,13 @@ export default async function PdpSubcategoryDetailPage({
     publicOptions: getPublicQuizOptions(q.question_type as PdpQuizQuestionType, (q.options as Record<string, unknown>) ?? {}),
   }));
 
-  const isDone = enrollment.status === "quiz_passed" || enrollment.status === "certified";
+  const submissionsByTaskId = new Map((myTaskSubmissions ?? []).map((s) => [s.task_id, s]));
+
+  const isDone = enrollment.status === "certified";
+  // The quiz itself only needs to be taken once — once passed, show the
+  // result instead of the retake form. Certification is now a separate,
+  // manual decision, so this no longer implies "done" overall.
+  const quizDone = enrollment.status === "quiz_passed" || enrollment.status === "certified";
 
   return (
     <div className="space-y-6">
@@ -107,13 +149,19 @@ export default async function PdpSubcategoryDetailPage({
         </CardContent>
       </Card>
 
-      <CheckinPanel
-        enrollmentId={enrollment.id}
-        questions={checkinQuestions ?? []}
-        history={myCheckins ?? []}
-      />
+      {visibleCheckinQuestions.length > 0 && (
+        <CheckinPanel
+          enrollmentId={enrollment.id}
+          questions={visibleCheckinQuestions}
+          history={myCheckins ?? []}
+        />
+      )}
 
-      {!isDone && (
+      {visibleTasks.length > 0 && (
+        <TaskPanel enrollmentId={enrollment.id} tasks={visibleTasks} submissionsByTaskId={submissionsByTaskId} />
+      )}
+
+      {publicQuizQuestions.length > 0 && !quizDone && (
         <QuizPanel
           enrollmentId={enrollment.id}
           questions={publicQuizQuestions}
@@ -122,7 +170,7 @@ export default async function PdpSubcategoryDetailPage({
         />
       )}
 
-      {isDone && myAttempts && myAttempts.length > 0 && (
+      {publicQuizQuestions.length > 0 && quizDone && myAttempts && myAttempts.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>Quiz result</CardTitle>

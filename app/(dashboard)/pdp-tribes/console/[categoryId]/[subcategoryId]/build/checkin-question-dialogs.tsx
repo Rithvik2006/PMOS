@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -26,9 +27,16 @@ import {
 } from "@/components/ui/form";
 import { pdpCheckinQuestionFormSchema, type PdpCheckinQuestionFormValues } from "@/lib/validation/pdp-tribes";
 import { addPdpCheckinQuestion, updatePdpCheckinQuestion, removePdpCheckinQuestion } from "@/lib/actions/pdp-tribes";
+import { MemberAssignmentField, type EnrolledMemberOption } from "./member-assignment-field";
 import type { Tables } from "@/lib/types/database.types";
 
-function Fields({ form }: { form: ReturnType<typeof useForm<PdpCheckinQuestionFormValues>> }) {
+function Fields({
+  form,
+  members,
+}: {
+  form: ReturnType<typeof useForm<PdpCheckinQuestionFormValues>>;
+  members: EnrolledMemberOption[];
+}) {
   return (
     <>
       <FormField
@@ -57,16 +65,37 @@ function Fields({ form }: { form: ReturnType<typeof useForm<PdpCheckinQuestionFo
           </FormItem>
         )}
       />
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <Checkbox checked={form.watch("is_published")} onCheckedChange={(v) => form.setValue("is_published", !!v)} />
+        Visible to enrolled members
+      </label>
+      <MemberAssignmentField
+        value={form.watch("assigned_team_member_ids")}
+        onChange={(ids) => form.setValue("assigned_team_member_ids", ids)}
+        members={members}
+      />
     </>
   );
 }
 
-export function AddCheckinQuestionDialog({ subcategoryId }: { subcategoryId: string }) {
+export function AddCheckinQuestionDialog({
+  subcategoryId,
+  members,
+}: {
+  subcategoryId: string;
+  members: EnrolledMemberOption[];
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const form = useForm<PdpCheckinQuestionFormValues>({
     resolver: zodResolver(pdpCheckinQuestionFormSchema),
-    defaultValues: { subcategory_id: subcategoryId, question_text: "", help_text: "" },
+    defaultValues: {
+      subcategory_id: subcategoryId,
+      question_text: "",
+      help_text: "",
+      is_published: true,
+      assigned_team_member_ids: [],
+    },
   });
 
   async function onSubmit(values: PdpCheckinQuestionFormValues) {
@@ -74,7 +103,13 @@ export function AddCheckinQuestionDialog({ subcategoryId }: { subcategoryId: str
       await addPdpCheckinQuestion(values);
       toast.success("Question added");
       setOpen(false);
-      form.reset({ subcategory_id: subcategoryId, question_text: "", help_text: "" });
+      form.reset({
+        subcategory_id: subcategoryId,
+        question_text: "",
+        help_text: "",
+        is_published: true,
+        assigned_team_member_ids: [],
+      });
       router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to add question");
@@ -84,13 +119,13 @@ export function AddCheckinQuestionDialog({ subcategoryId }: { subcategoryId: str
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button size="sm" />}>Add check-in question</DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add check-in question</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <Fields form={form} />
+            <Fields form={form} members={members} />
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Adding..." : "Add question"}
@@ -103,7 +138,13 @@ export function AddCheckinQuestionDialog({ subcategoryId }: { subcategoryId: str
   );
 }
 
-export function EditCheckinQuestionDialog({ question }: { question: Tables<"pdp_checkin_questions"> }) {
+export function EditCheckinQuestionDialog({
+  question,
+  members,
+}: {
+  question: Tables<"pdp_checkin_questions"> & { assignments: { team_member_id: string }[] };
+  members: EnrolledMemberOption[];
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const form = useForm<PdpCheckinQuestionFormValues>({
@@ -112,6 +153,8 @@ export function EditCheckinQuestionDialog({ question }: { question: Tables<"pdp_
       subcategory_id: question.subcategory_id,
       question_text: question.question_text,
       help_text: question.help_text ?? "",
+      is_published: question.is_published,
+      assigned_team_member_ids: question.assignments.map((a) => a.team_member_id),
     },
   });
 
@@ -129,13 +172,13 @@ export function EditCheckinQuestionDialog({ question }: { question: Tables<"pdp_
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant="ghost" size="sm" />}>Edit</DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit check-in question</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <Fields form={form} />
+            <Fields form={form} members={members} />
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Saving..." : "Save"}

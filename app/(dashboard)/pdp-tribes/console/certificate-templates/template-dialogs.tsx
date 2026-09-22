@@ -56,6 +56,7 @@ function FontStyleFields({
   const familyField = `${fieldPrefix}_font_family` as const;
   const boldField = `${fieldPrefix}_bold` as const;
   const italicField = `${fieldPrefix}_italic` as const;
+  const colorField = `${fieldPrefix}_color` as const;
   return (
     <div className="flex flex-wrap items-end gap-3">
       <FormItem>
@@ -84,6 +85,22 @@ function FontStyleFields({
         <Checkbox checked={form.watch(italicField)} onCheckedChange={(v) => form.setValue(italicField, !!v)} />
         Italic
       </label>
+      <FormItem>
+        <FormLabel>Color</FormLabel>
+        <div className="flex items-center gap-2">
+          <input
+            type="color"
+            className="h-9 w-9 cursor-pointer rounded border p-0.5"
+            value={form.watch(colorField)}
+            onChange={(e) => form.setValue(colorField, e.target.value)}
+          />
+          <Input
+            className="w-24"
+            value={form.watch(colorField)}
+            onChange={(e) => form.setValue(colorField, e.target.value)}
+          />
+        </div>
+      </FormItem>
     </div>
   );
 }
@@ -261,12 +278,14 @@ export function CreateTemplateDialog() {
       name_font_family: "helvetica",
       name_bold: true,
       name_italic: false,
+      name_color: "#1a1a1a",
       pdp_title_x: 300,
       pdp_title_y: 250,
       pdp_title_font_size: 18,
       pdp_title_font_family: "helvetica",
       pdp_title_bold: true,
       pdp_title_italic: false,
+      pdp_title_color: "#1a1a1a",
       page_width: 800,
       page_height: 600,
       is_default: false,
@@ -337,12 +356,14 @@ export function EditTemplateDialog({ template }: { template: Tables<"pdp_certifi
       name_font_family: template.name_font_family as PdpCertificateFontFamily,
       name_bold: template.name_bold,
       name_italic: template.name_italic,
+      name_color: template.name_color,
       pdp_title_x: template.pdp_title_x,
       pdp_title_y: template.pdp_title_y,
       pdp_title_font_size: template.pdp_title_font_size,
       pdp_title_font_family: template.pdp_title_font_family as PdpCertificateFontFamily,
       pdp_title_bold: template.pdp_title_bold,
       pdp_title_italic: template.pdp_title_italic,
+      pdp_title_color: template.pdp_title_color,
       page_width: template.page_width,
       page_height: template.page_height,
       is_default: template.is_default,
