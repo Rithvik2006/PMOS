@@ -152,7 +152,7 @@ function SubcategoryFields({
       <FormItem>
         <label className="flex items-center gap-2 text-sm font-medium">
           <Switch checked={form.watch("is_published")} onCheckedChange={(v) => form.setValue("is_published", v)} />
-          Slots open (visible and claimable by Junior Managers)
+          Visible to Junior Managers
         </label>
       </FormItem>
     </>

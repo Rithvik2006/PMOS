@@ -132,6 +132,37 @@ async function syncCheckinQuestionAssignments(
   if (insError) throw new Error(insError.message);
 }
 
+// ---------- Global settings ----------
+
+// A single org-wide switch: subcategories' own "published" flag only
+// controls whether Junior Managers can see them (title/description/slot
+// count); this gates whether they can actually claim a slot at all, across
+// every category and subcategory at once.
+export async function setPdpSlotClaimingEnabled(enabled: boolean) {
+  const actor = await requireRole(...PDP_TRIBE_MANAGER_ROLES);
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("pdp_settings").select("*").eq("id", 1).single();
+  const { data, error } = await supabase
+    .from("pdp_settings")
+    .update({ slot_claiming_enabled: enabled, updated_by: actor.id })
+    .eq("id", 1)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "pdp_settings",
+    recordId: "1",
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+  revalidatePath("/pdp-tribes");
+  revalidatePath("/pdp-tribes/console");
+  return data;
+}
+
 // ---------- Categories ----------
 
 export async function createPdpCategory(values: unknown) {
@@ -741,6 +772,9 @@ export async function claimPdpSlot(subcategoryId: string) {
   const teamMemberId = requireOwnTeamMemberId(actor);
 
   const supabase = await createClient();
+  const { data: settings } = await supabase.from("pdp_settings").select("slot_claiming_enabled").eq("id", 1).single();
+  if (!settings?.slot_claiming_enabled) throw new Error("Slot claiming isn't open yet.");
+
   const { data: sub } = await supabase
     .from("pdp_subcategories")
     .select("id, is_published, title")

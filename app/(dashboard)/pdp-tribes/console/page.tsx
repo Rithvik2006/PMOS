@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { isOrgManager } from "@/lib/auth/guards";
 import { CreateCategoryDialog, EditCategoryDialog, DeleteCategoryButton } from "./category-dialogs";
+import { SlotClaimingToggle } from "./slot-claiming-toggle";
 
 const PDP_TRIBE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"];
 
@@ -48,6 +49,10 @@ export default async function PdpTribesConsolePage() {
     ? await supabase.from("users").select("id, full_name").eq("role", "senior_manager").eq("is_active", true).order("full_name")
     : { data: [] };
 
+  const { data: settings } = canManage
+    ? await supabase.from("pdp_settings").select("slot_claiming_enabled").eq("id", 1).single()
+    : { data: null };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -59,7 +64,8 @@ export default async function PdpTribesConsolePage() {
               : "Categories and subcategories you're the tribe responsible for."}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-4">
+          {canManage && <SlotClaimingToggle enabled={settings?.slot_claiming_enabled ?? false} />}
           {canManage && (
             <Button variant="outline" nativeButton={false} render={<Link href="/pdp-tribes/console/certificate-templates" />}>
               Certificate templates

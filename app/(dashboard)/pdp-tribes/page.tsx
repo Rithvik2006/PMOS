@@ -15,11 +15,13 @@ export default async function PdpTribesBrowsePage() {
   if (user.role !== "junior_manager" || !user.team_member_id) redirect("/dashboard");
 
   const supabase = await createClient();
-  const [{ data: categories }, { data: subcategories }, { data: myEnrollments }] = await Promise.all([
+  const [{ data: categories }, { data: subcategories }, { data: myEnrollments }, { data: settings }] = await Promise.all([
     supabase.from("pdp_categories").select("*").eq("is_published", true).order("display_order"),
     supabase.from("pdp_subcategories").select("*").eq("is_published", true).order("display_order"),
     supabase.from("pdp_enrollments").select("*").eq("team_member_id", user.team_member_id).neq("status", "withdrawn"),
+    supabase.from("pdp_settings").select("slot_claiming_enabled").eq("id", 1).single(),
   ]);
+  const slotClaimingEnabled = settings?.slot_claiming_enabled ?? false;
 
   // Every JM needs an accurate remaining-seats count — not just what RLS
   // lets them see of *other* people's enrollment rows (which is
@@ -48,8 +50,9 @@ export default async function PdpTribesBrowsePage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">PDP Tribes</h1>
         <p className="text-muted-foreground">
-          Pick a subcategory to enroll in — first come, first served. Finish the resources, check in on your
-          progress, and pass the quiz to earn your certificate.
+          {slotClaimingEnabled
+            ? "Pick a subcategory to enroll in — first come, first served. Finish the resources, check in on your progress, and pass the quiz to earn your certificate."
+            : "Browse the categories and subcategories on offer. Slot claiming isn't open yet — check back soon."}
         </p>
       </div>
 
@@ -70,16 +73,21 @@ export default async function PdpTribesBrowsePage() {
                   const enrolledCount = enrolledCountBySubcategory.get(s.id) ?? 0;
                   const remaining = s.slots - enrolledCount;
                   const myEnrollment = myEnrollmentBySubcategory.get(s.id);
+                  const showClaimUi = slotClaimingEnabled || !!myEnrollment;
                   return (
                     <div key={s.id} className="flex flex-col gap-2 rounded-lg border p-4">
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-medium">{s.title}</p>
-                        <Badge variant={remaining > 0 ? "outline" : "destructive"}>
-                          {remaining > 0 ? `${remaining} slot${remaining === 1 ? "" : "s"} left` : "Full"}
-                        </Badge>
+                        {showClaimUi && (
+                          <Badge variant={remaining > 0 ? "outline" : "destructive"}>
+                            {remaining > 0 ? `${remaining} slot${remaining === 1 ? "" : "s"} left` : "Full"}
+                          </Badge>
+                        )}
                       </div>
                       {s.description && <p className="text-muted-foreground text-sm">{s.description}</p>}
-                      <ClaimSlotButton subcategoryId={s.id} myEnrollmentId={myEnrollment?.id ?? null} full={remaining <= 0} />
+                      {showClaimUi && (
+                        <ClaimSlotButton subcategoryId={s.id} myEnrollmentId={myEnrollment?.id ?? null} full={remaining <= 0} />
+                      )}
                     </div>
                   );
                 })}
