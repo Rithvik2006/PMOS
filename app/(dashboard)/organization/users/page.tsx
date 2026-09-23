@@ -20,6 +20,7 @@ import { TerminateUserButton, ResignUserButton, RestoreUserButton } from "./term
 import { MoveUserDialog } from "./move-user-dialog";
 import { ROLE_LABEL } from "@/lib/nav-config";
 import { isOrgManager } from "@/lib/auth/guards";
+import { CreateJmLoginDialog } from "@/app/(dashboard)/sm/team/team-member-dialogs";
 
 export default async function UsersPage() {
   const user = await getCurrentUser();
@@ -75,6 +76,22 @@ export default async function UsersPage() {
       ...u,
       departmentIds: [...(u.department_id ? [u.department_id] : []), ...(extraDeptIdsByUser.get(u.id) ?? [])],
     }));
+
+  // Junior Managers who exist as a team_members roster entry but have no
+  // `users` login yet — surfaced here so an org manager can give one
+  // without having to go find the right Senior Manager's team first.
+  const [{ data: linkedTeamMemberRows }, { data: teamMembersWithoutLogin }] = await Promise.all([
+    supabase.from("users").select("team_member_id").not("team_member_id", "is", null),
+    supabase
+      .from("team_members")
+      .select(
+        "id, full_name, email, team:teams(team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name))",
+      )
+      .eq("is_active", true)
+      .order("full_name"),
+  ]);
+  const linkedTeamMemberIds = new Set((linkedTeamMemberRows ?? []).map((r) => r.team_member_id));
+  const jmsWithoutLogin = (teamMembersWithoutLogin ?? []).filter((tm) => !linkedTeamMemberIds.has(tm.id));
 
   return (
     <div className="space-y-6">
@@ -145,6 +162,43 @@ export default async function UsersPage() {
                         <RestoreUserButton id={u.id} fullName={u.full_name} />
                       )}
                       <DeleteUserButton id={u.id} fullName={u.full_name} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0">
+          <div className="p-4 pb-0">
+            <h2 className="text-lg font-medium">Junior Managers without a login</h2>
+            <p className="text-muted-foreground text-sm">
+              On their Senior Manager&apos;s roster but haven&apos;t been given a login yet
+            </p>
+          </div>
+          {jmsWithoutLogin.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">Every active Junior Manager has a login.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Team Leader</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {jmsWithoutLogin.map((tm) => (
+                  <TableRow key={tm.id}>
+                    <TableCell className="font-medium">{tm.full_name}</TableCell>
+                    <TableCell>{tm.team?.team_leader?.full_name ?? "—"}</TableCell>
+                    <TableCell>{tm.team?.department?.name ?? "—"}</TableCell>
+                    <TableCell className="text-right">
+                      <CreateJmLoginDialog teamMemberId={tm.id} fullName={tm.full_name} />
                     </TableCell>
                   </TableRow>
                 ))}
