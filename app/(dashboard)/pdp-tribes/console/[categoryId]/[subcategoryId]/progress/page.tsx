@@ -15,6 +15,7 @@ import { BackLink } from "@/components/shared/back-link";
 import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
 import { IssueCertificateButton } from "./issue-certificate-button";
 import { TaskReviewButtons } from "./task-review-buttons";
+import { UnassignEnrollmentButton } from "./unassign-enrollment-button";
 
 const TASK_STATUS_VARIANT: Record<string, "success" | "warning" | "outline" | "destructive"> = {
   submitted: "warning",
@@ -177,6 +178,7 @@ export default async function PdpSubcategoryProgressPage({
                   <TableHead>Latest quiz attempt</TableHead>
                   <TableHead>Tasks</TableHead>
                   <TableHead>Certificate</TableHead>
+                  {canManage && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -209,6 +211,13 @@ export default async function PdpSubcategoryProgressPage({
                           <IssueCertificateButton enrollmentId={e.id} />
                         )}
                       </TableCell>
+                      {canManage && (
+                        <TableCell className="text-right">
+                          {e.status !== "withdrawn" && (
+                            <UnassignEnrollmentButton enrollmentId={e.id} jmName={e.team_member?.full_name ?? "this Junior Manager"} />
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })}

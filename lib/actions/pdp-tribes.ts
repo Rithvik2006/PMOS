@@ -789,7 +789,7 @@ export async function claimPdpSlot(subcategoryId: string) {
     .single();
   if (error) {
     if (error.message.includes("No slots remaining")) throw new Error("No slots remaining — someone else just claimed the last one.");
-    if (error.message.includes("duplicate key")) throw new Error("You're already enrolled in this program.");
+    if (error.message.includes("duplicate key")) throw new Error("You can only be enrolled in one PDP Tribe subcategory at a time.");
     throw new Error(error.message);
   }
 
@@ -825,6 +825,39 @@ export async function withdrawPdpEnrollment(enrollmentId: string) {
   });
   revalidatePath("/pdp-tribes");
   revalidatePath(`/pdp-tribes/${before.subcategory_id}`);
+  return data;
+}
+
+// Org-manager-only — lets them free up a slot a JM claimed by mistake.
+// Deliberately narrower than assertTribeWriteAccess: a tribe-responsible
+// SM can review/certify within their own subcategory, but only an org
+// manager can unassign someone from one, matching what was asked for.
+export async function unassignPdpEnrollment(enrollmentId: string) {
+  const actor = await requireRole(...PDP_TRIBE_MANAGER_ROLES);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("pdp_enrollments").select("*").eq("id", enrollmentId).single();
+  if (!before) throw new Error("Enrollment not found");
+
+  const { data, error } = await supabase
+    .from("pdp_enrollments")
+    .update({ status: "withdrawn", withdrawn_at: new Date().toISOString() })
+    .eq("id", enrollmentId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "pdp_enrollments",
+    recordId: enrollmentId,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+  revalidatePath("/pdp-tribes");
+  revalidatePath(`/pdp-tribes/${before.subcategory_id}`);
+  revalidatePath("/pdp-tribes/console");
   return data;
 }
 

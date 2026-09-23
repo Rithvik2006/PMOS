@@ -11,10 +11,12 @@ export function ClaimSlotButton({
   subcategoryId,
   myEnrollmentId,
   full,
+  enrolledElsewhere = false,
 }: {
   subcategoryId: string;
   myEnrollmentId: string | null;
   full: boolean;
+  enrolledElsewhere?: boolean;
 }) {
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
@@ -23,6 +25,14 @@ export function ClaimSlotButton({
     return (
       <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`/pdp-tribes/${subcategoryId}`} />}>
         View my progress
+      </Button>
+    );
+  }
+
+  if (enrolledElsewhere) {
+    return (
+      <Button size="sm" disabled>
+        Already enrolled elsewhere
       </Button>
     );
   }

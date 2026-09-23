@@ -39,6 +39,10 @@ export default async function PdpTribesBrowsePage() {
     enrolledCountBySubcategory.set(e.subcategory_id, (enrolledCountBySubcategory.get(e.subcategory_id) ?? 0) + 1);
   }
   const myEnrollmentBySubcategory = new Map((myEnrollments ?? []).map((e) => [e.subcategory_id, e]));
+  // At most one active enrollment per JM (enforced by a DB unique index) —
+  // used to disable claiming on every other subcategory once they've
+  // already picked one.
+  const myActiveEnrollment = myEnrollments?.[0] ?? null;
 
   const subcategoriesByCategory = new Map<string, typeof subcategories>();
   for (const s of subcategories ?? []) {
@@ -86,7 +90,12 @@ export default async function PdpTribesBrowsePage() {
                       </div>
                       {s.description && <p className="text-muted-foreground text-sm">{s.description}</p>}
                       {showClaimUi && (
-                        <ClaimSlotButton subcategoryId={s.id} myEnrollmentId={myEnrollment?.id ?? null} full={remaining <= 0} />
+                        <ClaimSlotButton
+                          subcategoryId={s.id}
+                          myEnrollmentId={myEnrollment?.id ?? null}
+                          full={remaining <= 0}
+                          enrolledElsewhere={!myEnrollment && !!myActiveEnrollment}
+                        />
                       )}
                     </div>
                   );
