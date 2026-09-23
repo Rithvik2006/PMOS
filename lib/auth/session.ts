@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/types/database.types";
 
@@ -20,11 +21,23 @@ export type CurrentUser = Tables<"users"> & {
 // without issuing repeat queries.
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
-  const {
-    data: { user: authUser },
-  } = await supabase.auth.getUser();
 
-  if (!authUser) return null;
+  // Proxy already verifies the session once per request (lib/supabase/middleware.ts)
+  // and hands us the result via this header, saving a second auth.getUser()
+  // network round trip to Supabase for the same JWT. Falls back to
+  // verifying directly for any request path Proxy's matcher doesn't cover.
+  const verifiedUserId = (await headers()).get("x-verified-user-id");
+  let authUserId: string | null;
+  if (verifiedUserId) {
+    authUserId = verifiedUserId;
+  } else {
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    authUserId = authUser?.id ?? null;
+  }
+
+  if (!authUserId) return null;
 
   // departments has three FKs touching users (department FK itself, plus
   // created_by/updated_by audit columns pointing the other way), so the
@@ -34,12 +47,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     supabase
       .from("users")
       .select("*, department:departments!users_department_id_fkey(*)")
-      .eq("id", authUser.id)
+      .eq("id", authUserId)
       .single(),
     supabase
       .from("user_departments")
       .select("department:departments(*)")
-      .eq("user_id", authUser.id),
+      .eq("user_id", authUserId),
   ]);
 
   if (error || !data) return null;

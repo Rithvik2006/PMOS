@@ -50,6 +50,17 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Hand the already-verified identity downstream so getCurrentUser()
+  // doesn't need a second auth.getUser() round trip to Supabase for the
+  // same request's JWT. Always set (never left to a client-supplied
+  // value) — cleared to "" when signed out — since this header is only
+  // trustworthy because Proxy is the one setting it, never the browser.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-verified-user-id", user?.id ?? "");
+  const cookiesSoFar = supabaseResponse.cookies.getAll();
+  supabaseResponse = NextResponse.next({ request: { headers: requestHeaders } });
+  cookiesSoFar.forEach((cookie) => supabaseResponse.cookies.set(cookie));
+
   const pathname = request.nextUrl.pathname;
   const isPublicPath =
     pathname === "/" ||
