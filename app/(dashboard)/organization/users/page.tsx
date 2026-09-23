@@ -20,7 +20,7 @@ import { TerminateUserButton, ResignUserButton, RestoreUserButton } from "./term
 import { MoveUserDialog } from "./move-user-dialog";
 import { ROLE_LABEL } from "@/lib/nav-config";
 import { isOrgManager } from "@/lib/auth/guards";
-import { CreateJmLoginDialog } from "@/app/(dashboard)/sm/team/team-member-dialogs";
+import { JmsWithoutLoginTable } from "./jms-without-login-table";
 
 export default async function UsersPage() {
   const user = await getCurrentUser();
@@ -91,7 +91,14 @@ export default async function UsersPage() {
       .order("full_name"),
   ]);
   const linkedTeamMemberIds = new Set((linkedTeamMemberRows ?? []).map((r) => r.team_member_id));
-  const jmsWithoutLogin = (teamMembersWithoutLogin ?? []).filter((tm) => !linkedTeamMemberIds.has(tm.id));
+  const jmsWithoutLogin = (teamMembersWithoutLogin ?? [])
+    .filter((tm) => !linkedTeamMemberIds.has(tm.id))
+    .map((tm) => ({
+      id: tm.id,
+      full_name: tm.full_name,
+      teamLeader: tm.team?.team_leader?.full_name ?? null,
+      department: tm.team?.department?.name ?? null,
+    }));
 
   return (
     <div className="space-y-6">
@@ -179,32 +186,7 @@ export default async function UsersPage() {
               On their Senior Manager&apos;s roster but haven&apos;t been given a login yet
             </p>
           </div>
-          {jmsWithoutLogin.length === 0 ? (
-            <p className="p-6 text-sm text-muted-foreground">Every active Junior Manager has a login.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Team Leader</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {jmsWithoutLogin.map((tm) => (
-                  <TableRow key={tm.id}>
-                    <TableCell className="font-medium">{tm.full_name}</TableCell>
-                    <TableCell>{tm.team?.team_leader?.full_name ?? "—"}</TableCell>
-                    <TableCell>{tm.team?.department?.name ?? "—"}</TableCell>
-                    <TableCell className="text-right">
-                      <CreateJmLoginDialog teamMemberId={tm.id} fullName={tm.full_name} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <JmsWithoutLoginTable jms={jmsWithoutLogin} />
         </CardContent>
       </Card>
     </div>
