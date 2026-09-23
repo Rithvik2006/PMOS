@@ -152,7 +152,7 @@ export default async function ApplicationResponsesPage({
                         variant="outline"
                         size="sm"
                         nativeButton={false}
-                        render={<Link href={`/applications/${applicationId}/responses/${s.id}`} />}
+                        render={<Link href={`/applications/${applicationId}/responses/${s.id}`} prefetch={false} />}
                       >
                         View
                       </Button>

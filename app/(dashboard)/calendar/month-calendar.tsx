@@ -171,7 +171,7 @@ export function MonthCalendar({
                     variant="outline"
                     size="sm"
                     nativeButton={false}
-                    render={<Link href={`/calendar/${event.id}/rsvp`} />}
+                    render={<Link href={`/calendar/${event.id}/rsvp`} prefetch={false} />}
                   >
                     RSVP
                   </Button>

@@ -96,7 +96,7 @@ export default async function PdpTribesConsolePage() {
                 {categories.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className="font-medium">
-                      <Link href={`/pdp-tribes/console/${c.id}`} className="hover:underline">
+                      <Link href={`/pdp-tribes/console/${c.id}`} prefetch={false} className="hover:underline">
                         {c.title}
                       </Link>
                     </TableCell>

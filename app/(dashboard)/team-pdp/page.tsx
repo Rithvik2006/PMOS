@@ -68,7 +68,7 @@ export default async function TeamPdpListPage() {
                       <Badge variant="secondary">{pdpCountByMember.get(m.id) ?? 0} of 2</Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Link href={`/team-pdp/${m.id}`} className="text-sm text-primary underline">
+                      <Link href={`/team-pdp/${m.id}`} prefetch={false} className="text-sm text-primary underline">
                         Manage PDPs
                       </Link>
                     </TableCell>

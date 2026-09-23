@@ -54,13 +54,13 @@ export default async function ApplicationsPage() {
                     <Badge variant={a.is_published ? "success" : "outline"}>
                       {a.is_published ? "Published" : "Draft"}
                     </Badge>
-                    <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/applications/${a.id}/build`} />}>
+                    <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/applications/${a.id}/build`} prefetch={false} />}>
                       Build
                     </Button>
-                    <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/applications/${a.id}/settings`} />}>
+                    <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/applications/${a.id}/settings`} prefetch={false} />}>
                       Settings
                     </Button>
-                    <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/applications/${a.id}/responses`} />}>
+                    <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/applications/${a.id}/responses`} prefetch={false} />}>
                       Responses
                     </Button>
                   </div>

@@ -206,7 +206,7 @@ export default async function AuditsPage() {
                   return (
                     <TableRow key={cycle.id}>
                       <TableCell className="font-medium">
-                        <Link href={`/audits/${cycle.id}`} className="hover:underline">
+                        <Link href={`/audits/${cycle.id}`} prefetch={false} className="hover:underline">
                           {cycle.name}
                         </Link>
                       </TableCell>

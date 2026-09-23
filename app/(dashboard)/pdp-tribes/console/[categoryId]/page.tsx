@@ -103,7 +103,7 @@ export default async function PdpCategoryConsolePage({
                 {subcategories.map((s) => (
                   <TableRow key={s.id}>
                     <TableCell className="font-medium">
-                      <Link href={`/pdp-tribes/console/${categoryId}/${s.id}/build`} className="hover:underline">
+                      <Link href={`/pdp-tribes/console/${categoryId}/${s.id}/build`} prefetch={false} className="hover:underline">
                         {s.title}
                       </Link>
                     </TableCell>

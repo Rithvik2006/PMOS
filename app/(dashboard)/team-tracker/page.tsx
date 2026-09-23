@@ -69,7 +69,7 @@ export default async function TeamTrackerPage() {
                 {teams.map((team) => (
                   <TableRow key={team.id}>
                     <TableCell>
-                      <Link href={`/team-tracker/${team.id}`} className="font-medium text-primary underline">
+                      <Link href={`/team-tracker/${team.id}`} prefetch={false} className="font-medium text-primary underline">
                         {team.team_leader?.full_name}
                       </Link>
                     </TableCell>
