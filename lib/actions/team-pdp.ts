@@ -11,6 +11,7 @@ import {
 } from "@/lib/validation/team-pdp";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 type SB = SupabaseClient<Database>;
 
@@ -46,7 +47,7 @@ async function teamOfQuarter(supabase: SB, quarterId: string) {
 // term), so action steps always have a quarter to attach to.
 export async function createTeamPdp(values: unknown) {
   const actor = await requireUser();
-  const parsed = teamPdpFormSchema.parse(values);
+  const parsed = parseOrThrow(teamPdpFormSchema, values);
 
   const supabase = await createClient();
   const { count } = await supabase
@@ -125,7 +126,7 @@ export async function removeTeamPdp(id: string) {
 
 export async function addActionStep(values: unknown) {
   const actor = await requireUser();
-  const parsed = teamPdpActionStepFormSchema.parse(values);
+  const parsed = parseOrThrow(teamPdpActionStepFormSchema, values);
 
   const supabase = await createClient();
   const { count } = await supabase
@@ -165,7 +166,7 @@ export async function addActionStep(values: unknown) {
 
 export async function updateActionStep(id: string, values: unknown) {
   const actor = await requireUser();
-  const parsed = teamPdpActionStepFormSchema.parse(values);
+  const parsed = parseOrThrow(teamPdpActionStepFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("team_pdp_action_steps").select("*").eq("id", id).single();
@@ -265,7 +266,7 @@ export async function removeActionStep(id: string) {
 
 export async function updateQuarterProgressNotes(values: unknown) {
   const actor = await requireUser();
-  const parsed = quarterProgressNotesFormSchema.parse(values);
+  const parsed = parseOrThrow(quarterProgressNotesFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase

@@ -6,12 +6,13 @@ import { requireRole, requireUser } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import { smTaskFormSchema, smTvaFormSchema } from "@/lib/validation/sm-tasks";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const ASSIGNER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
 
 export async function createSmTask(values: unknown) {
   const actor = await requireRole(...ASSIGNER_ROLES);
-  const parsed = smTaskFormSchema.parse(values);
+  const parsed = parseOrThrow(smTaskFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -105,7 +106,7 @@ export async function removeSmTask(id: string) {
 
 export async function upsertSmTva(values: unknown) {
   const actor = await requireRole(...ASSIGNER_ROLES);
-  const parsed = smTvaFormSchema.parse(values);
+  const parsed = parseOrThrow(smTvaFormSchema, values);
 
   const supabase = await createClient();
   const { data: existing } = await supabase

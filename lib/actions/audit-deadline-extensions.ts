@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { auditDeadlineExtensionFormSchema } from "@/lib/validation/audit";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 // Same role set as lib/actions/audit.ts's CYCLE_MANAGER_ROLES — deadline
 // extensions are part of configuring a cycle, managed by the same people.
@@ -14,7 +15,7 @@ const CYCLE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_preside
 // granting a person extra time again just moves their existing extension.
 export async function setDeadlineExtension(values: unknown) {
   const actor = await requireRole(...CYCLE_MANAGER_ROLES);
-  const parsed = auditDeadlineExtensionFormSchema.parse(values);
+  const parsed = parseOrThrow(auditDeadlineExtensionFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase

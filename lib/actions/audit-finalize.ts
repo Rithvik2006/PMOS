@@ -12,6 +12,7 @@ import {
   correctionWindowFormSchema,
   failNoSubmissionFormSchema,
 } from "@/lib/validation/audit-review";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const FINALIZE_ROLES = ["administrator", "pm_manager", "vice_president", "lcp"] as const;
 
@@ -23,7 +24,7 @@ const FINALIZE_ROLES = ["administrator", "pm_manager", "vice_president", "lcp"] 
 // the correction is visible to them immediately, no separate re-release step.
 export async function finalizeAuditResult(submissionId: string, values: unknown) {
   const actor = await requireRole(...FINALIZE_ROLES);
-  const parsed = auditReviewFormSchema.parse(values);
+  const parsed = parseOrThrow(auditReviewFormSchema, values);
 
   const supabase = await createClient();
   const { data: existing, error: existingError } = await supabase
@@ -92,7 +93,7 @@ export async function finalizeAuditResult(submissionId: string, values: unknown)
 // them — the Team Leader can't see their initial result until this fires.
 export async function bulkReleaseInitialResults(cycleId: string, values: unknown) {
   const actor = await requireRole(...FINALIZE_ROLES);
-  const parsed = correctionWindowFormSchema.parse(values);
+  const parsed = parseOrThrow(correctionWindowFormSchema, values);
 
   const supabase = await createClient();
   const { data: submissions } = await supabase
@@ -164,7 +165,7 @@ export async function bulkReleaseInitialResults(cycleId: string, values: unknown
 // bulkReleaseInitialResults, not just extending it.
 export async function bulkUpdateCorrectionWindow(cycleId: string, values: unknown) {
   const actor = await requireRole(...FINALIZE_ROLES);
-  const parsed = correctionWindowFormSchema.parse(values);
+  const parsed = parseOrThrow(correctionWindowFormSchema, values);
 
   const supabase = await createClient();
   const { data: submissions } = await supabase
@@ -306,7 +307,7 @@ export async function bulkReleaseFinalResults(cycleId: string) {
 // bulkReleaseFinalResults pipeline like any other reviewed submission.
 export async function failNoSubmission(cycleId: string, teamLeaderId: string, values: unknown) {
   const actor = await requireRole(...FINALIZE_ROLES);
-  const parsed = failNoSubmissionFormSchema.parse(values);
+  const parsed = parseOrThrow(failNoSubmissionFormSchema, values);
 
   const supabase = await createClient();
   const [{ data: cycle, error: cycleError }, { data: extension }] = await Promise.all([

@@ -6,12 +6,13 @@ import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import { strikeFormSchema } from "@/lib/validation/strikes";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const STRIKE_ISSUER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
 
 export async function createStrike(values: unknown) {
   const actor = await requireRole(...STRIKE_ISSUER_ROLES);
-  const parsed = strikeFormSchema.parse(values);
+  const parsed = parseOrThrow(strikeFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase

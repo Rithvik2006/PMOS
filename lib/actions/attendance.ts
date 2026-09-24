@@ -5,13 +5,14 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { attendanceFormSchema, bulkAttendanceFormSchema } from "@/lib/validation/attendance";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 // Administrator/LCP/PM Manager (org-wide) and Vice President (own
 // department) record attendance for either a Junior Manager or a Senior
 // Manager. RLS enforces the same department scoping for VP server-side.
 export async function createAttendance(values: unknown) {
   const actor = await requireRole("administrator", "pm_manager", "lcp", "vice_president");
-  const parsed = attendanceFormSchema.parse(values);
+  const parsed = parseOrThrow(attendanceFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -49,7 +50,7 @@ export async function createAttendance(values: unknown) {
 // a single event at once — the bulk "record for a whole team" flow.
 export async function createBulkAttendance(values: unknown) {
   const actor = await requireRole("administrator", "pm_manager", "lcp", "vice_president");
-  const parsed = bulkAttendanceFormSchema.parse(values);
+  const parsed = parseOrThrow(bulkAttendanceFormSchema, values);
 
   const supabase = await createClient();
   const screenshotUrls =

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { mbIdentityFormSchema } from "@/lib/validation/mb-identity";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const MB_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
 
@@ -12,7 +13,7 @@ const MB_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"
 // exactly one identity record, org-wide. Upserts the singleton row.
 export async function upsertMbIdentity(values: unknown) {
   const actor = await requireRole(...MB_MANAGER_ROLES);
-  const parsed = mbIdentityFormSchema.parse(values);
+  const parsed = parseOrThrow(mbIdentityFormSchema, values);
 
   const supabase = await createClient();
   const { data: existing } = await supabase.from("mb_identity").select("*").maybeSingle();

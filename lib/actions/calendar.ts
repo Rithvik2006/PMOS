@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import { calendarEventFormSchema, SM_EVENT_VISIBILITIES } from "@/lib/validation/calendar";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const EVENT_CREATOR_ROLES: readonly string[] = [
   "administrator",
@@ -21,7 +22,7 @@ export async function createCalendarEvent(values: unknown) {
   if (!EVENT_CREATOR_ROLES.includes(actor.role)) {
     throw new Error("You don't have permission to add calendar events.");
   }
-  const parsed = calendarEventFormSchema.parse(values);
+  const parsed = parseOrThrow(calendarEventFormSchema, values);
 
   if (actor.role === "senior_manager" && !SM_EVENT_VISIBILITIES.includes(parsed.visibility)) {
     throw new Error("Senior Managers can only share events with themselves or their own team.");
@@ -71,7 +72,7 @@ export async function createCalendarEvent(values: unknown) {
 
 export async function updateCalendarEvent(id: string, values: unknown) {
   const actor = await requireUser();
-  const parsed = calendarEventFormSchema.parse(values);
+  const parsed = parseOrThrow(calendarEventFormSchema, values);
 
   if (actor.role === "senior_manager" && !SM_EVENT_VISIBILITIES.includes(parsed.visibility)) {
     throw new Error("Senior Managers can only share events with themselves or their own team.");

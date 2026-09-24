@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole, requireUser, requireOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { lecPhaseFormSchema } from "@/lib/validation/lec";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 function toPatch(values: ReturnType<typeof lecPhaseFormSchema.parse>) {
   return {
@@ -20,7 +21,7 @@ function toPatch(values: ReturnType<typeof lecPhaseFormSchema.parse>) {
 
 export async function createLecPhase(values: unknown) {
   const actor = await requireRole("administrator", "pm_manager");
-  const parsed = lecPhaseFormSchema.parse(values);
+  const parsed = parseOrThrow(lecPhaseFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase.from("lec_phases").insert(toPatch(parsed)).select().single();
@@ -36,7 +37,7 @@ export async function createLecPhase(values: unknown) {
 
 export async function updateLecPhase(id: string, values: unknown) {
   const actor = await requireRole("administrator", "pm_manager");
-  const parsed = lecPhaseFormSchema.parse(values);
+  const parsed = parseOrThrow(lecPhaseFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("lec_phases").select("*").eq("id", id).single();

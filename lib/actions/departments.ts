@@ -6,10 +6,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { departmentFormSchema } from "@/lib/validation/department";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 export async function createDepartment(values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = departmentFormSchema.parse(values);
+  const parsed = parseOrThrow(departmentFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -34,7 +35,7 @@ export async function createDepartment(values: unknown) {
 
 export async function renameDepartment(id: string, values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = departmentFormSchema.parse(values);
+  const parsed = parseOrThrow(departmentFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("departments").select("*").eq("id", id).single();

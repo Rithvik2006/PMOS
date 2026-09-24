@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser, isOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { leadershipTrackingFormSchema } from "@/lib/validation/leadership-tracking";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 // Upserts the current-period leadership stage for a Junior Manager.
 // RLS scopes writes to the actor's own team (or admin/pm_manager/lcp).
@@ -12,7 +13,7 @@ import { leadershipTrackingFormSchema } from "@/lib/validation/leadership-tracki
 // reason, recorded on the activity log.
 export async function upsertLeadershipTracking(values: unknown) {
   const actor = await requireUser();
-  const parsed = leadershipTrackingFormSchema.parse(values);
+  const parsed = parseOrThrow(leadershipTrackingFormSchema, values);
 
   const supabase = await createClient();
   const { data: existing } = await supabase

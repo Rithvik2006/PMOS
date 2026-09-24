@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { peerQuestionFormSchema, peerResponseFormSchema } from "@/lib/validation/rewards";
 import { searchNominees, getActivePeerQuestions, type NomineeOption } from "@/lib/rewards-public-data";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const ORG_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
 
@@ -24,7 +25,7 @@ export async function searchNomineesAction(query: string): Promise<NomineeOption
 // (is_public defaults false) until an org manager reviews and publicizes
 // it — never anon RLS.
 export async function submitPeerRecognition(values: unknown) {
-  const parsed = peerResponseFormSchema.parse(values);
+  const parsed = parseOrThrow(peerResponseFormSchema, values);
 
   // Required/choice validation lives here (not in the zod schema) since it
   // depends on the current set of active questions, which the form itself
@@ -54,7 +55,7 @@ export async function submitPeerRecognition(values: unknown) {
 
 export async function createPeerQuestion(values: unknown) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = peerQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(peerQuestionFormSchema, values);
 
   const supabase = await createClient();
   const { data: existing } = await supabase
@@ -87,7 +88,7 @@ export async function createPeerQuestion(values: unknown) {
 
 export async function updatePeerQuestion(id: string, values: unknown) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = peerQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(peerQuestionFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("peer_questions").select("*").eq("id", id).single();

@@ -5,12 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { newsletterFormSchema } from "@/lib/validation/newsletter";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const NEWSLETTER_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
 
 export async function createNewsletter(values: unknown) {
   const actor = await requireRole(...NEWSLETTER_MANAGER_ROLES);
-  const parsed = newsletterFormSchema.parse(values);
+  const parsed = parseOrThrow(newsletterFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -37,7 +38,7 @@ export async function createNewsletter(values: unknown) {
 
 export async function updateNewsletter(id: string, values: unknown) {
   const actor = await requireRole(...NEWSLETTER_MANAGER_ROLES);
-  const parsed = newsletterFormSchema.parse(values);
+  const parsed = parseOrThrow(newsletterFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("newsletters").select("*").eq("id", id).single();

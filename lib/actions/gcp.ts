@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser, requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { gcpFormSchema } from "@/lib/validation/gcp";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 export async function createGcpEntry(values: unknown) {
   const actor = await requireUser();
@@ -13,7 +14,7 @@ export async function createGcpEntry(values: unknown) {
   }
   if (!actor.department_id) throw new Error("Your account has no department assigned");
 
-  const parsed = gcpFormSchema.parse(values);
+  const parsed = parseOrThrow(gcpFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase

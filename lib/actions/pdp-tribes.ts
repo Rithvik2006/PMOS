@@ -25,6 +25,7 @@ import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
 import { r2PutObject, r2PublicUrl, R2_PUBLIC_BUCKET } from "@/lib/r2-client";
 import type { CurrentUser } from "@/lib/auth/session";
 import type { Json } from "@/lib/types/database.types";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const PDP_TRIBE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
 
@@ -167,7 +168,7 @@ export async function setPdpSlotClaimingEnabled(enabled: boolean) {
 
 export async function createPdpCategory(values: unknown) {
   const actor = await requireRole(...PDP_TRIBE_MANAGER_ROLES);
-  const parsed = pdpCategoryFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpCategoryFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -191,7 +192,7 @@ export async function createPdpCategory(values: unknown) {
 
 export async function updatePdpCategory(id: string, values: unknown) {
   const actor = await requireRole(...PDP_TRIBE_MANAGER_ROLES);
-  const parsed = pdpCategoryFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpCategoryFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("pdp_categories").select("*").eq("id", id).single();
@@ -240,7 +241,7 @@ export async function deletePdpCategory(id: string) {
 
 export async function createPdpSubcategory(values: unknown) {
   const actor = await requireRole(...PDP_TRIBE_MANAGER_ROLES);
-  const parsed = pdpSubcategoryFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpSubcategoryFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -268,7 +269,7 @@ export async function createPdpSubcategory(values: unknown) {
 
 export async function updatePdpSubcategory(id: string, values: unknown) {
   const actor = await requireRole(...PDP_TRIBE_MANAGER_ROLES);
-  const parsed = pdpSubcategoryFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpSubcategoryFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("pdp_subcategories").select("*").eq("id", id).single();
@@ -321,7 +322,7 @@ export async function deletePdpSubcategory(id: string) {
 
 export async function addPdpResource(values: unknown) {
   const actor = await requireUser();
-  const parsed = pdpResourceFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpResourceFormSchema, values);
   await assertTribeWriteAccess(actor, parsed.subcategory_id);
 
   const supabase = await createClient();
@@ -364,7 +365,7 @@ export async function removePdpResource(id: string, subcategoryId: string) {
 
 export async function addPdpCheckinQuestion(values: unknown) {
   const actor = await requireUser();
-  const parsed = pdpCheckinQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpCheckinQuestionFormSchema, values);
   await assertTribeWriteAccess(actor, parsed.subcategory_id);
 
   const supabase = await createClient();
@@ -395,7 +396,7 @@ export async function addPdpCheckinQuestion(values: unknown) {
 
 export async function updatePdpCheckinQuestion(id: string, values: unknown) {
   const actor = await requireUser();
-  const parsed = pdpCheckinQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpCheckinQuestionFormSchema, values);
   await assertTribeWriteAccess(actor, parsed.subcategory_id);
 
   const supabase = await createClient();
@@ -444,7 +445,7 @@ export async function removePdpCheckinQuestion(id: string, subcategoryId: string
 
 export async function addPdpQuizQuestion(values: unknown) {
   const actor = await requireUser();
-  const parsed = pdpQuizQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpQuizQuestionFormSchema, values);
   await assertTribeWriteAccess(actor, parsed.subcategory_id);
 
   const supabase = await createClient();
@@ -476,7 +477,7 @@ export async function addPdpQuizQuestion(values: unknown) {
 
 export async function updatePdpQuizQuestion(id: string, values: unknown) {
   const actor = await requireUser();
-  const parsed = pdpQuizQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpQuizQuestionFormSchema, values);
   await assertTribeWriteAccess(actor, parsed.subcategory_id);
 
   const supabase = await createClient();
@@ -525,7 +526,7 @@ export async function removePdpQuizQuestion(id: string, subcategoryId: string) {
 
 export async function addPdpTask(values: unknown) {
   const actor = await requireUser();
-  const parsed = pdpTaskFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpTaskFormSchema, values);
   await assertTribeWriteAccess(actor, parsed.subcategory_id);
 
   const supabase = await createClient();
@@ -556,7 +557,7 @@ export async function addPdpTask(values: unknown) {
 
 export async function updatePdpTask(id: string, values: unknown) {
   const actor = await requireUser();
-  const parsed = pdpTaskFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpTaskFormSchema, values);
   await assertTribeWriteAccess(actor, parsed.subcategory_id);
 
   const supabase = await createClient();
@@ -606,7 +607,7 @@ export async function removePdpTask(id: string, subcategoryId: string) {
 export async function submitPdpTask(enrollmentId: string, taskId: string, values: unknown) {
   const actor = await requireRole("junior_manager");
   const teamMemberId = requireOwnTeamMemberId(actor);
-  const parsed = pdpTaskSubmissionSchema.parse(values);
+  const parsed = parseOrThrow(pdpTaskSubmissionSchema, values);
 
   const supabase = await createClient();
   const { data: enrollment } = await supabase
@@ -642,7 +643,7 @@ export async function submitPdpTask(enrollmentId: string, taskId: string, values
 
 export async function reviewPdpTaskSubmission(submissionId: string, values: unknown) {
   const actor = await requireUser();
-  const parsed = pdpTaskReviewSchema.parse(values);
+  const parsed = parseOrThrow(pdpTaskReviewSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase
@@ -682,7 +683,7 @@ export async function reviewPdpTaskSubmission(submissionId: string, values: unkn
 
 export async function createPdpCertificateTemplate(values: unknown) {
   const actor = await requireRole(...PDP_TRIBE_MANAGER_ROLES);
-  const parsed = pdpCertificateTemplateFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpCertificateTemplateFormSchema, values);
 
   const admin = createAdminClient();
   if (parsed.is_default) {
@@ -710,7 +711,7 @@ export async function createPdpCertificateTemplate(values: unknown) {
 
 export async function updatePdpCertificateTemplate(id: string, values: unknown) {
   const actor = await requireRole(...PDP_TRIBE_MANAGER_ROLES);
-  const parsed = pdpCertificateTemplateFormSchema.parse(values);
+  const parsed = parseOrThrow(pdpCertificateTemplateFormSchema, values);
 
   const admin = createAdminClient();
   if (parsed.is_default) {
@@ -864,7 +865,7 @@ export async function unassignPdpEnrollment(enrollmentId: string) {
 export async function submitPdpCheckin(enrollmentId: string, answersInput: unknown) {
   const actor = await requireRole("junior_manager");
   const teamMemberId = requireOwnTeamMemberId(actor);
-  const answers = pdpCheckinAnswersSchema.parse(answersInput);
+  const answers = parseOrThrow(pdpCheckinAnswersSchema, answersInput);
 
   const supabase = await createClient();
   const { data: enrollment } = await supabase
@@ -889,7 +890,7 @@ export async function submitPdpCheckin(enrollmentId: string, answersInput: unkno
 export async function submitPdpQuizAttempt(enrollmentId: string, answersInput: unknown) {
   const actor = await requireRole("junior_manager");
   const teamMemberId = requireOwnTeamMemberId(actor);
-  const answers = pdpQuizAnswersSchema.parse(answersInput);
+  const answers = parseOrThrow(pdpQuizAnswersSchema, answersInput);
 
   const supabase = await createClient();
   const { data: enrollment } = await supabase

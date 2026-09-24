@@ -10,12 +10,13 @@ import {
   parseBulkRnrMetricParameterLine,
   type BulkRnrMetricParameterResult,
 } from "@/lib/validation/rnr-metrics";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const RNR_METRICS_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
 
 export async function createRnrMetricTab(values: unknown) {
   const actor = await requireRole(...RNR_METRICS_MANAGER_ROLES);
-  const parsed = rnrMetricTabFormSchema.parse(values);
+  const parsed = parseOrThrow(rnrMetricTabFormSchema, values);
 
   const supabase = await createClient();
   const { count } = await supabase.from("rnr_metric_tabs").select("id", { count: "exact", head: true });
@@ -37,7 +38,7 @@ export async function createRnrMetricTab(values: unknown) {
 
 export async function updateRnrMetricTab(id: string, values: unknown) {
   const actor = await requireRole(...RNR_METRICS_MANAGER_ROLES);
-  const parsed = rnrMetricTabFormSchema.parse(values);
+  const parsed = parseOrThrow(rnrMetricTabFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("rnr_metric_tabs").select("*").eq("id", id).single();
@@ -83,7 +84,7 @@ export async function deleteRnrMetricTab(id: string) {
 
 export async function createRnrMetricParameter(values: unknown) {
   const actor = await requireRole(...RNR_METRICS_MANAGER_ROLES);
-  const parsed = rnrMetricParameterFormSchema.parse(values);
+  const parsed = parseOrThrow(rnrMetricParameterFormSchema, values);
 
   const supabase = await createClient();
   const { count } = await supabase
@@ -195,7 +196,7 @@ export async function bulkCreateRnrMetricParameters(
 
 export async function updateRnrMetricParameter(id: string, values: unknown) {
   const actor = await requireRole(...RNR_METRICS_MANAGER_ROLES);
-  const parsed = rnrMetricParameterFormSchema.parse(values);
+  const parsed = parseOrThrow(rnrMetricParameterFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("rnr_metric_parameters").select("*").eq("id", id).single();

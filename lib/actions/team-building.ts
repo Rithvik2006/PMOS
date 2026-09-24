@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { teamBuildingFormSchema } from "@/lib/validation/team-building";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 function toPatch(values: ReturnType<typeof teamBuildingFormSchema.parse>) {
   return {
@@ -24,7 +25,7 @@ function toPatch(values: ReturnType<typeof teamBuildingFormSchema.parse>) {
 // reason when overwriting an existing profile.
 export async function upsertTeamBuilding(values: unknown) {
   const actor = await requireUser();
-  const parsed = teamBuildingFormSchema.parse(values);
+  const parsed = parseOrThrow(teamBuildingFormSchema, values);
 
   const supabase = await createClient();
 

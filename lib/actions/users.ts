@@ -18,6 +18,7 @@ import {
   type CreateUserFormValues,
   type BulkImportResult,
 } from "@/lib/validation/user";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 function generateTempPassword(): string {
   return randomBytes(9).toString("base64url");
@@ -108,7 +109,7 @@ async function createUserRow(
 
 export async function createUser(values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = createUserFormSchema.parse(values);
+  const parsed = parseOrThrow(createUserFormSchema, values);
   const admin = createAdminClient();
 
   const newUser = await createUserRow(parsed, actor, admin);
@@ -156,7 +157,7 @@ export async function bulkCreateUsers(rows: unknown[]): Promise<BulkImportResult
         : "";
 
     try {
-      const row = bulkImportRowSchema.parse(rawRow);
+      const row = parseOrThrow(bulkImportRowSchema, rawRow);
       const role = resolveBulkImportRole(row.role);
       if (!role) {
         throw new Error(`Unrecognized role "${row.role}" (expected Vice President, LCP, or Senior Manager)`);
@@ -178,7 +179,7 @@ export async function bulkCreateUsers(rows: unknown[]): Promise<BulkImportResult
       }
 
       const password = generateTempPassword();
-      const parsed = createUserFormSchema.parse({
+      const parsed = parseOrThrow(createUserFormSchema, {
         full_name: row.full_name,
         email: row.email,
         role,
@@ -219,7 +220,7 @@ export async function bulkCreateUsers(rows: unknown[]): Promise<BulkImportResult
 
 export async function updateUser(values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = updateUserFormSchema.parse(values);
+  const parsed = parseOrThrow(updateUserFormSchema, values);
   const { id } = parsed;
   // reports_to_id is handled by reassignHierarchy(), not this action —
   // pick only the columns that belong on public.users.
@@ -289,7 +290,7 @@ export async function updateUser(values: unknown) {
 // password directly — no email flow involved.
 export async function setUserPassword(values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = setPasswordFormSchema.parse(values);
+  const parsed = parseOrThrow(setPasswordFormSchema, values);
 
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.updateUserById(parsed.id, {
@@ -352,7 +353,7 @@ export async function deleteUser(id: string) {
 export async function terminateUser(id: string, values: unknown) {
   const actor = await requireOrgManager();
   if (id === actor.id) throw new Error("You can't terminate your own account.");
-  const { reason } = terminateUserFormSchema.parse(values);
+  const { reason } = parseOrThrow(terminateUserFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("users").select("*").eq("id", id).single();
@@ -388,7 +389,7 @@ export async function terminateUser(id: string, values: unknown) {
 export async function resignUser(id: string, values: unknown) {
   const actor = await requireOrgManager();
   if (id === actor.id) throw new Error("You can't resign your own account.");
-  const { note } = resignUserFormSchema.parse(values);
+  const { note } = parseOrThrow(resignUserFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("users").select("*").eq("id", id).single();

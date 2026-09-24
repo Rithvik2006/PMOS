@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser, isOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { ixpTrackingFormSchema } from "@/lib/validation/ixp-tracking";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 // Upserts the (single, current) iXP interest row for a Junior Manager.
 // RLS scopes writes to the actor's own team (or admin/pm_manager/lcp).
@@ -12,7 +13,7 @@ import { ixpTrackingFormSchema } from "@/lib/validation/ixp-tracking";
 // reason, recorded on the activity log.
 export async function upsertIxpTracking(values: unknown) {
   const actor = await requireUser();
-  const parsed = ixpTrackingFormSchema.parse(values);
+  const parsed = parseOrThrow(ixpTrackingFormSchema, values);
   const programType = parsed.interest === "no" ? null : parsed.program_type;
 
   const supabase = await createClient();

@@ -19,10 +19,11 @@ import {
   type ApplicationAnswers,
 } from "@/lib/validation/applications";
 import type { Tables, Json } from "@/lib/types/database.types";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 export async function createApplication(values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = applicationFormSchema.parse(values);
+  const parsed = parseOrThrow(applicationFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -54,7 +55,7 @@ export async function createApplication(values: unknown) {
 
 export async function updateApplication(id: string, values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = applicationFormSchema.parse(values);
+  const parsed = parseOrThrow(applicationFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("applications").select("*").eq("id", id).single();
@@ -97,7 +98,7 @@ export async function updateApplication(id: string, values: unknown) {
 // approach for what's normally a short list) rather than diffing it.
 export async function updateApplicationAudience(applicationId: string, values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = applicationAudienceFormSchema.parse(values);
+  const parsed = parseOrThrow(applicationAudienceFormSchema, values);
   if (parsed.application_id !== applicationId) throw new Error("Application mismatch");
 
   const supabase = await createClient();
@@ -165,7 +166,7 @@ export async function deleteApplication(id: string) {
 
 export async function addSection(values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = applicationSectionFormSchema.parse(values);
+  const parsed = parseOrThrow(applicationSectionFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -189,7 +190,7 @@ export async function addSection(values: unknown) {
 
 export async function updateSection(id: string, values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = applicationSectionFormSchema.parse(values);
+  const parsed = parseOrThrow(applicationSectionFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("application_sections").select("*").eq("id", id).single();
@@ -247,7 +248,7 @@ export async function removeSection(id: string, applicationId: string) {
 
 export async function addQuestion(values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = applicationQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(applicationQuestionFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -275,7 +276,7 @@ export async function addQuestion(values: unknown) {
 
 export async function updateQuestion(values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = updateApplicationQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(updateApplicationQuestionFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("application_questions").select("*").eq("id", parsed.id).single();
@@ -331,7 +332,7 @@ export async function removeQuestion(id: string, applicationId: string) {
 
 export async function addResource(values: unknown) {
   const actor = await requireOrgManager();
-  const parsed = applicationResourceFormSchema.parse(values);
+  const parsed = parseOrThrow(applicationResourceFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -445,7 +446,7 @@ async function computeVisitedSectionIds(
 
 export async function submitApplication(applicationId: string, answersInput: unknown) {
   const actor = await requireRole("senior_manager", "junior_manager");
-  const answers = applicationAnswersSchema.parse(answersInput);
+  const answers = parseOrThrow(applicationAnswersSchema, answersInput);
   const subject = await resolveSubject(actor);
 
   const supabase = await createClient();
@@ -522,7 +523,7 @@ export async function submitApplication(applicationId: string, answersInput: unk
 
 export async function updateOwnSubmission(submissionId: string, answersInput: unknown) {
   const actor = await requireRole("senior_manager", "junior_manager");
-  const answers = applicationAnswersSchema.parse(answersInput);
+  const answers = parseOrThrow(applicationAnswersSchema, answersInput);
 
   const supabase = await createClient();
   const { data: submission } = await supabase

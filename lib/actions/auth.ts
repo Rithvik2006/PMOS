@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/auth/guards";
 import { changeOwnPasswordSchema } from "@/lib/validation/user";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 export async function signOut() {
   const supabase = await createClient();
@@ -19,7 +20,7 @@ export async function signOut() {
 // lib/supabase/middleware.ts lets them through on the next request.
 export async function changeOwnPassword(values: unknown) {
   const actor = await requireUser();
-  const parsed = changeOwnPasswordSchema.parse(values);
+  const parsed = parseOrThrow(changeOwnPasswordSchema, values);
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.password });

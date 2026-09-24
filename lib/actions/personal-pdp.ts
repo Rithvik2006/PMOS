@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser, isOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { personalPdpFormSchema } from "@/lib/validation/personal-pdp";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 function toPatch(values: ReturnType<typeof personalPdpFormSchema.parse>) {
   return {
@@ -25,7 +26,7 @@ function toPatch(values: ReturnType<typeof personalPdpFormSchema.parse>) {
 // the activity-log wrapper.
 export async function createPersonalPdp(values: unknown) {
   const actor = await requireUser();
-  const parsed = personalPdpFormSchema.parse(values);
+  const parsed = parseOrThrow(personalPdpFormSchema, values);
 
   const supabase = await createClient();
   const { count } = await supabase
@@ -63,7 +64,7 @@ export async function createPersonalPdp(values: unknown) {
 // reason recorded on the activity log.
 export async function updatePersonalPdp(id: string, values: unknown) {
   const actor = await requireUser();
-  const parsed = personalPdpFormSchema.parse(values);
+  const parsed = parseOrThrow(personalPdpFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("personal_pdps").select("*").eq("id", id).single();

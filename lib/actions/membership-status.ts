@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser, isOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { membershipStatusFormSchema } from "@/lib/validation/membership-status";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 // Upserts the current-period membership status for a Junior Manager.
 // RLS scopes writes to the actor's own team (or admin/pm_manager/lcp).
@@ -13,7 +14,7 @@ import { membershipStatusFormSchema } from "@/lib/validation/membership-status";
 // activity log for accountability.
 export async function upsertMembershipStatus(values: unknown) {
   const actor = await requireUser();
-  const parsed = membershipStatusFormSchema.parse(values);
+  const parsed = parseOrThrow(membershipStatusFormSchema, values);
 
   const supabase = await createClient();
   const { data: existing } = await supabase

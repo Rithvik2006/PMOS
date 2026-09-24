@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import { auditReviewFormSchema } from "@/lib/validation/audit-review";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const REVIEWER_ROLES = ["administrator", "pm_manager", "vice_president", "lcp"] as const;
 
@@ -14,7 +15,7 @@ const REVIEWER_ROLES = ["administrator", "pm_manager", "vice_president", "lcp"] 
 // then resubmit as a new version (handled by submitAuditSubmission).
 export async function reviewAuditSubmission(submissionId: string, values: unknown) {
   const actor = await requireRole(...REVIEWER_ROLES);
-  const parsed = auditReviewFormSchema.parse(values);
+  const parsed = parseOrThrow(auditReviewFormSchema, values);
 
   const supabase = await createClient();
   const { data: submission, error: submissionError } = await supabase

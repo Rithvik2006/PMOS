@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth/guards";
 import type { CurrentUser } from "@/lib/auth/session";
 import { logActivity } from "@/lib/activity-log";
 import { engagementMeetingFormSchema, ENGAGEMENT_OVERRIDE_ROLES } from "@/lib/validation/engagement";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const ENGAGEMENT_BUCKET = "engagement-files";
 
@@ -17,7 +18,7 @@ const ENGAGEMENT_BUCKET = "engagement-files";
 // were already uploaded client-side before this action runs.
 export async function createEngagementMeeting(values: unknown) {
   const actor = await requireUser();
-  const parsed = engagementMeetingFormSchema.parse(values);
+  const parsed = parseOrThrow(engagementMeetingFormSchema, values);
 
   const supabase = await createClient();
 
@@ -180,7 +181,7 @@ export async function updateEngagementMeeting(
   overrideReason?: string,
 ) {
   const actor = await requireUser();
-  const parsed = engagementMeetingFormSchema.parse(values);
+  const parsed = parseOrThrow(engagementMeetingFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase

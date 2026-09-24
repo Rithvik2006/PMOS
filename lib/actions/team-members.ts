@@ -7,6 +7,7 @@ import { requireUser, isOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { teamMemberFormSchema, jmLoginFormSchema } from "@/lib/validation/team-member";
 import type { Tables } from "@/lib/types/database.types";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 async function getOwnTeamId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data, error } = await supabase
@@ -23,7 +24,7 @@ export async function createTeamMember(values: unknown) {
   if (actor.role !== "senior_manager") {
     throw new Error("Only a Senior Manager can add members to their own team");
   }
-  const parsed = teamMemberFormSchema.parse(values);
+  const parsed = parseOrThrow(teamMemberFormSchema, values);
 
   const supabase = await createClient();
   const teamId = await getOwnTeamId(supabase, actor.id);
@@ -59,7 +60,7 @@ export async function updateTeamMember(id: string, values: unknown) {
   if (actor.role !== "senior_manager") {
     throw new Error("Only a Senior Manager can edit their own team's members");
   }
-  const parsed = teamMemberFormSchema.parse(values);
+  const parsed = parseOrThrow(teamMemberFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("team_members").select("*").eq("id", id).single();
@@ -115,7 +116,7 @@ export async function createJuniorManagerLogin(
   values: unknown,
 ): Promise<CreateJmLoginResult> {
   const actor = await requireUser();
-  const parsed = jmLoginFormSchema.parse(values);
+  const parsed = parseOrThrow(jmLoginFormSchema, values);
 
   const supabase = await createClient();
   const { data: member, error: memberError } = await supabase

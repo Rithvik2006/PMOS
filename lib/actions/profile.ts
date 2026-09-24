@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { avatarFormSchema } from "@/lib/validation/personal-details";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 // Uses the service-role client (not the RLS-scoped one) so this can
 // touch the `users` table without needing a broad self-update RLS policy
@@ -13,7 +14,7 @@ import { avatarFormSchema } from "@/lib/validation/personal-details";
 // than by row-level security.
 export async function updateOwnAvatar(values: unknown) {
   const actor = await requireUser();
-  const parsed = avatarFormSchema.parse(values);
+  const parsed = parseOrThrow(avatarFormSchema, values);
 
   const admin = createAdminClient();
   const { data, error } = await admin

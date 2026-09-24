@@ -11,12 +11,13 @@ import {
   auditQuestionFormSchema,
   updateAuditQuestionFormSchema,
 } from "@/lib/validation/audit";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const CYCLE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
 
 export async function createAuditCycle(values: unknown) {
   const actor = await requireRole(...CYCLE_MANAGER_ROLES);
-  const parsed = auditCycleFormSchema.parse(values);
+  const parsed = parseOrThrow(auditCycleFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -125,7 +126,7 @@ export async function deleteAuditCycle(id: string) {
 
 export async function addAuditRequirement(values: unknown) {
   const actor = await requireRole(...CYCLE_MANAGER_ROLES);
-  const parsed = auditRequirementFormSchema.parse(values);
+  const parsed = parseOrThrow(auditRequirementFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -150,7 +151,7 @@ export async function addAuditRequirement(values: unknown) {
 // already-checked module, without touching the module_key itself.
 export async function updateAuditRequirementInstructions(values: unknown) {
   const actor = await requireRole(...CYCLE_MANAGER_ROLES);
-  const parsed = auditRequirementInstructionsSchema.parse(values);
+  const parsed = parseOrThrow(auditRequirementInstructionsSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("audit_requirements").select("*").eq("id", parsed.id).single();
@@ -198,7 +199,7 @@ export async function removeAuditRequirement(id: string, cycleId: string) {
 
 export async function addAuditQuestion(values: unknown) {
   const actor = await requireRole(...CYCLE_MANAGER_ROLES);
-  const parsed = auditQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(auditQuestionFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -229,7 +230,7 @@ export async function addAuditQuestion(values: unknown) {
 // `answers` JSON is already read generically regardless of shape.
 export async function updateAuditQuestion(values: unknown) {
   const actor = await requireRole(...CYCLE_MANAGER_ROLES);
-  const parsed = updateAuditQuestionFormSchema.parse(values);
+  const parsed = parseOrThrow(updateAuditQuestionFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("audit_questions").select("*").eq("id", parsed.id).single();

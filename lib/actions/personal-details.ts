@@ -9,6 +9,7 @@ import {
   type PersonalDetailsFormValues,
 } from "@/lib/validation/personal-details";
 import type { TablesUpdate } from "@/lib/types/database.types";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 function emptyToNull(obj: PersonalDetailsFormValues): TablesUpdate<"personal_details"> {
   return Object.fromEntries(
@@ -22,7 +23,7 @@ function emptyToNull(obj: PersonalDetailsFormValues): TablesUpdate<"personal_det
 // clean upsert + activity-log wrapper.
 export async function upsertOwnPersonalDetails(values: unknown) {
   const actor = await requireUser();
-  const parsed = personalDetailsFormSchema.parse(values);
+  const parsed = parseOrThrow(personalDetailsFormSchema, values);
   const patch = emptyToNull(parsed);
 
   const supabase = await createClient();

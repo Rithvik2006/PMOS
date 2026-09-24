@@ -12,6 +12,7 @@ import {
 } from "@/lib/validation/performance";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 type SB = SupabaseClient<Database>;
 
@@ -28,7 +29,7 @@ async function teamLeaderOfMember(supabase: SB, teamMemberId: string) {
 // department-wide default parameter.
 export async function createDepartmentPerformanceParameter(departmentId: string, values: unknown) {
   const actor = await requireRole("administrator", "pm_manager", "lcp", "vice_president");
-  const parsed = performanceParameterFormSchema.parse(values);
+  const parsed = parseOrThrow(performanceParameterFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -59,7 +60,7 @@ export async function createTeamPerformanceParameter(values: unknown) {
     throw new Error("Only a Senior Manager can add a custom parameter for their own team");
   }
   if (!actor.department_id) throw new Error("Your account has no department assigned");
-  const parsed = performanceParameterFormSchema.parse(values);
+  const parsed = parseOrThrow(performanceParameterFormSchema, values);
 
   const supabase = await createClient();
   const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", actor.id).single();
@@ -94,7 +95,7 @@ export async function createTeamPerformanceParameter(values: unknown) {
 // of repeating the single-department/single-name dialog per combination.
 export async function bulkCreateDepartmentPerformanceParameters(values: unknown) {
   const actor = await requireRole("administrator", "pm_manager", "lcp", "vice_president");
-  const parsed = bulkPerformanceParameterFormSchema.parse(values);
+  const parsed = parseOrThrow(bulkPerformanceParameterFormSchema, values);
 
   const rows = parsed.department_ids.flatMap((departmentId) =>
     parsed.parameter_names.map((parameterName) => ({
@@ -187,7 +188,7 @@ export async function setPerformanceParameterActive(id: string, isActive: boolea
 // record.
 export async function upsertPerformanceRecord(values: unknown) {
   const actor = await requireUser();
-  const parsed = performanceRecordFormSchema.parse(values);
+  const parsed = parseOrThrow(performanceRecordFormSchema, values);
 
   const supabase = await createClient();
   const { data: existing } = await supabase
@@ -238,7 +239,7 @@ export async function upsertPerformanceRecord(values: unknown) {
 
 export async function addWeeklyTask(values: unknown) {
   const actor = await requireUser();
-  const parsed = weeklyTaskFormSchema.parse(values);
+  const parsed = parseOrThrow(weeklyTaskFormSchema, values);
 
   const supabase = await createClient();
   const { count } = await supabase

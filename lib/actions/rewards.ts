@@ -13,6 +13,7 @@ import {
   rejectRewardEntryFormSchema,
   type RewardTaskImportResult,
 } from "@/lib/validation/rewards";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 const ORG_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"] as const;
 
@@ -28,7 +29,7 @@ const ORG_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president
 // every item's points negative (removing points instead of awarding them).
 export async function awardPoints(values: unknown) {
   const actor = await requireRole("senior_manager", ...ORG_MANAGER_ROLES);
-  const parsed = awardPointsFormSchema.parse(values);
+  const parsed = parseOrThrow(awardPointsFormSchema, values);
 
   if (parsed.subject_type === "jm" && actor.role !== "senior_manager") {
     throw new Error("Only a Senior Manager can award points to a Junior Manager");
@@ -177,7 +178,7 @@ export async function approveRewardBatch(batchId: string) {
 
 export async function rejectRewardBatch(batchId: string, values: unknown) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = rejectRewardEntryFormSchema.parse(values);
+  const parsed = parseOrThrow(rejectRewardEntryFormSchema, values);
 
   const supabase = await createClient();
   const { data: before, error: beforeError } = await supabase
@@ -234,7 +235,7 @@ async function notifyAwarder(
 
 export async function createRewardTaskCategory(values: unknown) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = rewardTaskCategoryFormSchema.parse(values);
+  const parsed = parseOrThrow(rewardTaskCategoryFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -252,7 +253,7 @@ export async function createRewardTaskCategory(values: unknown) {
 
 export async function updateRewardTaskCategory(id: string, values: unknown) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = rewardTaskCategoryFormSchema.parse(values);
+  const parsed = parseOrThrow(rewardTaskCategoryFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("reward_task_categories").select("*").eq("id", id).single();
@@ -294,7 +295,7 @@ export async function deleteRewardTaskCategory(id: string) {
 
 export async function createRewardTask(values: unknown) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = rewardTaskFormSchema.parse(values);
+  const parsed = parseOrThrow(rewardTaskFormSchema, values);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -312,7 +313,7 @@ export async function createRewardTask(values: unknown) {
 
 export async function updateRewardTask(id: string, values: unknown) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = rewardTaskFormSchema.parse(values);
+  const parsed = parseOrThrow(rewardTaskFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("reward_tasks").select("*").eq("id", id).single();
@@ -366,7 +367,7 @@ export async function bulkImportRewardTasks(rows: unknown[]): Promise<RewardTask
   for (let i = 0; i < rows.length; i++) {
     const rowNumber = i + 2; // header row is line 1
     try {
-      const row = rewardTaskCsvRowSchema.parse(rows[i]);
+      const row = parseOrThrow(rewardTaskCsvRowSchema, rows[i]);
       const categoryId = row.category ? (categoryIdByName.get(row.category.trim().toLowerCase()) ?? null) : null;
       if (row.category && !categoryId) {
         throw new Error(`Unrecognized category "${row.category}"`);
