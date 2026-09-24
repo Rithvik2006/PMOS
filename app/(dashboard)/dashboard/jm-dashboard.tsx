@@ -62,7 +62,7 @@ export async function JmDashboard({ user, view }: { user: CurrentUser; view: "mo
   const period = currentPeriod();
   const weeks = weeksInMonth(period);
 
-  const [metrics, { data: parameters }, { data: records }, { data: tasks }, { data: meetings }] = await Promise.all([
+  const [metrics, { data: parameters }, { data: records }, { data: tasks }, { data: attendanceRaw }] = await Promise.all([
     computeTeamMetrics(supabase, teamId, [member], view === "month" ? period : undefined),
     supabase
       .from("performance_parameters")
@@ -81,21 +81,24 @@ export async function JmDashboard({ user, view }: { user: CurrentUser; view: "mo
       .eq("team_member_id", member.id)
       .in("week_start_date", weeks)
       .order("task_order"),
-    supabase.from("engagement_meetings").select("*").eq("team_id", teamId).order("meeting_date", { ascending: false }),
+    // Own attendance history, not the team's — this follows the member if
+    // they're later moved to a different team (e.g. their old SM resigned),
+    // instead of only showing meetings logged under their current team_id.
+    supabase
+      .from("engagement_attendance")
+      .select("*, engagement_meetings(*)")
+      .eq("team_member_id", member.id),
   ]);
   const own = metrics.byMember[0];
 
-  const meetingIds = (meetings ?? []).map((m) => m.id);
-  const { data: attendance } =
-    meetingIds.length > 0
-      ? await supabase
-          .from("engagement_attendance")
-          .select("*")
-          .in("engagement_meeting_id", meetingIds)
-          .eq("team_member_id", member.id)
-      : { data: [] as Tables<"engagement_attendance">[] };
-  const attendanceByMeeting = new Map((attendance ?? []).map((a) => [a.engagement_meeting_id, a]));
-  const attendedMeetings = (meetings ?? []).filter((m) => attendanceByMeeting.has(m.id));
+  const attendance = (attendanceRaw ?? []) as unknown as (Tables<"engagement_attendance"> & {
+    engagement_meetings: Tables<"engagement_meetings"> | null;
+  })[];
+  const attendanceByMeeting = new Map(attendance.map((a) => [a.engagement_meeting_id, a]));
+  const attendedMeetings = attendance
+    .map((a) => a.engagement_meetings)
+    .filter((m): m is Tables<"engagement_meetings"> => m !== null)
+    .sort((a, b) => b.meeting_date.localeCompare(a.meeting_date));
 
   const { data: pdps } = await supabase
     .from("team_pdps")

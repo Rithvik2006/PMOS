@@ -39,11 +39,22 @@ export async function computeTeamMetrics(
 ): Promise<TeamMetrics> {
   const memberIds = members.map((m) => m.id);
 
-  const [{ data: pdps }, { data: meetings }] = await Promise.all([
+  // Engagement is scoped to the member, not the team: a member's attendance
+  // history follows them if they're later moved to a different Senior
+  // Manager's team (e.g. after the old one resigns), instead of vanishing
+  // because the meeting row's team_id still points at their old team.
+  const [{ data: pdps }, { data: attendanceRaw }] = await Promise.all([
     memberIds.length > 0
       ? supabase.from("team_pdps").select("*").in("team_member_id", memberIds).eq("is_active", true)
       : Promise.resolve({ data: [] as Tables<"team_pdps">[] }),
-    supabase.from("engagement_meetings").select("id, meeting_date").eq("team_id", teamId),
+    memberIds.length > 0
+      ? supabase
+          .from("engagement_attendance")
+          .select("*, engagement_meetings!inner(meeting_date)")
+          .in("team_member_id", memberIds)
+      : Promise.resolve({
+          data: [] as (Tables<"engagement_attendance"> & { engagement_meetings: { meeting_date: string } })[],
+        }),
   ]);
 
   const pdpIds = (pdps ?? []).map((p) => p.id);
@@ -70,13 +81,9 @@ export async function computeTeamMetrics(
       ? await Promise.all([performanceQuery, tasksQuery])
       : [{ data: [] as Tables<"performance_records">[] }, { data: [] as Tables<"weekly_tasks">[] }];
 
-  const relevantMeetingIds = (meetings ?? [])
-    .filter((m) => !period || m.meeting_date.slice(0, 7) === period.slice(0, 7))
-    .map((m) => m.id);
-  const { data: attendance } =
-    relevantMeetingIds.length > 0
-      ? await supabase.from("engagement_attendance").select("*").in("engagement_meeting_id", relevantMeetingIds)
-      : { data: [] as Tables<"engagement_attendance">[] };
+  const attendance = (attendanceRaw ?? []).filter(
+    (a) => !period || a.engagement_meetings.meeting_date.slice(0, 7) === period.slice(0, 7),
+  );
 
   const pdpsByMember = new Map<string, Tables<"team_pdps">[]>();
   for (const p of pdps ?? []) {

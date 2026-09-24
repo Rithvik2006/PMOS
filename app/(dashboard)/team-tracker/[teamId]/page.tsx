@@ -35,6 +35,7 @@ import {
 import { AddMeetingDialog } from "@/app/(dashboard)/engagement/add-meeting-dialog";
 import { DeleteMeetingButton } from "@/app/(dashboard)/engagement/delete-meeting-button";
 import { AttendanceStatusOverride } from "./attendance-status-select";
+import { MEETING_ATTENDANCE_LABELS, MEETING_ATTENDANCE_BADGE_VARIANT } from "@/lib/validation/engagement";
 import { BackLink } from "@/components/shared/back-link";
 import type { Tables } from "@/lib/types/database.types";
 
@@ -185,15 +186,29 @@ export default async function TeamTrackerDetailPage({
 
   // Engagement detail — scoped to the same period as everything else above,
   // so switching months actually changes which meetings show instead of
-  // always dumping the team's entire history in one unbroken list.
-  const { data: meetings } = await supabase
-    .from("engagement_meetings")
-    .select("*")
-    .eq("team_id", teamId)
-    .gte("meeting_date", period)
-    .lt("meeting_date", shiftPeriod(period, 1))
-    .order("meeting_date", { ascending: false });
-  const meetingIds = (meetings ?? []).map((m) => m.id);
+  // always dumping the team's entire history in one unbroken list. Also
+  // includes meetings inherited via a current member's attendance history
+  // from a team they were moved out of (e.g. their old SM resigned), shown
+  // view-only below, so the numbers keep following the member.
+  const periodStart = period;
+  const periodEnd = shiftPeriod(period, 1);
+  const [{ data: ownMeetings }, { data: inheritedAttendance }] = await Promise.all([
+    supabase.from("engagement_meetings").select("*").eq("team_id", teamId),
+    memberIds.length > 0
+      ? supabase.from("engagement_attendance").select("*, engagement_meetings(*)").in("team_member_id", memberIds)
+      : Promise.resolve({
+          data: [] as (Tables<"engagement_attendance"> & { engagement_meetings: Tables<"engagement_meetings"> | null })[],
+        }),
+  ]);
+  const meetingById = new Map<string, Tables<"engagement_meetings">>();
+  for (const m of ownMeetings ?? []) meetingById.set(m.id, m);
+  for (const a of inheritedAttendance ?? []) {
+    if (a.engagement_meetings) meetingById.set(a.engagement_meetings.id, a.engagement_meetings);
+  }
+  const meetings = [...meetingById.values()]
+    .filter((m) => m.meeting_date >= periodStart && m.meeting_date < periodEnd)
+    .sort((a, b) => b.meeting_date.localeCompare(a.meeting_date));
+  const meetingIds = meetings.map((m) => m.id);
   const [{ data: attendance }, { data: screenshots }] = await Promise.all([
     meetingIds.length > 0
       ? supabase.from("engagement_attendance").select("*").in("engagement_meeting_id", meetingIds)
@@ -214,7 +229,20 @@ export default async function TeamTrackerDetailPage({
     list.push(s);
     screenshotsByMeeting.set(s.engagement_meeting_id, list);
   }
-  const memberById = new Map((members ?? []).map((m) => [m.id, m.full_name]));
+  // A historical meeting can list attendees who never moved to this team
+  // (former teammates who stayed with the old team) — resolve any names
+  // missing from the current roster separately.
+  const memberIdSet = new Set(memberIds);
+  const attendeeIds = new Set((attendance ?? []).map((a) => a.team_member_id));
+  const missingIds = [...attendeeIds].filter((id) => !memberIdSet.has(id));
+  const { data: otherAttendees } =
+    missingIds.length > 0
+      ? await supabase.from("team_members").select("id, full_name").in("id", missingIds)
+      : { data: [] as { id: string; full_name: string }[] };
+  const memberById = new Map([
+    ...(members ?? []).map((m): [string, string] => [m.id, m.full_name]),
+    ...(otherAttendees ?? []).map((m): [string, string] => [m.id, m.full_name]),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -436,6 +464,9 @@ export default async function TeamTrackerDetailPage({
               const meetingAttendance = attendanceByMeeting.get(meeting.id) ?? [];
               const meetingScreenshots = screenshotsByMeeting.get(meeting.id) ?? [];
               const present = meetingAttendance.filter((a) => a.status === "present");
+              // Inherited from a member's previous team — shown for the
+              // history/numbers only, not editable from here.
+              const isHistorical = meeting.team_id !== teamId;
               return (
                 <div key={meeting.id} className="space-y-2 rounded-lg border p-4 text-sm">
                   <div className="flex items-center justify-between gap-2">
@@ -443,23 +474,28 @@ export default async function TeamTrackerDetailPage({
                       {meeting.engagement_type || "Engagement"} — {meeting.meeting_date}
                     </span>
                     <div className="flex items-center gap-2">
+                      {isHistorical && <Badge variant="outline">From a previous team</Badge>}
                       <Badge variant={attendedBadgeVariant(present.length, meetingAttendance.length)}>
                         {present.length}/{meetingAttendance.length} present
                       </Badge>
-                      <AddMeetingDialog
-                        teamId={teamId}
-                        members={(members ?? []).map((m) => ({ id: m.id, full_name: m.full_name }))}
-                        meeting={meeting}
-                        existingScreenshots={meetingScreenshots}
-                        existingAttendance={meetingAttendance}
-                        requireOverrideReason
-                        trigger={
-                          <Button variant="ghost" size="sm">
-                            Edit
-                          </Button>
-                        }
-                      />
-                      <DeleteMeetingButton meetingId={meeting.id} requireOverrideReason />
+                      {!isHistorical && (
+                        <>
+                          <AddMeetingDialog
+                            teamId={teamId}
+                            members={(members ?? []).map((m) => ({ id: m.id, full_name: m.full_name }))}
+                            meeting={meeting}
+                            existingScreenshots={meetingScreenshots}
+                            existingAttendance={meetingAttendance}
+                            requireOverrideReason
+                            trigger={
+                              <Button variant="ghost" size="sm">
+                                Edit
+                              </Button>
+                            }
+                          />
+                          <DeleteMeetingButton meetingId={meeting.id} requireOverrideReason />
+                        </>
+                      )}
                     </div>
                   </div>
                   {meeting.agenda && (
@@ -487,7 +523,13 @@ export default async function TeamTrackerDetailPage({
                     {meetingAttendance.map((a) => (
                       <div key={a.id} className="flex items-center justify-between gap-2 pl-2">
                         <span>{memberById.get(a.team_member_id) ?? "?"}</span>
-                        <AttendanceStatusOverride attendanceId={a.id} currentStatus={a.status} />
+                        {isHistorical ? (
+                          <Badge variant={MEETING_ATTENDANCE_BADGE_VARIANT[a.status]}>
+                            {MEETING_ATTENDANCE_LABELS[a.status]}
+                          </Badge>
+                        ) : (
+                          <AttendanceStatusOverride attendanceId={a.id} currentStatus={a.status} />
+                        )}
                       </div>
                     ))}
                     {meetingAttendance.length === 0 && (

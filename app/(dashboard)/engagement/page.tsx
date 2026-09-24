@@ -43,15 +43,32 @@ export default async function EngagementPage() {
         .order("full_name")
     : { data: [] };
 
-  const { data: meetings } = team
-    ? await supabase
-        .from("engagement_meetings")
-        .select("*")
-        .eq("team_id", team.id)
-        .order("meeting_date", { ascending: false })
-    : { data: [] as Tables<"engagement_meetings">[] };
+  const memberIds = (members ?? []).map((m) => m.id);
 
-  const meetingIds = (meetings ?? []).map((m) => m.id);
+  // Meetings this team logged directly, plus any a current member's
+  // attendance history still points at from a team they were moved out of
+  // (e.g. their old Senior Manager resigned) — those stay visible here,
+  // view-only, instead of disappearing just because the meeting row's
+  // team_id belongs to a different team now.
+  const [{ data: ownMeetings }, { data: inheritedAttendance }] = await Promise.all([
+    team
+      ? supabase.from("engagement_meetings").select("*").eq("team_id", team.id)
+      : Promise.resolve({ data: [] as Tables<"engagement_meetings">[] }),
+    memberIds.length > 0
+      ? supabase.from("engagement_attendance").select("*, engagement_meetings(*)").in("team_member_id", memberIds)
+      : Promise.resolve({
+          data: [] as (Tables<"engagement_attendance"> & { engagement_meetings: Tables<"engagement_meetings"> | null })[],
+        }),
+  ]);
+
+  const meetingById = new Map<string, Tables<"engagement_meetings">>();
+  for (const m of ownMeetings ?? []) meetingById.set(m.id, m);
+  for (const a of inheritedAttendance ?? []) {
+    if (a.engagement_meetings) meetingById.set(a.engagement_meetings.id, a.engagement_meetings);
+  }
+  const meetings = [...meetingById.values()].sort((a, b) => b.meeting_date.localeCompare(a.meeting_date));
+
+  const meetingIds = meetings.map((m) => m.id);
   const [{ data: attendance }, { data: screenshots }] = await Promise.all([
     meetingIds.length > 0
       ? supabase.from("engagement_attendance").select("*").in("engagement_meeting_id", meetingIds)
@@ -66,10 +83,15 @@ export default async function EngagementPage() {
   ]);
 
   const totalMeetings = meetings?.length ?? 0;
-  const totalAttendanceRows = attendance?.length ?? 0;
+  // Inherited meetings can carry attendance rows for people who never moved
+  // to this team (former teammates who stayed put) — excluded here so the
+  // consolidated rate reflects only this roster, matching the summary table.
+  const memberIdSet = new Set(memberIds);
+  const rosterAttendance = (attendance ?? []).filter((a) => memberIdSet.has(a.team_member_id));
+  const totalAttendanceRows = rosterAttendance.length;
   // Late still counts toward the engagement rate — it's tracked separately
   // in the attendance summary below, but a late arrival is still attendance.
-  const presentRows = (attendance ?? []).filter((a) => a.status === "present" || a.status === "late").length;
+  const presentRows = rosterAttendance.filter((a) => a.status === "present" || a.status === "late").length;
   const consolidatedPct =
     totalAttendanceRows > 0 ? Math.round((presentRows / totalAttendanceRows) * 100) : null;
 
@@ -85,7 +107,19 @@ export default async function EngagementPage() {
     list.push(s);
     screenshotsByMeeting.set(s.engagement_meeting_id, list);
   }
-  const memberById = new Map((members ?? []).map((m) => [m.id, m.full_name]));
+  // A historical meeting can list attendees who never moved to this team
+  // (former teammates who stayed with the old team) — their names aren't in
+  // the current roster fetch, so resolve any missing ones separately.
+  const attendeeIds = new Set((attendance ?? []).map((a) => a.team_member_id));
+  const missingIds = [...attendeeIds].filter((id) => !memberIdSet.has(id));
+  const { data: otherAttendees } =
+    missingIds.length > 0
+      ? await supabase.from("team_members").select("id, full_name").in("id", missingIds)
+      : { data: [] as { id: string; full_name: string }[] };
+  const memberById = new Map([
+    ...(members ?? []).map((m): [string, string] => [m.id, m.full_name]),
+    ...(otherAttendees ?? []).map((m): [string, string] => [m.id, m.full_name]),
+  ]);
 
   const attendanceCountsByMember = new Map(
     (members ?? []).map((m) => [
@@ -158,6 +192,9 @@ export default async function EngagementPage() {
             const meetingAttendance = attendanceByMeeting.get(meeting.id) ?? [];
             const meetingScreenshots = screenshotsByMeeting.get(meeting.id) ?? [];
             const present = meetingAttendance.filter((a) => a.status === "present" || a.status === "late");
+            // Inherited from a member's previous team — this SM never ran it,
+            // so it's shown for the history/numbers only, not editable here.
+            const isHistorical = team ? meeting.team_id !== team.id : false;
             return (
               <Card key={meeting.id}>
                 <CardHeader>
@@ -166,10 +203,11 @@ export default async function EngagementPage() {
                       {meeting.engagement_type || "Engagement"} — {meeting.meeting_date}
                     </span>
                     <div className="flex items-center gap-2">
+                      {isHistorical && <Badge variant="outline">From a previous team</Badge>}
                       <Badge variant={attendedBadgeVariant(present.length, meetingAttendance.length)}>
                         {present.length}/{meetingAttendance.length} attended
                       </Badge>
-                      {team && (
+                      {team && !isHistorical && (
                         <AddMeetingDialog
                           teamId={team.id}
                           members={members ?? []}
@@ -183,7 +221,7 @@ export default async function EngagementPage() {
                           }
                         />
                       )}
-                      <DeleteMeetingButton meetingId={meeting.id} />
+                      {!isHistorical && <DeleteMeetingButton meetingId={meeting.id} />}
                     </div>
                   </CardTitle>
                 </CardHeader>
