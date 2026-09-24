@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { eventAttendanceFormSchema, ownEventAttendanceFormSchema } from "@/lib/validation/event-attendance";
+import { parseOrThrow } from "@/lib/validation/parse";
 
 // Senior Managers mark whether each of their own Junior Managers is
 // attending a given event — one submit upserts the whole batch. RLS still
 // enforces "own team only"; this is just for a clean error message.
 export async function markEventAttendance(values: unknown) {
   const actor = await requireRole("senior_manager");
-  const parsed = eventAttendanceFormSchema.parse(values);
+  const parsed = parseOrThrow(eventAttendanceFormSchema, values);
 
   const supabase = await createClient();
   const rows = parsed.entries.map((e) => ({
@@ -37,7 +38,7 @@ export async function markEventAttendance(values: unknown) {
 // row keyed by the actor's own id, not a batch over their team.
 export async function markOwnEventAttendance(values: unknown) {
   const actor = await requireRole("senior_manager");
-  const parsed = ownEventAttendanceFormSchema.parse(values);
+  const parsed = parseOrThrow(ownEventAttendanceFormSchema, values);
 
   const supabase = await createClient();
   const { error } = await supabase.from("event_attendance").upsert(
