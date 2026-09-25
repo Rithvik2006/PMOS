@@ -350,10 +350,23 @@ export async function deleteUser(id: string) {
 // disable direction, but requires a reason (recorded on the activity log)
 // since this is meant to be a deliberate, accountable action rather than a
 // quick toggle.
+// The is_active trigger stamps left_at = now(); this overrides it with the
+// date the org manager picked (noon UTC so timezones can't shift the day),
+// on the login and its linked roster row.
+async function applyDepartureDate(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  teamMemberId: string | null,
+  date: string,
+) {
+  await supabase.from("users").update({ left_at: `${date}T12:00:00Z` }).eq("id", userId);
+  if (teamMemberId) await supabase.from("team_members").update({ left_at: date }).eq("id", teamMemberId);
+}
+
 export async function terminateUser(id: string, values: unknown) {
   const actor = await requireOrgManager();
   if (id === actor.id) throw new Error("You can't terminate your own account.");
-  const { reason } = parseOrThrow(terminateUserFormSchema, values);
+  const { reason, effective_date } = parseOrThrow(terminateUserFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("users").select("*").eq("id", id).single();
@@ -367,6 +380,8 @@ export async function terminateUser(id: string, values: unknown) {
     .single();
 
   if (error) throw new Error(error.message);
+
+  await applyDepartureDate(supabase, id, before.team_member_id, effective_date);
 
   await logActivity({
     actor,
@@ -389,7 +404,7 @@ export async function terminateUser(id: string, values: unknown) {
 export async function resignUser(id: string, values: unknown) {
   const actor = await requireOrgManager();
   if (id === actor.id) throw new Error("You can't resign your own account.");
-  const { note } = parseOrThrow(resignUserFormSchema, values);
+  const { note, effective_date } = parseOrThrow(resignUserFormSchema, values);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("users").select("*").eq("id", id).single();
@@ -403,6 +418,8 @@ export async function resignUser(id: string, values: unknown) {
     .single();
 
   if (error) throw new Error(error.message);
+
+  await applyDepartureDate(supabase, id, before.team_member_id, effective_date);
 
   await logActivity({
     actor,
@@ -561,13 +578,18 @@ export async function moveTeamMember(teamMemberId: string, teamId: string) {
   return data;
 }
 
-async function endTeamMembership(teamMemberId: string, action: "archive" | "resign", reason: string | null) {
+async function endTeamMembership(
+  teamMemberId: string,
+  action: "archive" | "resign",
+  reason: string | null,
+  effectiveDate: string,
+) {
   const actor = await requireOrgManager();
   const { supabase, member } = await getLoginlessMember(teamMemberId);
 
   const { data, error } = await supabase
     .from("team_members")
-    .update({ is_active: false, left_at: new Date().toISOString().slice(0, 10) })
+    .update({ is_active: false, left_at: effectiveDate })
     .eq("id", teamMemberId)
     .select()
     .single();
@@ -589,13 +611,13 @@ async function endTeamMembership(teamMemberId: string, action: "archive" | "resi
 }
 
 export async function terminateTeamMember(teamMemberId: string, values: unknown) {
-  const { reason } = parseOrThrow(terminateUserFormSchema, values);
-  return endTeamMembership(teamMemberId, "archive", reason);
+  const { reason, effective_date } = parseOrThrow(terminateUserFormSchema, values);
+  return endTeamMembership(teamMemberId, "archive", reason, effective_date);
 }
 
 export async function resignTeamMember(teamMemberId: string, values: unknown) {
-  const { note } = parseOrThrow(resignUserFormSchema, values);
-  return endTeamMembership(teamMemberId, "resign", note || null);
+  const { note, effective_date } = parseOrThrow(resignUserFormSchema, values);
+  return endTeamMembership(teamMemberId, "resign", note || null, effective_date);
 }
 
 export async function setUserActive(id: string, isActive: boolean) {

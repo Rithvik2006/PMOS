@@ -100,8 +100,16 @@ export const bulkImportRowSchema = z.object({
 
 export type BulkImportRow = z.infer<typeof bulkImportRowSchema>;
 
+// The day they actually left — may be in the past (recorded after the
+// fact), but not in the future. Drives membership growth.
+const effectiveDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date")
+  .refine((d) => d <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), "Date can't be in the future");
+
 export const terminateUserFormSchema = z.object({
   reason: z.string().trim().min(3, "A reason is required").max(500),
+  effective_date: effectiveDateSchema,
 });
 
 export type TerminateUserFormValues = z.infer<typeof terminateUserFormSchema>;
@@ -111,6 +119,7 @@ export type TerminateUserFormValues = z.infer<typeof terminateUserFormSchema>;
 // record something like a last working day if it's useful.
 export const resignUserFormSchema = z.object({
   note: z.string().trim().max(500).optional().or(z.literal("")),
+  effective_date: effectiveDateSchema,
 });
 
 export type ResignUserFormValues = z.infer<typeof resignUserFormSchema>;

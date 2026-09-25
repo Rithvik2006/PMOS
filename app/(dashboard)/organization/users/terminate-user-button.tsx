@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,11 @@ import {
   resignTeamMember,
 } from "@/lib/actions/users";
 
+// Local calendar date as YYYY-MM-DD, the default for "when did they leave".
+function today() {
+  return new Date().toLocaleDateString("en-CA");
+}
+
 // kind "member" targets a roster Junior Manager with no login (id is the
 // team_members id); the default targets a users row.
 export function TerminateUserButton({
@@ -52,7 +58,7 @@ export function TerminateUserButton({
   const router = useRouter();
   const form = useForm<TerminateUserFormValues>({
     resolver: zodResolver(terminateUserFormSchema),
-    defaultValues: { reason: "" },
+    defaultValues: { reason: "", effective_date: today() },
   });
 
   async function onSubmit(values: TerminateUserFormValues) {
@@ -81,6 +87,19 @@ export function TerminateUserButton({
         </p>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="effective_date"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Date terminated</FormLabel>
+                  <FormControl>
+                    <Input type="date" max={today()} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="reason"
@@ -119,7 +138,7 @@ export function ResignUserButton({
   const router = useRouter();
   const form = useForm<ResignUserFormValues>({
     resolver: zodResolver(resignUserFormSchema),
-    defaultValues: { note: "" },
+    defaultValues: { note: "", effective_date: today() },
   });
 
   async function onSubmit(values: ResignUserFormValues) {
@@ -148,6 +167,19 @@ export function ResignUserButton({
         </p>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="effective_date"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Date resigned</FormLabel>
+                  <FormControl>
+                    <Input type="date" max={today()} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="note"
