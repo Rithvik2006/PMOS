@@ -620,6 +620,55 @@ export async function resignTeamMember(teamMemberId: string, values: unknown) {
   return endTeamMembership(teamMemberId, "resign", note || null, effective_date);
 }
 
+// Test / out-of-entity accounts stay usable but are left out of the
+// membership growth chart and breakdown. A Junior Manager's roster row is
+// flagged along with their login so they aren't counted via either side.
+export async function setExcludedFromGrowth(userId: string, excluded: boolean) {
+  const actor = await requireOrgManager();
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("users").select("*").eq("id", userId).single();
+  if (!before) throw new Error("User not found");
+
+  const { data, error } = await supabase
+    .from("users")
+    .update({ exclude_from_growth: excluded })
+    .eq("id", userId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  if (before.team_member_id) {
+    await supabase.from("team_members").update({ exclude_from_growth: excluded }).eq("id", before.team_member_id);
+  }
+
+  await logActivity({ actor, module: "users", recordId: userId, action: "update", previousValue: before, newValue: data });
+
+  revalidatePath("/organization/users");
+  revalidatePath("/dashboard");
+  revalidatePath("/membership-growth");
+  return data;
+}
+
+// Same for a roster Junior Manager who has no login.
+export async function setMemberExcludedFromGrowth(teamMemberId: string, excluded: boolean) {
+  const actor = await requireOrgManager();
+  const { supabase, member } = await getLoginlessMember(teamMemberId);
+  const { data, error } = await supabase
+    .from("team_members")
+    .update({ exclude_from_growth: excluded })
+    .eq("id", teamMemberId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "team_members", recordId: teamMemberId, action: "update", previousValue: member, newValue: data });
+
+  revalidatePath("/organization/users");
+  revalidatePath("/dashboard");
+  revalidatePath("/membership-growth");
+  return data;
+}
+
 export async function setUserActive(id: string, isActive: boolean) {
   const actor = await requireOrgManager();
 

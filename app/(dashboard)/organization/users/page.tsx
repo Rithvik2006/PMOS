@@ -21,6 +21,7 @@ import { MoveUserDialog } from "./move-user-dialog";
 import { ROLE_LABEL } from "@/lib/nav-config";
 import { isOrgManager } from "@/lib/auth/guards";
 import { JmsWithoutLoginTable } from "./jms-without-login-table";
+import { ExcludeFromGrowthButton } from "./exclude-from-growth-button";
 
 export default async function UsersPage() {
   const user = await getCurrentUser();
@@ -85,7 +86,7 @@ export default async function UsersPage() {
     supabase
       .from("team_members")
       .select(
-        "id, full_name, email, team:teams(team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name))",
+        "id, full_name, email, exclude_from_growth, team:teams(team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name))",
       )
       .eq("is_active", true)
       .order("full_name"),
@@ -96,6 +97,7 @@ export default async function UsersPage() {
     .map((tm) => ({
       id: tm.id,
       full_name: tm.full_name,
+      excluded: tm.exclude_from_growth,
       teamLeader: tm.team?.team_leader?.full_name ?? null,
       department: tm.team?.department?.name ?? null,
     }));
@@ -151,6 +153,11 @@ export default async function UsersPage() {
                       <Badge variant={u.is_active ? "default" : "outline"}>
                         {u.is_active ? "Active" : "Disabled"}
                       </Badge>
+                      {u.exclude_from_growth && (
+                        <Badge variant="outline" className="ml-1.5" title="Not counted in membership growth">
+                          Not counted
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className="flex justify-end gap-1">
                       <EditUserDialog
@@ -159,6 +166,7 @@ export default async function UsersPage() {
                         extraDepartmentIds={extraDeptIdsByUser.get(u.id) ?? []}
                       />
                       <SetPasswordDialog userId={u.id} userName={u.full_name} />
+                      <ExcludeFromGrowthButton id={u.id} fullName={u.full_name} excluded={u.exclude_from_growth} />
                       <MoveUserDialog targetUser={u} departments={departments ?? []} teams={teamOptions} />
                       {u.is_active ? (
                         <>

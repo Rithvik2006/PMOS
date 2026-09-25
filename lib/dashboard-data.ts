@@ -245,11 +245,13 @@ async function loadMembershipPeople(
     .from("team_members")
     .select(
       "full_name, joined_at, left_at, is_active, updated_at, team:teams(department:departments!teams_department_id_fkey(name), team_leader:users!teams_team_leader_id_fkey(full_name))",
-    );
+    )
+    .eq("exclude_from_growth", false);
   let userQuery = supabase
     .from("users")
     .select("full_name, role, created_at, left_at, is_active, updated_at, department:departments!users_department_id_fkey(name)")
-    .neq("role", "junior_manager");
+    .neq("role", "junior_manager")
+    .eq("exclude_from_growth", false);
   if (scope) {
     memberQuery = memberQuery.in("team_id", scope.teamIds.length > 0 ? scope.teamIds : [NO_ID]);
     userQuery = userQuery.in("department_id", scope.departmentIds.length > 0 ? scope.departmentIds : [NO_ID]);

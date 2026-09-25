@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CreateJmLoginDialog } from "@/app/(dashboard)/sm/team/team-member-dialogs";
+import { ExcludeFromGrowthButton } from "./exclude-from-growth-button";
 import { MoveMemberDialog } from "./move-member-dialog";
 import { ResignUserButton, TerminateUserButton } from "./terminate-user-button";
 
@@ -25,6 +26,7 @@ const ALL = "__all__";
 type JmWithoutLogin = {
   id: string;
   full_name: string;
+  excluded: boolean;
   teamLeader: string | null;
   department: string | null;
 };
@@ -133,6 +135,7 @@ export function JmsWithoutLoginTable({
                 <TableCell>{jm.department ?? "—"}</TableCell>
                 <TableCell className="flex justify-end gap-1">
                   <CreateJmLoginDialog teamMemberId={jm.id} fullName={jm.full_name} />
+                  <ExcludeFromGrowthButton id={jm.id} fullName={jm.full_name} excluded={jm.excluded} kind="member" />
                   <MoveMemberDialog teamMemberId={jm.id} fullName={jm.full_name} teams={teams} />
                   <ResignUserButton id={jm.id} fullName={jm.full_name} kind="member" />
                   <TerminateUserButton id={jm.id} fullName={jm.full_name} kind="member" />

@@ -4102,6 +4102,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           email: string | null
+          exclude_from_growth: boolean
           full_name: string
           id: string
           is_active: boolean
@@ -4117,6 +4118,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           email?: string | null
+          exclude_from_growth?: boolean
           full_name: string
           id?: string
           is_active?: boolean
@@ -4132,6 +4134,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           email?: string | null
+          exclude_from_growth?: boolean
           full_name?: string
           id?: string
           is_active?: boolean
@@ -4462,6 +4465,7 @@ export type Database = {
           created_by: string | null
           department_id: string | null
           email: string
+          exclude_from_growth: boolean
           full_name: string
           id: string
           is_active: boolean
@@ -4479,6 +4483,7 @@ export type Database = {
           created_by?: string | null
           department_id?: string | null
           email: string
+          exclude_from_growth?: boolean
           full_name: string
           id: string
           is_active?: boolean
@@ -4496,6 +4501,7 @@ export type Database = {
           created_by?: string | null
           department_id?: string | null
           email?: string
+          exclude_from_growth?: boolean
           full_name?: string
           id?: string
           is_active?: boolean
