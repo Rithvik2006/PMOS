@@ -2,17 +2,25 @@
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import Link from "next/link";
 import { TrendingUp } from "lucide-react";
 import type { GrowthPoint } from "@/lib/dashboard-data";
 
-export function MembershipGrowthChart({ points }: { points: GrowthPoint[] }) {
+export function MembershipGrowthChart({ points, detailsHref }: { points: GrowthPoint[]; detailsHref?: string }) {
   const data = points.map((p) => ({ label: p.label, count: p.count }));
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <TrendingUp className="size-4" /> Membership Growth
+        <CardTitle className="flex items-center justify-between gap-2 text-base">
+          <span className="flex items-center gap-2">
+            <TrendingUp className="size-4" /> Membership Growth
+          </span>
+          {detailsHref && (
+            <Link href={detailsHref} prefetch={false} className="text-primary text-xs font-normal hover:underline">
+              See why →
+            </Link>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent>

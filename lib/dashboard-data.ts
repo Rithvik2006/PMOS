@@ -219,18 +219,36 @@ export type GrowthPoint = { period: string; label: string; count: number };
 // historical snapshot table, so joins/leaves are read from joined_at /
 // created_at and left_at (falling back to updated_at for users disabled
 // before left_at existed).
-export async function getMembershipGrowth(
+export type MembershipPerson = {
+  name: string;
+  // "Junior Manager", "Senior Manager / Team Leader", "Vice President", …
+  label: string;
+  // Department (and team leader for Junior Managers) so a name is placeable.
+  detail: string | null;
+  joined: string;
+  left: string | null;
+};
+
+const PERSON_ROLE_LABEL: Record<string, string> = {
+  administrator: "Administrator",
+  lcp: "Local Committee President",
+  vice_president: "Vice President",
+  pm_manager: "PM Manager",
+  senior_manager: "Senior Manager / Team Leader",
+};
+
+async function loadMembershipPeople(
   supabase: SB,
   scope?: { teamIds: string[]; departmentIds: string[] },
-): Promise<GrowthPoint[]> {
-  if (scope && scope.teamIds.length === 0 && scope.departmentIds.length === 0) {
-    return buildEmptyGrowthSeries();
-  }
-
-  let memberQuery = supabase.from("team_members").select("joined_at, left_at, is_active, updated_at");
+): Promise<MembershipPerson[]> {
+  let memberQuery = supabase
+    .from("team_members")
+    .select(
+      "full_name, joined_at, left_at, is_active, updated_at, team:teams(department:departments!teams_department_id_fkey(name), team_leader:users!teams_team_leader_id_fkey(full_name))",
+    );
   let userQuery = supabase
     .from("users")
-    .select("created_at, left_at, is_active, updated_at")
+    .select("full_name, role, created_at, left_at, is_active, updated_at, department:departments!users_department_id_fkey(name)")
     .neq("role", "junior_manager");
   if (scope) {
     memberQuery = memberQuery.in("team_id", scope.teamIds.length > 0 ? scope.teamIds : [NO_ID]);
@@ -238,26 +256,79 @@ export async function getMembershipGrowth(
   }
   const [{ data: members }, { data: users }] = await Promise.all([memberQuery, userQuery]);
 
-  const people: { joined: string; left: string | null }[] = [
+  return [
     ...(members ?? []).map((m) => ({
+      name: m.full_name,
+      label: "Junior Manager",
+      detail: [m.team?.department?.name, m.team?.team_leader?.full_name && `under ${m.team.team_leader.full_name}`]
+        .filter(Boolean)
+        .join(" · ") || null,
       joined: m.joined_at,
       left: m.left_at ?? (m.is_active ? null : m.updated_at),
     })),
     ...(users ?? []).map((u) => ({
+      name: u.full_name,
+      label: PERSON_ROLE_LABEL[u.role] ?? u.role,
+      detail: u.department?.name ?? null,
       joined: u.created_at,
       left: u.left_at ?? (u.is_active ? null : u.updated_at),
     })),
   ];
+}
+
+const activeAt = (p: MembershipPerson, cutoff: string) => p.joined < cutoff && (p.left === null || p.left >= cutoff);
+
+export async function getMembershipGrowth(
+  supabase: SB,
+  scope?: { teamIds: string[]; departmentIds: string[] },
+): Promise<GrowthPoint[]> {
+  if (scope && scope.teamIds.length === 0 && scope.departmentIds.length === 0) {
+    return buildEmptyGrowthSeries();
+  }
+  const people = await loadMembershipPeople(supabase, scope);
 
   let period = shiftPeriod(currentPeriod(), -5);
   const points: GrowthPoint[] = [];
   for (let i = 0; i < 6; i++) {
-    const monthEnd = shiftPeriod(period, 1);
-    const count = people.filter((p) => p.joined < monthEnd && (p.left === null || p.left >= monthEnd)).length;
+    const count = people.filter((p) => activeAt(p, shiftPeriod(period, 1))).length;
     points.push({ period, label: monthShortLabel(period), count });
     period = shiftPeriod(period, 1);
   }
   return points;
+}
+
+export type MonthMovement = {
+  period: string;
+  start: number;
+  end: number;
+  joined: MembershipPerson[];
+  left: MembershipPerson[];
+};
+
+// Month-by-month reconciliation behind the growth chart: who joined, who
+// left, and the headcount at each month's start and end — newest first,
+// from the first month anyone joined up to the current month.
+export async function getMembershipMovements(supabase: SB): Promise<MonthMovement[]> {
+  const people = await loadMembershipPeople(supabase);
+  if (people.length === 0) return [];
+
+  const earliest = people.map((p) => p.joined.slice(0, 7) + "-01").sort()[0];
+  const months: MonthMovement[] = [];
+  let period = earliest;
+  const last = currentPeriod();
+  while (period <= last) {
+    const next = shiftPeriod(period, 1);
+    const inMonth = (d: string | null) => d !== null && d >= period && d < next;
+    months.push({
+      period,
+      start: people.filter((p) => activeAt(p, period)).length,
+      end: people.filter((p) => activeAt(p, next)).length,
+      joined: people.filter((p) => inMonth(p.joined)).sort((a, b) => a.joined.localeCompare(b.joined)),
+      left: people.filter((p) => inMonth(p.left)).sort((a, b) => (a.left ?? "").localeCompare(b.left ?? "")),
+    });
+    period = next;
+  }
+  return months.reverse();
 }
 
 const NO_ID = "00000000-0000-0000-0000-000000000000";

@@ -65,6 +65,7 @@ function orgManagerSections(includeMyTasks: boolean): NavSection[] {
     PERSONAL_DEVELOPMENT_SECTION,
     section("Insights", [
       { label: "Analytics", href: "/analytics" },
+      { label: "Membership Growth", href: "/membership-growth" },
       { label: "Activity Log", href: "/activity-log" },
     ]),
     ACCOUNT_SECTION,
