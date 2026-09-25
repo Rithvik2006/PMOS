@@ -155,6 +155,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Team PDP", href: "/team-pdp" },
           { label: "Performance", href: "/performance" },
           { label: "Engagement", href: "/engagement" },
+          { label: "Team Points", href: "/team-points" },
         ]),
         section("Tasks & Audits", [
           { label: "My Tasks", href: "/my-tasks" },

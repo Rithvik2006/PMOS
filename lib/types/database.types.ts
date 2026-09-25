@@ -4020,6 +4020,83 @@ export type Database = {
           },
         ]
       }
+      sm_point_entries: {
+        Row: {
+          awarded_on: string
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string
+          note: string | null
+          points: number
+          rule_id: string | null
+          team_id: string
+          team_member_id: string
+        }
+        Insert: {
+          awarded_on?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label: string
+          note?: string | null
+          points: number
+          rule_id?: string | null
+          team_id: string
+          team_member_id: string
+        }
+        Update: {
+          awarded_on?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string
+          note?: string | null
+          points?: number
+          rule_id?: string | null
+          team_id?: string
+          team_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sm_point_entries_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sm_point_rules: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          name: string
+          points: number
+          team_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          points: number
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          points?: number
+          team_id?: string
+        }
+        Relationships: []
+      }
       team_members: {
         Row: {
           created_at: string
