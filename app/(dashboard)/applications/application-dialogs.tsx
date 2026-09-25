@@ -187,7 +187,7 @@ export function CreateApplicationDialog() {
       <DialogTrigger render={<Button />}>Create application</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create OC/CC application</DialogTitle>
+          <DialogTitle>Create Internal Role</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">

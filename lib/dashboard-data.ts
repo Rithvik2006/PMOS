@@ -209,30 +209,58 @@ export async function getRecentActivity(
 
 export type GrowthPoint = { period: string; label: string; count: number };
 
-// Cumulative active-JM headcount at the end of each of the last 6 months
-// (by joined_at), scoped to `teamIds` when given (VP) or org-wide when
-// omitted (org managers). There's no historical headcount snapshot table,
-// so this approximates growth from when members joined rather than a
-// point-in-time count that already accounts for departures.
-export async function getMembershipGrowth(supabase: SB, teamIds?: string[]): Promise<GrowthPoint[]> {
-  if (teamIds && teamIds.length === 0) {
+// Total active headcount at the end of each of the last 6 months: every
+// person in the organisation (Senior/Junior Managers, VPs, administrators,
+// LCP, PM managers), not just roster members. Junior Managers are counted
+// once via their team_members row even if they also have a login. Someone
+// counts from the month they joined until the month they left (terminated
+// or resigned), so headcount drops when people leave. Scoped to a VP's
+// teams/departments when given, org-wide when omitted. There's no
+// historical snapshot table, so joins/leaves are read from joined_at /
+// created_at and left_at (falling back to updated_at for users disabled
+// before left_at existed).
+export async function getMembershipGrowth(
+  supabase: SB,
+  scope?: { teamIds: string[]; departmentIds: string[] },
+): Promise<GrowthPoint[]> {
+  if (scope && scope.teamIds.length === 0 && scope.departmentIds.length === 0) {
     return buildEmptyGrowthSeries();
   }
 
-  let query = supabase.from("team_members").select("joined_at, team_id");
-  if (teamIds) query = query.in("team_id", teamIds);
-  const { data: members } = await query;
+  let memberQuery = supabase.from("team_members").select("joined_at, left_at, is_active, updated_at");
+  let userQuery = supabase
+    .from("users")
+    .select("created_at, left_at, is_active, updated_at")
+    .neq("role", "junior_manager");
+  if (scope) {
+    memberQuery = memberQuery.in("team_id", scope.teamIds.length > 0 ? scope.teamIds : [NO_ID]);
+    userQuery = userQuery.in("department_id", scope.departmentIds.length > 0 ? scope.departmentIds : [NO_ID]);
+  }
+  const [{ data: members }, { data: users }] = await Promise.all([memberQuery, userQuery]);
+
+  const people: { joined: string; left: string | null }[] = [
+    ...(members ?? []).map((m) => ({
+      joined: m.joined_at,
+      left: m.left_at ?? (m.is_active ? null : m.updated_at),
+    })),
+    ...(users ?? []).map((u) => ({
+      joined: u.created_at,
+      left: u.left_at ?? (u.is_active ? null : u.updated_at),
+    })),
+  ];
 
   let period = shiftPeriod(currentPeriod(), -5);
   const points: GrowthPoint[] = [];
   for (let i = 0; i < 6; i++) {
     const monthEnd = shiftPeriod(period, 1);
-    const count = (members ?? []).filter((m) => m.joined_at && m.joined_at < monthEnd).length;
+    const count = people.filter((p) => p.joined < monthEnd && (p.left === null || p.left >= monthEnd)).length;
     points.push({ period, label: monthShortLabel(period), count });
     period = shiftPeriod(period, 1);
   }
   return points;
 }
+
+const NO_ID = "00000000-0000-0000-0000-000000000000";
 
 function buildEmptyGrowthSeries(): GrowthPoint[] {
   let period = shiftPeriod(currentPeriod(), -5);

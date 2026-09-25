@@ -50,7 +50,7 @@ function orgManagerSections(includeMyTasks: boolean): NavSection[] {
     section("Team Management", [
       { label: "Team Tracker", href: "/team-tracker" },
       { label: "Audits", href: "/audits" },
-      { label: "OC/CC Applications", href: "/applications" },
+      { label: "Internal Roles", href: "/applications" },
       { label: "SM Profiles", href: "/organization/senior-managers" },
       { label: "JM Profiles", href: "/organization/junior-managers" },
       { label: "Tasks to SM", href: "/tasks-to-sm" },
@@ -94,7 +94,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
         section("Team Management", [
           { label: "Team Tracker", href: "/team-tracker" },
           { label: "Audits", href: "/audits" },
-          { label: "OC/CC Applications", href: "/applications" },
+          { label: "Internal Roles", href: "/applications" },
           { label: "SM Profiles", href: "/organization/senior-managers" },
           { label: "JM Profiles", href: "/organization/junior-managers" },
           { label: "Tasks to SM", href: "/tasks-to-sm" },
@@ -124,7 +124,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
         section("Team Management", [
           { label: "Team Tracker", href: "/team-tracker" },
           { label: "Audits", href: "/audits" },
-          { label: "OC/CC Applications", href: "/applications" },
+          { label: "Internal Roles", href: "/applications" },
           { label: "SM Profiles", href: "/organization/senior-managers" },
           { label: "JM Profiles", href: "/organization/junior-managers" },
           { label: "Tasks to SM", href: "/tasks-to-sm" },
@@ -158,7 +158,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
         section("Tasks & Audits", [
           { label: "My Tasks", href: "/my-tasks" },
           { label: "Audits", href: "/audits" },
-          { label: "OC/CC Applications", href: "/applications" },
+          { label: "Internal Roles", href: "/applications" },
           { label: "PDP Tribes", href: "/pdp-tribes/console" },
           { label: "SM Directory", href: "/directory" },
           { label: "MB Identity", href: "/mb-identity" },
@@ -179,7 +179,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
         ]),
         section("My Team", [{ label: "Team Identity", href: "/team-building" }]),
         section("Applications", [
-          { label: "OC/CC Applications", href: "/applications" },
+          { label: "Internal Roles", href: "/applications" },
           { label: "PDP Tribes", href: "/pdp-tribes" },
         ]),
         ACCOUNT_SECTION,

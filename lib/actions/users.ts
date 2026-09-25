@@ -519,6 +519,85 @@ export async function moveJuniorManagerTeam(id: string, teamId: string) {
   return data;
 }
 
+// Roster members with no login have no users row, so the user-level
+// move/terminate/resign actions can't reach them — these are the org
+// manager's equivalents, acting on the team_members row directly.
+async function getLoginlessMember(teamMemberId: string) {
+  const supabase = await createClient();
+  const { data: member } = await supabase.from("team_members").select("*").eq("id", teamMemberId).single();
+  if (!member) throw new Error("Junior Manager not found");
+  const admin = createAdminClient();
+  const { data: login } = await admin.from("users").select("id").eq("team_member_id", teamMemberId).maybeSingle();
+  if (login) throw new Error("This Junior Manager has a login — manage them from the Users table above.");
+  return { supabase, member };
+}
+
+export async function moveTeamMember(teamMemberId: string, teamId: string) {
+  const actor = await requireOrgManager();
+  const { supabase, member } = await getLoginlessMember(teamMemberId);
+
+  const { data: team } = await supabase.from("teams").select("id").eq("id", teamId).single();
+  if (!team) throw new Error("Team not found");
+
+  const { data, error } = await supabase
+    .from("team_members")
+    .update({ team_id: teamId })
+    .eq("id", teamMemberId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "team_members",
+    recordId: teamMemberId,
+    action: "update",
+    previousValue: member,
+    newValue: data,
+  });
+
+  revalidatePath("/organization/users");
+  revalidatePath("/team-tracker");
+  return data;
+}
+
+async function endTeamMembership(teamMemberId: string, action: "archive" | "resign", reason: string | null) {
+  const actor = await requireOrgManager();
+  const { supabase, member } = await getLoginlessMember(teamMemberId);
+
+  const { data, error } = await supabase
+    .from("team_members")
+    .update({ is_active: false, left_at: new Date().toISOString().slice(0, 10) })
+    .eq("id", teamMemberId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "team_members",
+    recordId: teamMemberId,
+    action,
+    previousValue: member,
+    newValue: data,
+    reason,
+  });
+
+  revalidatePath("/organization/users");
+  revalidatePath("/team-tracker");
+  return data;
+}
+
+export async function terminateTeamMember(teamMemberId: string, values: unknown) {
+  const { reason } = parseOrThrow(terminateUserFormSchema, values);
+  return endTeamMembership(teamMemberId, "archive", reason);
+}
+
+export async function resignTeamMember(teamMemberId: string, values: unknown) {
+  const { note } = parseOrThrow(resignUserFormSchema, values);
+  return endTeamMembership(teamMemberId, "resign", note || null);
+}
+
 export async function setUserActive(id: string, isActive: boolean) {
   const actor = await requireOrgManager();
 

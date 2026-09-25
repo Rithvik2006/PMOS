@@ -186,7 +186,7 @@ export default async function UsersPage() {
               On their Senior Manager&apos;s roster but haven&apos;t been given a login yet
             </p>
           </div>
-          <JmsWithoutLoginTable jms={jmsWithoutLogin} />
+          <JmsWithoutLoginTable jms={jmsWithoutLogin} teams={teamOptions} />
         </CardContent>
       </Card>
     </div>

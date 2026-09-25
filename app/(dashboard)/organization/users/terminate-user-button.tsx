@@ -29,9 +29,25 @@ import {
   resignUserFormSchema,
   type ResignUserFormValues,
 } from "@/lib/validation/user";
-import { terminateUser, resignUser, setUserActive } from "@/lib/actions/users";
+import {
+  terminateUser,
+  resignUser,
+  setUserActive,
+  terminateTeamMember,
+  resignTeamMember,
+} from "@/lib/actions/users";
 
-export function TerminateUserButton({ id, fullName }: { id: string; fullName: string }) {
+// kind "member" targets a roster Junior Manager with no login (id is the
+// team_members id); the default targets a users row.
+export function TerminateUserButton({
+  id,
+  fullName,
+  kind = "user",
+}: {
+  id: string;
+  fullName: string;
+  kind?: "user" | "member";
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const form = useForm<TerminateUserFormValues>({
@@ -41,7 +57,7 @@ export function TerminateUserButton({ id, fullName }: { id: string; fullName: st
 
   async function onSubmit(values: TerminateUserFormValues) {
     try {
-      await terminateUser(id, values);
+      await (kind === "member" ? terminateTeamMember : terminateUser)(id, values);
       toast.success(`${fullName} terminated`);
       setOpen(false);
       form.reset();
@@ -59,7 +75,9 @@ export function TerminateUserButton({ id, fullName }: { id: string; fullName: st
           <DialogTitle>Terminate {fullName}</DialogTitle>
         </DialogHeader>
         <p className="text-muted-foreground text-sm">
-          Their login is disabled immediately. This can be reversed later from the Disabled status.
+          {kind === "member"
+            ? "They're removed from their team's active roster immediately."
+            : "Their login is disabled immediately. This can be reversed later from the Disabled status."}
         </p>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -88,7 +106,15 @@ export function TerminateUserButton({ id, fullName }: { id: string; fullName: st
   );
 }
 
-export function ResignUserButton({ id, fullName }: { id: string; fullName: string }) {
+export function ResignUserButton({
+  id,
+  fullName,
+  kind = "user",
+}: {
+  id: string;
+  fullName: string;
+  kind?: "user" | "member";
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const form = useForm<ResignUserFormValues>({
@@ -98,7 +124,7 @@ export function ResignUserButton({ id, fullName }: { id: string; fullName: strin
 
   async function onSubmit(values: ResignUserFormValues) {
     try {
-      await resignUser(id, values);
+      await (kind === "member" ? resignTeamMember : resignUser)(id, values);
       toast.success(`${fullName} marked as resigned`);
       setOpen(false);
       form.reset();
@@ -116,7 +142,9 @@ export function ResignUserButton({ id, fullName }: { id: string; fullName: strin
           <DialogTitle>Mark {fullName} as resigned</DialogTitle>
         </DialogHeader>
         <p className="text-muted-foreground text-sm">
-          Their login is disabled immediately. This can be reversed later from the Disabled status.
+          {kind === "member"
+            ? "They're removed from their team's active roster immediately."
+            : "Their login is disabled immediately. This can be reversed later from the Disabled status."}
         </p>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">

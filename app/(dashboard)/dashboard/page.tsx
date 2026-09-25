@@ -83,7 +83,7 @@ export default async function DashboardPage({
       getUpcomingEvents(supabase),
       getDepartmentActionItems(supabase, departmentIds),
       getRecentActivity(supabase, { limit: 5 }),
-      getMembershipGrowth(supabase, (teamIds ?? []).map((t) => t.id)),
+      getMembershipGrowth(supabase, { teamIds: (teamIds ?? []).map((t) => t.id), departmentIds }),
     ]);
 
     return (

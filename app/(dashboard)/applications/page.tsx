@@ -29,7 +29,7 @@ export default async function ApplicationsPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">OC/CC Applications</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Internal Roles</h1>
             <p className="text-muted-foreground">Release application forms for Senior and Junior Managers to fill</p>
           </div>
           <CreateApplicationDialog />
@@ -103,7 +103,7 @@ export default async function ApplicationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">OC/CC Applications</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Internal Roles</h1>
         <p className="text-muted-foreground">Application forms released by the org team</p>
       </div>
 

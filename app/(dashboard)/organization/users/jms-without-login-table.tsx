@@ -17,6 +17,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CreateJmLoginDialog } from "@/app/(dashboard)/sm/team/team-member-dialogs";
+import { MoveMemberDialog } from "./move-member-dialog";
+import { ResignUserButton, TerminateUserButton } from "./terminate-user-button";
 
 const ALL = "__all__";
 
@@ -34,7 +36,13 @@ const SORT_LABELS = {
 } as const;
 type SortKey = keyof typeof SORT_LABELS;
 
-export function JmsWithoutLoginTable({ jms }: { jms: JmWithoutLogin[] }) {
+export function JmsWithoutLoginTable({
+  jms,
+  teams,
+}: {
+  jms: JmWithoutLogin[];
+  teams: { id: string; label: string }[];
+}) {
   const [departmentFilter, setDepartmentFilter] = useState(ALL);
   const [teamLeaderFilter, setTeamLeaderFilter] = useState(ALL);
   const [sortBy, setSortBy] = useState<SortKey>("name");
@@ -123,8 +131,11 @@ export function JmsWithoutLoginTable({ jms }: { jms: JmWithoutLogin[] }) {
                 <TableCell className="font-medium">{jm.full_name}</TableCell>
                 <TableCell>{jm.teamLeader ?? "—"}</TableCell>
                 <TableCell>{jm.department ?? "—"}</TableCell>
-                <TableCell className="text-right">
+                <TableCell className="flex justify-end gap-1">
                   <CreateJmLoginDialog teamMemberId={jm.id} fullName={jm.full_name} />
+                  <MoveMemberDialog teamMemberId={jm.id} fullName={jm.full_name} teams={teams} />
+                  <ResignUserButton id={jm.id} fullName={jm.full_name} kind="member" />
+                  <TerminateUserButton id={jm.id} fullName={jm.full_name} kind="member" />
                 </TableCell>
               </TableRow>
             ))}
