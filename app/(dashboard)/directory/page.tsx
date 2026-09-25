@@ -2,14 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DirectoryTable } from "./directory-table";
 
 export default async function DirectoryPage() {
   const user = await getCurrentUser();
@@ -44,31 +37,17 @@ export default async function DirectoryPage() {
           {!sms || sms.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">No Senior Managers found.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Nickname</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Phone</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sms.map((sm) => (
-                  <TableRow key={sm.id}>
-                    <TableCell className="font-medium">
-                      {sm.full_name}
-                      {sm.id === user.id && <span className="text-muted-foreground"> (you)</span>}
-                    </TableCell>
-                    <TableCell>{nicknameByUser.get(sm.id) ?? "—"}</TableCell>
-                    <TableCell>{sm.department?.name ?? "—"}</TableCell>
-                    <TableCell>{sm.email}</TableCell>
-                    <TableCell>{sm.phone ?? "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <DirectoryTable
+              currentUserId={user.id}
+              sms={sms.map((sm) => ({
+                id: sm.id,
+                full_name: sm.full_name,
+                nickname: nicknameByUser.get(sm.id) ?? null,
+                department: sm.department?.name ?? null,
+                email: sm.email,
+                phone: sm.phone,
+              }))}
+            />
           )}
         </CardContent>
       </Card>
