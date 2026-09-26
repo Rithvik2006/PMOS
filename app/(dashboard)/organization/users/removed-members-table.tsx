@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { reactivateTeamMember } from "@/lib/actions/users";
+import { reactivateTeamMember, setUserActive } from "@/lib/actions/users";
 import { DeleteUserButton } from "./delete-user-button";
 import { ExcludeFromGrowthButton } from "./exclude-from-growth-button";
 import { ResignUserButton, TerminateUserButton } from "./terminate-user-button";
@@ -19,11 +19,14 @@ type RemovedMember = {
   leftAt: string | null;
   excluded: boolean;
   // "none": no login. "active": login still works (their SM took them off
-  // the roster). "disabled": login disabled, managed from the Users table.
+  // the roster). "disabled": their login is disabled too.
   login: "none" | "active" | "disabled";
+  loginUserId: string | null;
 };
 
-function ReactivateButton({ id, fullName }: { id: string; fullName: string }) {
+// A disabled login is re-enabled (which also puts the roster row back);
+// otherwise just the roster row is reactivated.
+function ReactivateButton({ id, userId, fullName }: { id: string; userId: string | null; fullName: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
@@ -34,7 +37,8 @@ function ReactivateButton({ id, fullName }: { id: string; fullName: string }) {
       onClick={async () => {
         setBusy(true);
         try {
-          await reactivateTeamMember(id);
+          if (userId) await setUserActive(userId, true);
+          else await reactivateTeamMember(id);
           toast.success(`${fullName} reactivated`);
           router.refresh();
         } catch (e) {
@@ -84,19 +88,28 @@ export function RemovedMembersTable({ members }: { members: RemovedMember[] }) {
             <TableCell>{m.department ?? "—"}</TableCell>
             <TableCell className="text-muted-foreground">{m.leftAt ?? "—"}</TableCell>
             <TableCell className="flex justify-end gap-1">
-              {m.login === "disabled" ? (
-                <span className="text-muted-foreground text-xs">Login disabled. Restore from the Users table.</span>
-              ) : (
-                <ReactivateButton id={m.id} fullName={m.full_name} />
-              )}
-              {m.login === "none" && (
-                <>
-                  <ExcludeFromGrowthButton id={m.id} fullName={m.full_name} excluded={m.excluded} kind="member" />
-                  <ResignUserButton id={m.id} fullName={m.full_name} kind="member" />
-                  <TerminateUserButton id={m.id} fullName={m.full_name} kind="member" />
-                  <DeleteUserButton id={m.id} fullName={m.full_name} kind="member" />
-                </>
-              )}
+              <ReactivateButton
+                id={m.id}
+                userId={m.login === "disabled" ? m.loginUserId : null}
+                fullName={m.full_name}
+              />
+              <ExcludeFromGrowthButton
+                id={m.loginUserId ?? m.id}
+                fullName={m.full_name}
+                excluded={m.excluded}
+                kind={m.loginUserId ? "user" : "member"}
+              />
+              <ResignUserButton
+                id={m.loginUserId ?? m.id}
+                fullName={m.full_name}
+                kind={m.loginUserId ? "user" : "member"}
+              />
+              <TerminateUserButton
+                id={m.loginUserId ?? m.id}
+                fullName={m.full_name}
+                kind={m.loginUserId ? "user" : "member"}
+              />
+              <DeleteUserButton id={m.id} fullName={m.full_name} kind="member" />
             </TableCell>
           </TableRow>
         ))}

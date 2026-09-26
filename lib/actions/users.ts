@@ -615,11 +615,21 @@ async function endTeamMembership(
 // role because org managers have no direct DELETE on team_members.
 export async function deleteTeamMember(teamMemberId: string) {
   const actor = await requireOrgManager();
-  const { member } = await getLoginlessMember(teamMemberId);
+  const supabase = await createClient();
+  const { data: member } = await supabase.from("team_members").select("*").eq("id", teamMemberId).single();
+  if (!member) throw new Error("Junior Manager not found");
 
+  // A removed Junior Manager may still have a login; delete that too so no
+  // orphaned account is left able to sign in.
   const admin = createAdminClient();
+  const { data: login } = await admin.from("users").select("id").eq("team_member_id", teamMemberId).maybeSingle();
+
   const { error } = await admin.from("team_members").delete().eq("id", teamMemberId);
   if (error) throw new Error(error.message);
+  if (login) {
+    await admin.from("users").delete().eq("id", login.id);
+    await admin.auth.admin.deleteUser(login.id);
+  }
 
   await logActivity({ actor, module: "team_members", recordId: teamMemberId, action: "delete", previousValue: member });
 

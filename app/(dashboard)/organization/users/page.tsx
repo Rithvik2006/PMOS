@@ -115,9 +115,9 @@ export default async function UsersPage() {
   const removedIds = (removedRows ?? []).map((r) => r.id);
   const { data: removedLogins } =
     removedIds.length > 0
-      ? await supabase.from("users").select("team_member_id, is_active").in("team_member_id", removedIds)
-      : { data: [] as { team_member_id: string | null; is_active: boolean }[] };
-  const loginState = new Map((removedLogins ?? []).map((l) => [l.team_member_id, l.is_active]));
+      ? await supabase.from("users").select("id, team_member_id, is_active").in("team_member_id", removedIds)
+      : { data: [] as { id: string; team_member_id: string | null; is_active: boolean }[] };
+  const loginByMember = new Map((removedLogins ?? []).map((l) => [l.team_member_id, l]));
   const removedMembers = (removedRows ?? []).map((r) => ({
     id: r.id,
     full_name: r.full_name,
@@ -125,10 +125,11 @@ export default async function UsersPage() {
     department: r.team?.department?.name ?? null,
     leftAt: r.left_at,
     excluded: r.exclude_from_growth,
-    login: (loginState.has(r.id) ? (loginState.get(r.id) ? "active" : "disabled") : "none") as
+    login: (loginByMember.has(r.id) ? (loginByMember.get(r.id)?.is_active ? "active" : "disabled") : "none") as
       | "none"
       | "active"
       | "disabled",
+    loginUserId: loginByMember.get(r.id)?.id ?? null,
   }));
 
   return (
