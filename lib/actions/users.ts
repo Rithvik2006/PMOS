@@ -628,6 +628,47 @@ export async function deleteTeamMember(teamMemberId: string) {
   revalidatePath("/dashboard");
 }
 
+// Brings a removed roster Junior Manager back onto their team. Works for
+// loginless members and for members whose login is still active (an SM
+// removed them from the roster); a disabled login is restored from the
+// Users table, which also reactivates the roster row.
+export async function reactivateTeamMember(teamMemberId: string) {
+  const actor = await requireOrgManager();
+  const supabase = await createClient();
+  const { data: member } = await supabase.from("team_members").select("*").eq("id", teamMemberId).single();
+  if (!member) throw new Error("Junior Manager not found");
+
+  const admin = createAdminClient();
+  const { data: login } = await admin
+    .from("users")
+    .select("id, is_active")
+    .eq("team_member_id", teamMemberId)
+    .maybeSingle();
+  if (login && !login.is_active) throw new Error("Their login is disabled. Use Restore in the Users table above.");
+
+  const { data, error } = await supabase
+    .from("team_members")
+    .update({ is_active: true, left_at: null })
+    .eq("id", teamMemberId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "team_members",
+    recordId: teamMemberId,
+    action: "restore",
+    previousValue: member,
+    newValue: data,
+  });
+
+  revalidatePath("/organization/users");
+  revalidatePath("/team-tracker");
+  revalidatePath("/dashboard");
+  return data;
+}
+
 export async function terminateTeamMember(teamMemberId: string, values: unknown) {
   const { reason, effective_date } = parseOrThrow(terminateUserFormSchema, values);
   return endTeamMembership(teamMemberId, "archive", reason, effective_date);

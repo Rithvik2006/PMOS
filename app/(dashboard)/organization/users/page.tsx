@@ -20,6 +20,7 @@ import { TerminateUserButton, ResignUserButton, RestoreUserButton } from "./term
 import { MoveUserDialog } from "./move-user-dialog";
 import { ROLE_LABEL } from "@/lib/nav-config";
 import { isOrgManager } from "@/lib/auth/guards";
+import { RemovedMembersTable } from "./removed-members-table";
 import { JmsWithoutLoginTable } from "./jms-without-login-table";
 import { ExcludeFromGrowthButton } from "./exclude-from-growth-button";
 
@@ -101,6 +102,34 @@ export default async function UsersPage() {
       teamLeader: tm.team?.team_leader?.full_name ?? null,
       department: tm.team?.department?.name ?? null,
     }));
+
+  // Roster Junior Managers taken off a team (by their Senior Manager, or by
+  // resign/terminate) so an org manager can reactivate, flag or delete them.
+  const { data: removedRows } = await supabase
+    .from("team_members")
+    .select(
+      "id, full_name, left_at, exclude_from_growth, team:teams(team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name))",
+    )
+    .eq("is_active", false)
+    .order("left_at", { ascending: false, nullsFirst: false });
+  const removedIds = (removedRows ?? []).map((r) => r.id);
+  const { data: removedLogins } =
+    removedIds.length > 0
+      ? await supabase.from("users").select("team_member_id, is_active").in("team_member_id", removedIds)
+      : { data: [] as { team_member_id: string | null; is_active: boolean }[] };
+  const loginState = new Map((removedLogins ?? []).map((l) => [l.team_member_id, l.is_active]));
+  const removedMembers = (removedRows ?? []).map((r) => ({
+    id: r.id,
+    full_name: r.full_name,
+    teamLeader: r.team?.team_leader?.full_name ?? null,
+    department: r.team?.department?.name ?? null,
+    leftAt: r.left_at,
+    excluded: r.exclude_from_growth,
+    login: (loginState.has(r.id) ? (loginState.get(r.id) ? "active" : "disabled") : "none") as
+      | "none"
+      | "active"
+      | "disabled",
+  }));
 
   return (
     <div className="space-y-6">
@@ -195,6 +224,18 @@ export default async function UsersPage() {
             </p>
           </div>
           <JmsWithoutLoginTable jms={jmsWithoutLogin} teams={teamOptions} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0">
+          <div className="p-4 pb-0">
+            <h2 className="text-lg font-medium">Removed Junior Managers</h2>
+            <p className="text-muted-foreground text-sm">
+              Taken off a team roster (disabled by their Senior Manager, resigned or terminated)
+            </p>
+          </div>
+          <RemovedMembersTable members={removedMembers} />
         </CardContent>
       </Card>
     </div>
