@@ -19,6 +19,7 @@ import {
 import { CreateJmLoginDialog } from "@/app/(dashboard)/sm/team/team-member-dialogs";
 import { ExcludeFromGrowthButton } from "./exclude-from-growth-button";
 import { MoveMemberDialog } from "./move-member-dialog";
+import { DeleteUserButton } from "./delete-user-button";
 import { ResignUserButton, TerminateUserButton } from "./terminate-user-button";
 
 const ALL = "__all__";
@@ -139,6 +140,7 @@ export function JmsWithoutLoginTable({
                   <MoveMemberDialog teamMemberId={jm.id} fullName={jm.full_name} teams={teams} />
                   <ResignUserButton id={jm.id} fullName={jm.full_name} kind="member" />
                   <TerminateUserButton id={jm.id} fullName={jm.full_name} kind="member" />
+                  <DeleteUserButton id={jm.id} fullName={jm.full_name} kind="member" />
                 </TableCell>
               </TableRow>
             ))}

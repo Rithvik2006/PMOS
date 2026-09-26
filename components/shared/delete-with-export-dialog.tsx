@@ -28,7 +28,7 @@ export function DeleteWithExportDialog({
   onConfirmDelete,
   triggerLabel = "Delete",
 }: {
-  entityType: "users" | "departments";
+  entityType: "users" | "departments" | "team_members";
   id: string;
   label: string;
   onConfirmDelete: () => Promise<void>;

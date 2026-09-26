@@ -610,6 +610,24 @@ async function endTeamMembership(
   return data;
 }
 
+// Permanently removes a roster Junior Manager with no login, along with
+// everything tied to them (the same cascade a user delete does). Service
+// role because org managers have no direct DELETE on team_members.
+export async function deleteTeamMember(teamMemberId: string) {
+  const actor = await requireOrgManager();
+  const { member } = await getLoginlessMember(teamMemberId);
+
+  const admin = createAdminClient();
+  const { error } = await admin.from("team_members").delete().eq("id", teamMemberId);
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "team_members", recordId: teamMemberId, action: "delete", previousValue: member });
+
+  revalidatePath("/organization/users");
+  revalidatePath("/team-tracker");
+  revalidatePath("/dashboard");
+}
+
 export async function terminateTeamMember(teamMemberId: string, values: unknown) {
   const { reason, effective_date } = parseOrThrow(terminateUserFormSchema, values);
   return endTeamMembership(teamMemberId, "archive", reason, effective_date);

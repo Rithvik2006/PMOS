@@ -8,7 +8,7 @@ import { requireOrgManager } from "@/lib/auth/guards";
 // schema's ON DELETE CASCADE chain from that row — so the UI can offer a
 // CSV export before the user confirms an irreversible delete.
 export async function getCascadeExportData(
-  table: "users" | "departments",
+  table: "users" | "departments" | "team_members",
   id: string,
 ): Promise<Record<string, Record<string, unknown>[]>> {
   await requireOrgManager();
