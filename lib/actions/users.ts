@@ -358,9 +358,15 @@ async function applyDepartureDate(
   userId: string,
   teamMemberId: string | null,
   date: string,
+  separationType: "resigned" | "terminated",
 ) {
-  await supabase.from("users").update({ left_at: `${date}T12:00:00Z` }).eq("id", userId);
-  if (teamMemberId) await supabase.from("team_members").update({ left_at: date }).eq("id", teamMemberId);
+  await supabase
+    .from("users")
+    .update({ left_at: `${date}T12:00:00Z`, separation_type: separationType })
+    .eq("id", userId);
+  if (teamMemberId) {
+    await supabase.from("team_members").update({ left_at: date, separation_type: separationType }).eq("id", teamMemberId);
+  }
 }
 
 export async function terminateUser(id: string, values: unknown) {
@@ -381,7 +387,7 @@ export async function terminateUser(id: string, values: unknown) {
 
   if (error) throw new Error(error.message);
 
-  await applyDepartureDate(supabase, id, before.team_member_id, effective_date);
+  await applyDepartureDate(supabase, id, before.team_member_id, effective_date, "terminated");
 
   await logActivity({
     actor,
@@ -419,7 +425,7 @@ export async function resignUser(id: string, values: unknown) {
 
   if (error) throw new Error(error.message);
 
-  await applyDepartureDate(supabase, id, before.team_member_id, effective_date);
+  await applyDepartureDate(supabase, id, before.team_member_id, effective_date, "resigned");
 
   await logActivity({
     actor,
@@ -589,7 +595,11 @@ async function endTeamMembership(
 
   const { data, error } = await supabase
     .from("team_members")
-    .update({ is_active: false, left_at: effectiveDate })
+    .update({
+      is_active: false,
+      left_at: effectiveDate,
+      separation_type: action === "archive" ? "terminated" : "resigned",
+    })
     .eq("id", teamMemberId)
     .select()
     .single();
@@ -658,7 +668,7 @@ export async function reactivateTeamMember(teamMemberId: string) {
 
   const { data, error } = await supabase
     .from("team_members")
-    .update({ is_active: true, left_at: null })
+    .update({ is_active: true, left_at: null, separation_type: null })
     .eq("id", teamMemberId)
     .select()
     .single();
@@ -746,7 +756,7 @@ export async function setUserActive(id: string, isActive: boolean) {
 
   const { data, error } = await supabase
     .from("users")
-    .update({ is_active: isActive })
+    .update(isActive ? { is_active: true, separation_type: null } : { is_active: false })
     .eq("id", id)
     .select()
     .single();

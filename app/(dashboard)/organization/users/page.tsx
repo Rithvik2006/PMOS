@@ -108,7 +108,7 @@ export default async function UsersPage() {
   const { data: removedRows } = await supabase
     .from("team_members")
     .select(
-      "id, full_name, left_at, exclude_from_growth, team:teams(team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name))",
+      "id, full_name, left_at, exclude_from_growth, separation_type, team:teams(team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name))",
     )
     .eq("is_active", false)
     .order("left_at", { ascending: false, nullsFirst: false });
@@ -125,6 +125,7 @@ export default async function UsersPage() {
     department: r.team?.department?.name ?? null,
     leftAt: r.left_at,
     excluded: r.exclude_from_growth,
+    separationType: r.separation_type,
     login: (loginByMember.has(r.id) ? (loginByMember.get(r.id)?.is_active ? "active" : "disabled") : "none") as
       | "none"
       | "active"
@@ -183,6 +184,11 @@ export default async function UsersPage() {
                       <Badge variant={u.is_active ? "default" : "outline"}>
                         {u.is_active ? "Active" : "Disabled"}
                       </Badge>
+                      {!u.is_active && u.separation_type && (
+                        <Badge variant="destructive" className="ml-1.5">
+                          {u.separation_type === "terminated" ? "Terminated" : "Resigned"}
+                        </Badge>
+                      )}
                       {u.exclude_from_growth && (
                         <Badge variant="outline" className="ml-1.5" title="Not counted in membership growth">
                           Not counted

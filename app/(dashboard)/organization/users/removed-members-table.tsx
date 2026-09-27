@@ -22,6 +22,7 @@ type RemovedMember = {
   // the roster). "disabled": their login is disabled too.
   login: "none" | "active" | "disabled";
   loginUserId: string | null;
+  separationType: "resigned" | "terminated" | null;
 };
 
 // A disabled login is re-enabled (which also puts the roster row back);
@@ -76,6 +77,11 @@ export function RemovedMembersTable({ members }: { members: RemovedMember[] }) {
               {m.excluded && (
                 <Badge variant="outline" className="ml-1.5">
                   Not counted
+                </Badge>
+              )}
+              {m.separationType && (
+                <Badge variant="destructive" className="ml-1.5">
+                  {m.separationType === "terminated" ? "Terminated" : "Resigned"}
                 </Badge>
               )}
               {m.login !== "none" && (

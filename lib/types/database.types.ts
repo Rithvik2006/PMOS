@@ -4113,6 +4113,7 @@ export type Database = {
           team_id: string
           updated_at: string
           updated_by: string | null
+          separation_type: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Insert: {
           created_at?: string
@@ -4129,6 +4130,7 @@ export type Database = {
           team_id: string
           updated_at?: string
           updated_by?: string | null
+          separation_type?: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Update: {
           created_at?: string
@@ -4145,6 +4147,7 @@ export type Database = {
           team_id?: string
           updated_at?: string
           updated_by?: string | null
+          separation_type?: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Relationships: [
           {
@@ -4476,6 +4479,7 @@ export type Database = {
           team_member_id: string | null
           updated_at: string
           updated_by: string | null
+          separation_type: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Insert: {
           avatar_url?: string | null
@@ -4494,6 +4498,7 @@ export type Database = {
           team_member_id?: string | null
           updated_at?: string
           updated_by?: string | null
+          separation_type?: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Update: {
           avatar_url?: string | null
@@ -4512,6 +4517,7 @@ export type Database = {
           team_member_id?: string | null
           updated_at?: string
           updated_by?: string | null
+          separation_type?: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Relationships: [
           {
@@ -4663,6 +4669,7 @@ export type Database = {
       pdp_status_enum: "not_started" | "ongoing" | "completed" | "on_hold"
       peer_question_type_enum: "short_text" | "textarea" | "choice"
       reward_entry_status_enum: "pending" | "approved" | "rejected"
+      separation_type_enum: "resigned" | "terminated"
       user_role:
         | "administrator"
         | "lcp"
@@ -4849,6 +4856,7 @@ export const Constants = {
       pdp_status_enum: ["not_started", "ongoing", "completed", "on_hold"],
       peer_question_type_enum: ["short_text", "textarea", "choice"],
       reward_entry_status_enum: ["pending", "approved", "rejected"],
+      separation_type_enum: ["resigned", "terminated"],
       user_role: [
         "administrator",
         "lcp",
