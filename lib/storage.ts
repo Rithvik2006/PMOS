@@ -34,6 +34,45 @@ function extOf(file: File) {
   return file.name.includes(".") ? file.name.split(".").pop() : "bin";
 }
 
+// iPhones (with Settings > Camera > Formats set to "High Efficiency", the
+// default) hand the browser a HEIC file even when it's named/typed as a
+// .jpg — `file.name`/`file.type` both lie. Only Safari can decode HEIC in
+// an <img>, so every other browser silently fails to render it, which
+// looked like "the upload didn't work" (it did — the file just can't be
+// displayed). Sniffed from the real bytes since name/type aren't trustworthy;
+// converted client-side (no server round trip) before it ever reaches R2.
+const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1"]);
+
+async function isHeic(file: File): Promise<boolean> {
+  const header = await file.slice(0, 12).arrayBuffer();
+  const bytes = new Uint8Array(header);
+  if (bytes.length < 12) return false;
+  const boxType = String.fromCharCode(...bytes.slice(4, 8));
+  if (boxType !== "ftyp") return false;
+  const brand = String.fromCharCode(...bytes.slice(8, 12));
+  return HEIC_BRANDS.has(brand);
+}
+
+async function convertHeicToJpeg(file: File): Promise<File> {
+  const heic2any = (await import("heic2any")).default;
+  const result = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
+  const blob = Array.isArray(result) ? result[0] : result;
+  const newName = file.name.replace(/\.\w+$/, "") + ".jpg";
+  return new File([blob], newName, { type: "image/jpeg" });
+}
+
+// Called at the top of every uploadXFile() below so every upload surface
+// gets this for free — a no-op for the vast majority of files that aren't
+// HEIC (the signature check is a few bytes, not a full read).
+async function prepareFileForUpload(file: File): Promise<File> {
+  try {
+    if (await isHeic(file)) return await convertHeicToJpeg(file);
+  } catch (e) {
+    console.error("HEIC conversion failed, uploading original file:", e);
+  }
+  return file;
+}
+
 async function putDirect(url: string, file: File) {
   const res = await fetch(url, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
   if (!res.ok) throw new Error(`Upload failed (${res.status})`);
@@ -44,6 +83,7 @@ async function putDirect(url: string, file: File) {
 // internally, so every call site and DB column keeps working unchanged.
 
 export async function uploadEngagementFile(teamId: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${teamId}/${crypto.randomUUID()}.${extOf(file)}`;
   const { url } = await getEngagementUploadUrl(teamId, key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -61,6 +101,7 @@ export async function removeEngagementFile(path: string) {
 }
 
 export async function uploadAvatarFile(userId: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${userId}/${crypto.randomUUID()}.${extOf(file)}`;
   const { url, publicUrl } = await getAvatarUploadUrl(userId, key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -68,6 +109,7 @@ export async function uploadAvatarFile(userId: string, file: File): Promise<stri
 }
 
 export async function uploadTeamPhotoFile(teamId: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${teamId}/${crypto.randomUUID()}.${extOf(file)}`;
   const { url, publicUrl } = await getTeamPhotoUploadUrl(teamId, key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -75,6 +117,7 @@ export async function uploadTeamPhotoFile(teamId: string, file: File): Promise<s
 }
 
 export async function uploadRewardPhotoFile(pathAnchor: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${pathAnchor}/${crypto.randomUUID()}.${extOf(file)}`;
   const { url, publicUrl } = await getRewardPhotoUploadUrl(pathAnchor, key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -105,6 +148,7 @@ export async function removeTeamPhotoFile(previousUrl: string) {
 }
 
 export async function uploadMbPictureFile(file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `mb/${crypto.randomUUID()}.${extOf(file)}`;
   const { url, publicUrl } = await getMbPictureUploadUrl(key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -118,6 +162,7 @@ export async function removeMbPictureFile(previousUrl: string) {
 }
 
 export async function uploadNewsletterThumbnailFile(file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${crypto.randomUUID()}.${extOf(file)}`;
   const { url, publicUrl } = await getNewsletterThumbnailUploadUrl(key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -131,6 +176,7 @@ export async function removeNewsletterThumbnailFile(previousUrl: string) {
 }
 
 export async function uploadNewsletterPdfFile(file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${crypto.randomUUID()}.${extOf(file)}`;
   const { url, publicUrl } = await getNewsletterPdfUploadUrl(key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -149,6 +195,7 @@ export async function uploadAuditFile(
   userId: string,
   file: File,
 ): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${cycleId}/${userId}/${questionId}/${crypto.randomUUID()}.${extOf(file)}`;
   const { url } = await getAuditUploadUrl(userId, key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -156,6 +203,7 @@ export async function uploadAuditFile(
 }
 
 export async function uploadAuditResourceFile(cycleId: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${cycleId}/resources/${crypto.randomUUID()}.${extOf(file)}`;
   const { url } = await getAuditResourceUploadUrl(key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -178,6 +226,7 @@ export async function uploadApplicationFile(
   userId: string,
   file: File,
 ): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${applicationId}/${userId}/${questionId}/${crypto.randomUUID()}.${extOf(file)}`;
   const { url } = await getApplicationUploadUrl(userId, key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -185,6 +234,7 @@ export async function uploadApplicationFile(
 }
 
 export async function uploadApplicationResourceFile(applicationId: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${applicationId}/resources/${crypto.randomUUID()}.${extOf(file)}`;
   const { url } = await getApplicationResourceUploadUrl(key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -202,6 +252,7 @@ export async function removeApplicationFile(path: string) {
 }
 
 export async function uploadPdpResourceFile(subcategoryId: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${subcategoryId}/${crypto.randomUUID()}.${extOf(file)}`;
   const { url } = await getPdpResourceUploadUrl(subcategoryId, key, file.type || "application/octet-stream");
   await putDirect(url, file);
@@ -219,6 +270,7 @@ export async function removePdpResourceFile(subcategoryId: string, path: string)
 }
 
 export async function uploadPdpCertificateTemplateFile(file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
   const key = `${crypto.randomUUID()}.${extOf(file)}`;
   const { url, publicUrl } = await getPdpCertificateTemplateUploadUrl(key, file.type || "application/octet-stream");
   await putDirect(url, file);
