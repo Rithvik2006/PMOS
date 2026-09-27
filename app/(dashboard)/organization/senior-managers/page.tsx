@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Tables } from "@/lib/types/database.types";
+import { ProfilePictureCell } from "@/components/shared/profile-picture-cell";
 
 export default async function SeniorManagerProfilesPage() {
   const user = await getCurrentUser();
@@ -19,10 +20,11 @@ export default async function SeniorManagerProfilesPage() {
   if (user.role === "senior_manager") redirect("/dashboard");
 
   const supabase = await createClient();
+  const canSeePfp = isOrgManager(user);
 
   const usersQuery = supabase
     .from("users")
-    .select("id, full_name, email, phone, department:departments!users_department_id_fkey(name)")
+    .select("id, full_name, email, phone, avatar_url, department:departments!users_department_id_fkey(name)")
     .eq("role", "senior_manager")
     .eq("is_active", true)
     .order("full_name");
@@ -56,6 +58,7 @@ export default async function SeniorManagerProfilesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
+                    {canSeePfp && <TableHead>Profile Picture</TableHead>}
                     <TableHead>Nickname</TableHead>
                     <TableHead>Department</TableHead>
                     <TableHead>Email</TableHead>
@@ -81,6 +84,11 @@ export default async function SeniorManagerProfilesPage() {
                     return (
                       <TableRow key={sm.id}>
                         <TableCell className="font-medium whitespace-nowrap">{sm.full_name}</TableCell>
+                        {canSeePfp && (
+                          <TableCell>
+                            <ProfilePictureCell fullName={sm.full_name} avatarUrl={sm.avatar_url} />
+                          </TableCell>
+                        )}
                         <TableCell className="whitespace-nowrap">{d?.nickname ?? "—"}</TableCell>
                         <TableCell className="whitespace-nowrap">{sm.department?.name ?? "—"}</TableCell>
                         <TableCell className="whitespace-nowrap">{sm.email}</TableCell>

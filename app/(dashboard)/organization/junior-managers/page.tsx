@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Tables } from "@/lib/types/database.types";
+import { ProfilePictureCell } from "@/components/shared/profile-picture-cell";
 
 // A Junior Manager only shows up here once their Senior Manager has given
 // them a login (createJuniorManagerLogin) — only then do they have a
@@ -24,11 +25,12 @@ export default async function JuniorManagerProfilesPage() {
   if (user.role === "senior_manager") redirect("/dashboard");
 
   const supabase = await createClient();
+  const canSeePfp = isOrgManager(user);
 
   const usersQuery = supabase
     .from("users")
     .select(
-      "id, full_name, email, phone, team_member_id, department:departments!users_department_id_fkey(name)",
+      "id, full_name, email, phone, avatar_url, team_member_id, department:departments!users_department_id_fkey(name)",
     )
     .eq("role", "junior_manager")
     .eq("is_active", true)
@@ -72,6 +74,7 @@ export default async function JuniorManagerProfilesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
+                    {canSeePfp && <TableHead>Profile Picture</TableHead>}
                     <TableHead>Nickname</TableHead>
                     <TableHead>Team Leader</TableHead>
                     <TableHead>Department</TableHead>
@@ -98,6 +101,11 @@ export default async function JuniorManagerProfilesPage() {
                     return (
                       <TableRow key={jm.id}>
                         <TableCell className="font-medium whitespace-nowrap">{jm.full_name}</TableCell>
+                        {canSeePfp && (
+                          <TableCell>
+                            <ProfilePictureCell fullName={jm.full_name} avatarUrl={jm.avatar_url} />
+                          </TableCell>
+                        )}
                         <TableCell className="whitespace-nowrap">{d?.nickname ?? "—"}</TableCell>
                         <TableCell className="whitespace-nowrap">
                           {(jm.team_member_id && teamLeaderByTeamMember.get(jm.team_member_id)) ?? "—"}
