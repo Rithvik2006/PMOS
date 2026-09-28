@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,16 +20,51 @@ import {
   WeeklyTaskCheckbox,
   RemoveWeeklyTaskButton,
 } from "./performance-dialogs";
-import { currentPeriod, formatPeriod } from "@/lib/period";
+import { currentPeriod, formatPeriod, shiftPeriod } from "@/lib/period";
 import { weeksInMonth, formatWeekLabel } from "@/lib/week";
 import type { Tables } from "@/lib/types/database.types";
 
-export default async function PerformancePage() {
+// Prev/Today/Next controls so past months stay reachable instead of the
+// page always showing the current month — matches the pattern used on
+// /team-tracker/[teamId].
+function PeriodNav({ period }: { period: string }) {
+  const isCurrentPeriod = period === currentPeriod();
+  return (
+    <div className="flex items-center gap-1">
+      <Link
+        href={`/performance?period=${shiftPeriod(period, -1)}`}
+        className="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md"
+        aria-label="Previous month"
+      >
+        <ChevronLeft className="size-4" />
+      </Link>
+      {!isCurrentPeriod && (
+        <Link href="/performance" className="text-primary text-xs hover:underline">
+          Today
+        </Link>
+      )}
+      <Link
+        href={`/performance?period=${shiftPeriod(period, 1)}`}
+        className="hover:bg-accent inline-flex size-7 items-center justify-center rounded-md"
+        aria-label="Next month"
+      >
+        <ChevronRight className="size-4" />
+      </Link>
+    </div>
+  );
+}
+
+export default async function PerformancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "senior_manager") redirect("/team-tracker");
 
-  const period = currentPeriod();
+  const { period: periodParam } = await searchParams;
+  const period = /^\d{4}-\d{2}-01$/.test(periodParam ?? "") ? periodParam! : currentPeriod();
   const weeks = weeksInMonth(period);
   const supabase = await createClient();
 
@@ -88,7 +125,10 @@ export default async function PerformancePage() {
           <h1 className="text-2xl font-semibold tracking-tight">Performance</h1>
           <p className="text-muted-foreground">{formatPeriod(period)}</p>
         </div>
-        <AddCustomParameterDialog />
+        <div className="flex items-center gap-2">
+          <PeriodNav period={period} />
+          <AddCustomParameterDialog />
+        </div>
       </div>
 
       {!members || members.length === 0 ? (
