@@ -3,9 +3,44 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { isOrgManager } from "@/lib/auth/guards";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getMembershipMovements, type MembershipPerson } from "@/lib/dashboard-data";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getMembershipMovements, type DepartmentCount, type MembershipPerson } from "@/lib/dashboard-data";
 import { formatPeriod } from "@/lib/period";
 import { BackLink } from "@/components/shared/back-link";
+
+function DepartmentBreakdown({ departments }: { departments: DepartmentCount[] }) {
+  if (departments.length === 0) return null;
+  return (
+    <details className="rounded-md border">
+      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">By department</summary>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Department</TableHead>
+            <TableHead>At Start</TableHead>
+            <TableHead>At End</TableHead>
+            <TableHead>Change</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {departments.map((d) => {
+            const delta = d.end - d.start;
+            return (
+              <TableRow key={d.name}>
+                <TableCell className="font-medium">{d.name}</TableCell>
+                <TableCell>{d.start}</TableCell>
+                <TableCell>{d.end}</TableCell>
+                <TableCell className={delta > 0 ? "text-emerald-600" : delta < 0 ? "text-red-600" : "text-muted-foreground"}>
+                  {delta > 0 ? `+${delta}` : delta}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </details>
+  );
+}
 
 function PersonList({ title, people, dateOf }: { title: string; people: MembershipPerson[]; dateOf: (p: MembershipPerson) => string | null }) {
   if (people.length === 0) return null;
@@ -71,6 +106,7 @@ export default async function MembershipGrowthPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
+              <DepartmentBreakdown departments={m.byDepartment} />
               {m.joined.length === 0 && m.left.length === 0 ? (
                 <p className="text-muted-foreground text-sm">No one joined or left this month.</p>
               ) : (

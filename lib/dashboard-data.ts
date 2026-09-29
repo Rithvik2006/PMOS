@@ -225,6 +225,9 @@ export type MembershipPerson = {
   label: string;
   // Department (and team leader for Junior Managers) so a name is placeable.
   detail: string | null;
+  // Just the department name, for grouping — `detail` above also carries the
+  // team leader for JMs, which isn't something to group by.
+  department: string | null;
   joined: string;
   left: string | null;
 };
@@ -265,6 +268,7 @@ async function loadMembershipPeople(
       detail: [m.team?.department?.name, m.team?.team_leader?.full_name && `under ${m.team.team_leader.full_name}`]
         .filter(Boolean)
         .join(" · ") || null,
+      department: m.team?.department?.name ?? null,
       joined: m.joined_at,
       left: m.left_at ?? (m.is_active ? null : m.updated_at),
     })),
@@ -272,6 +276,7 @@ async function loadMembershipPeople(
       name: u.full_name,
       label: PERSON_ROLE_LABEL[u.role] ?? u.role,
       detail: u.department?.name ?? null,
+      department: u.department?.name ?? null,
       joined: u.created_at,
       left: u.left_at ?? (u.is_active ? null : u.updated_at),
     })),
@@ -299,12 +304,15 @@ export async function getMembershipGrowth(
   return points;
 }
 
+export type DepartmentCount = { name: string; start: number; end: number };
+
 export type MonthMovement = {
   period: string;
   start: number;
   end: number;
   joined: MembershipPerson[];
   left: MembershipPerson[];
+  byDepartment: DepartmentCount[];
 };
 
 // Month-by-month reconciliation behind the growth chart: who joined, who
@@ -314,6 +322,8 @@ export async function getMembershipMovements(supabase: SB): Promise<MonthMovemen
   const people = await loadMembershipPeople(supabase);
   if (people.length === 0) return [];
 
+  const departmentNames = [...new Set(people.map((p) => p.department ?? "No Department"))].sort();
+
   const earliest = people.map((p) => p.joined.slice(0, 7) + "-01").sort()[0];
   const months: MonthMovement[] = [];
   let period = earliest;
@@ -321,12 +331,20 @@ export async function getMembershipMovements(supabase: SB): Promise<MonthMovemen
   while (period <= last) {
     const next = shiftPeriod(period, 1);
     const inMonth = (d: string | null) => d !== null && d >= period && d < next;
+    const byDepartment = departmentNames
+      .map((name) => ({
+        name,
+        start: people.filter((p) => (p.department ?? "No Department") === name && activeAt(p, period)).length,
+        end: people.filter((p) => (p.department ?? "No Department") === name && activeAt(p, next)).length,
+      }))
+      .filter((d) => d.start > 0 || d.end > 0);
     months.push({
       period,
       start: people.filter((p) => activeAt(p, period)).length,
       end: people.filter((p) => activeAt(p, next)).length,
       joined: people.filter((p) => inMonth(p.joined)).sort((a, b) => a.joined.localeCompare(b.joined)),
       left: people.filter((p) => inMonth(p.left)).sort((a, b) => (a.left ?? "").localeCompare(b.left ?? "")),
+      byDepartment,
     });
     period = next;
   }

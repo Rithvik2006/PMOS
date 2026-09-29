@@ -236,6 +236,21 @@ export async function updateUser(values: unknown) {
   const supabase = await createClient();
   const { data: before } = await supabase.from("users").select("*").eq("id", id).single();
 
+  // public.users.email is just a display copy — the login itself is
+  // gated by Supabase Auth's own email on the auth.users row, which this
+  // dialog previously never touched. Editing here silently changed what
+  // showed in the Users table while the person still had to sign in with
+  // their old address. Auth is updated first so a duplicate/invalid
+  // address is rejected before public.users is touched at all.
+  if (parsed.email && before && parsed.email !== before.email) {
+    const admin = createAdminClient();
+    const { error: authError } = await admin.auth.admin.updateUserById(id, {
+      email: parsed.email,
+      email_confirm: true,
+    });
+    if (authError) throw new Error(`Failed to update login email: ${authError.message}`);
+  }
+
   const { data, error } = await supabase
     .from("users")
     .update(patch)
