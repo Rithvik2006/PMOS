@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser, requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import {
@@ -149,6 +150,72 @@ export async function deleteDepartmentPerformanceParameter(id: string) {
 
   revalidatePath("/performance");
   revalidatePath("/performance-parameters");
+}
+
+// Senior Manager removes their own custom parameter (team_id === their
+// team — never a department default, which stays org-managed). "month"
+// only clears this month's target/achieved records so the parameter keeps
+// working in other months; "all" deletes the parameter itself, cascading
+// to every recorded value for it in every month. Uses the service-role
+// client for the actual mutation (matching deleteTeamMember's pattern)
+// so this doesn't depend on a specific RLS policy existing for the
+// delete — ownership is verified in code first either way.
+export async function removeTeamPerformanceParameter(
+  parameterId: string,
+  scope: "month" | "all",
+  weekStartDates?: string[],
+) {
+  const actor = await requireUser();
+  if (actor.role !== "senior_manager") {
+    throw new Error("Only a Senior Manager can remove their own team's custom parameter");
+  }
+
+  const supabase = await createClient();
+  const { data: param } = await supabase.from("performance_parameters").select("*").eq("id", parameterId).single();
+  if (!param) throw new Error("Parameter not found");
+
+  const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", actor.id).single();
+  if (!team || param.team_id !== team.id) {
+    throw new Error("You can only remove a custom parameter you added for your own team");
+  }
+
+  const admin = createAdminClient();
+
+  if (scope === "all") {
+    const { error } = await admin.from("performance_parameters").delete().eq("id", parameterId);
+    if (error) throw new Error(error.message);
+
+    await logActivity({
+      actor,
+      module: "performance_parameters",
+      recordId: parameterId,
+      action: "delete",
+      previousValue: param,
+    });
+  } else {
+    if (!weekStartDates || weekStartDates.length === 0) throw new Error("No weeks given to clear");
+
+    const { data: members } = await supabase.from("team_members").select("id").eq("team_id", team.id);
+    const memberIds = (members ?? []).map((m) => m.id);
+
+    const { error } = await admin
+      .from("performance_records")
+      .delete()
+      .eq("parameter_id", parameterId)
+      .in("team_member_id", memberIds.length > 0 ? memberIds : ["00000000-0000-0000-0000-000000000000"])
+      .in("week_start_date", weekStartDates);
+    if (error) throw new Error(error.message);
+
+    await logActivity({
+      actor,
+      module: "performance_records",
+      recordId: parameterId,
+      action: "delete",
+      reason: `Cleared "${param.parameter_name}" for ${weekStartDates.join(", ")}`,
+    });
+  }
+
+  revalidatePath("/performance");
 }
 
 export async function setPerformanceParameterActive(id: string, isActive: boolean) {

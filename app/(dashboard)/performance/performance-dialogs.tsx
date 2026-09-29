@@ -34,6 +34,7 @@ import {
 } from "@/lib/validation/performance";
 import {
   createTeamPerformanceParameter,
+  removeTeamPerformanceParameter,
   upsertPerformanceRecord,
   addWeeklyTask,
   toggleWeeklyTask,
@@ -90,6 +91,85 @@ export function AddCustomParameterDialog() {
             </DialogFooter>
           </form>
         </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Lets an SM remove a custom parameter they added — either just this
+// month's target/achieved values (the parameter stays, usable again in a
+// later month) or the parameter itself, which also removes every value
+// ever recorded against it, in any month.
+export function RemoveCustomParameterDialog({
+  parameterId,
+  parameterName,
+  periodLabel,
+  weekStartDates,
+}: {
+  parameterId: string;
+  parameterName: string;
+  periodLabel: string;
+  weekStartDates: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [scope, setScope] = useState<"month" | "all">("month");
+  const [isRemoving, setIsRemoving] = useState(false);
+  const router = useRouter();
+
+  async function handleRemove() {
+    setIsRemoving(true);
+    try {
+      await removeTeamPerformanceParameter(parameterId, scope, scope === "month" ? weekStartDates : undefined);
+      toast.success(scope === "all" ? `${parameterName} removed` : `${parameterName} cleared for ${periodLabel}`);
+      setOpen(false);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to remove parameter");
+    } finally {
+      setIsRemoving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="ghost" size="sm" />}>Remove</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Remove &quot;{parameterName}&quot;</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 text-sm">
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="remove-scope"
+              className="mt-1"
+              checked={scope === "month"}
+              onChange={() => setScope("month")}
+            />
+            <span>
+              <span className="font-medium">Just for {periodLabel}</span> — clears everyone&apos;s target/achieved for
+              this month only. The parameter stays and can be used again in other months.
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="remove-scope"
+              className="mt-1"
+              checked={scope === "all"}
+              onChange={() => setScope("all")}
+            />
+            <span>
+              <span className="font-medium">Entirely</span> — removes the parameter and every target/achieved ever
+              recorded against it, in every month. Can&apos;t be undone.
+            </span>
+          </label>
+        </div>
+        <DialogFooter>
+          <Button variant="destructive" onClick={handleRemove} disabled={isRemoving}>
+            {isRemoving ? "Removing..." : scope === "all" ? "Remove entirely" : `Remove for ${periodLabel}`}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

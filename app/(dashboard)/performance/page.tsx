@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import {
   AddCustomParameterDialog,
+  RemoveCustomParameterDialog,
   RecordPerformanceDialog,
   AddWeeklyTaskDialog,
   WeeklyTaskCheckbox,
@@ -130,6 +131,29 @@ export default async function PerformancePage({
           <AddCustomParameterDialog />
         </div>
       </div>
+
+      {(parameters ?? []).some((p) => p.team_id) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Your custom parameters</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {(parameters ?? [])
+              .filter((p) => p.team_id)
+              .map((p) => (
+                <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm">
+                  <span className="font-medium">{p.parameter_name}</span>
+                  <RemoveCustomParameterDialog
+                    parameterId={p.id}
+                    parameterName={p.parameter_name}
+                    periodLabel={formatPeriod(period)}
+                    weekStartDates={weeks}
+                  />
+                </div>
+              ))}
+          </CardContent>
+        </Card>
+      )}
 
       {!members || members.length === 0 ? (
         <Card>
