@@ -23,16 +23,8 @@ import {
 } from "@/lib/validation/attendance";
 import { isOrgManager } from "@/lib/auth/guards";
 import type { Tables } from "@/lib/types/database.types";
-
-type UnifiedRecord = {
-  eventName: string;
-  eventDate: string;
-  status: string;
-  remarks?: string | null;
-  agendaImageUrl?: string | null;
-  momUrl?: string | null;
-  screenshotUrls?: string[] | null;
-};
+import { computePercentage, type UnifiedRecord } from "./attendance-helpers";
+import { AttendanceSubjectRow } from "./attendance-subject-row";
 
 // Read-only reference materials (agenda picture / MoM / screenshots) that
 // Admin/LCP/PM Manager/VP attached when recording the event — shown to the
@@ -65,18 +57,6 @@ const ATTENDANCE_STATUS_COLORS: Record<(typeof ATTENDANCE_STATUSES)[number], str
   excused_absence: "var(--warning)",
   unexcused_absence: "var(--destructive)",
 };
-
-function pctBadgeVariant(pct: number): "success" | "warning" | "destructive" {
-  if (pct >= 90) return "success";
-  if (pct >= 75) return "warning";
-  return "destructive";
-}
-
-function computePercentage(records: UnifiedRecord[]) {
-  if (records.length === 0) return null;
-  const counted = records.filter((r) => r.status === "present" || r.status === "late").length;
-  return Math.round((counted / records.length) * 100);
-}
 
 export default async function AttendancePage({
   searchParams,
@@ -436,25 +416,9 @@ export default async function AttendancePage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {smSubjects.map((sm) => {
-                  const smRecords = recordsBySm.get(sm.id) ?? [];
-                  const pct = computePercentage(smRecords);
-                  const mostRecent = smRecords[0];
-                  return (
-                    <TableRow key={sm.id}>
-                      <TableCell className="font-medium">{sm.full_name}</TableCell>
-                      <TableCell>
-                        {pct === null ? <Badge variant="outline">No data</Badge> : <Badge variant={pctBadgeVariant(pct)}>{pct}%</Badge>}
-                      </TableCell>
-                      <TableCell>{smRecords.length}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {mostRecent
-                          ? `${mostRecent.eventName} (${mostRecent.eventDate}) — ${ATTENDANCE_STATUS_LABELS[mostRecent.status as keyof typeof ATTENDANCE_STATUS_LABELS]}`
-                          : "—"}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
+                {smSubjects.map((sm) => (
+                  <AttendanceSubjectRow key={sm.id} name={sm.full_name} records={recordsBySm.get(sm.id) ?? []} />
+                ))}
               </TableBody>
             </Table>
           </CardContent>
@@ -485,29 +449,9 @@ export default async function AttendancePage({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {teamMembers.map((m) => {
-                          const memberRecords = recordsByMember.get(m.id) ?? [];
-                          const pct = computePercentage(memberRecords);
-                          const mostRecent = memberRecords[0];
-                          return (
-                            <TableRow key={m.id}>
-                              <TableCell className="font-medium">{m.full_name}</TableCell>
-                              <TableCell>
-                                {pct === null ? (
-                                  <Badge variant="outline">No data</Badge>
-                                ) : (
-                                  <Badge variant={pctBadgeVariant(pct)}>{pct}%</Badge>
-                                )}
-                              </TableCell>
-                              <TableCell>{memberRecords.length}</TableCell>
-                              <TableCell className="text-muted-foreground">
-                                {mostRecent
-                                  ? `${mostRecent.eventName} (${mostRecent.eventDate}) — ${ATTENDANCE_STATUS_LABELS[mostRecent.status as keyof typeof ATTENDANCE_STATUS_LABELS]}`
-                                  : "—"}
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
+                        {teamMembers.map((m) => (
+                          <AttendanceSubjectRow key={m.id} name={m.full_name} records={recordsByMember.get(m.id) ?? []} />
+                        ))}
                       </TableBody>
                     </Table>
                   </CardContent>
