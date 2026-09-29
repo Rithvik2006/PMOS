@@ -237,18 +237,23 @@ export async function updateUser(values: unknown) {
   const { data: before } = await supabase.from("users").select("*").eq("id", id).single();
 
   // public.users.email is just a display copy — the login itself is
-  // gated by Supabase Auth's own email on the auth.users row, which this
-  // dialog previously never touched. Editing here silently changed what
-  // showed in the Users table while the person still had to sign in with
-  // their old address. Auth is updated first so a duplicate/invalid
-  // address is rejected before public.users is touched at all.
-  if (parsed.email && before && parsed.email !== before.email) {
+  // gated by Supabase Auth's own email on the auth.users row. Compared
+  // against Auth's own current email, not public.users.email: a row
+  // edited before this sync existed can have the two already out of
+  // step, and diffing against the (also-wrong) public.users value would
+  // never detect that drift, silently leaving Auth stuck on the old
+  // address forever. Auth is updated first so a duplicate/invalid address
+  // is rejected before public.users is touched at all.
+  if (parsed.email) {
     const admin = createAdminClient();
-    const { error: authError } = await admin.auth.admin.updateUserById(id, {
-      email: parsed.email,
-      email_confirm: true,
-    });
-    if (authError) throw new Error(`Failed to update login email: ${authError.message}`);
+    const { data: authUser } = await admin.auth.admin.getUserById(id);
+    if (authUser?.user && authUser.user.email !== parsed.email) {
+      const { error: authError } = await admin.auth.admin.updateUserById(id, {
+        email: parsed.email,
+        email_confirm: true,
+      });
+      if (authError) throw new Error(`Failed to update login email: ${authError.message}`);
+    }
   }
 
   const { data, error } = await supabase
