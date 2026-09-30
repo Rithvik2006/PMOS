@@ -33,7 +33,7 @@ export default async function PeerRecognitionPage() {
                   <CardTitle className="text-base">{r.nominee_name}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
-                  <p className="text-muted-foreground">From {r.nominator_name}</p>
+                  <p className="text-muted-foreground">{r.nominator_name ? `From ${r.nominator_name}` : "From an anonymous teammate"}</p>
                   {Object.values(r.answers)
                     .filter(Boolean)
                     .map((answer, i) => (

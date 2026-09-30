@@ -20,6 +20,7 @@ import type { NomineeOption } from "@/lib/rewards-public-data";
 export function PeerRecognitionForm({ questions }: { questions: ActivePeerQuestion[] }) {
   const [nominatorName, setNominatorName] = useState("");
   const [nominatorEmail, setNominatorEmail] = useState("");
+  const [isAnonymous, setIsAnonymous] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<NomineeOption[]>([]);
   const [selected, setSelected] = useState<NomineeOption | null>(null);
@@ -63,6 +64,7 @@ export function PeerRecognitionForm({ questions }: { questions: ActivePeerQuesti
       await submitPeerRecognition({
         nominator_name: nominatorName,
         nominator_email: nominatorEmail,
+        is_anonymous: isAnonymous,
         subject_type: selected.subject_type,
         team_member_id: selected.subject_type === "jm" ? selected.id : undefined,
         user_id: selected.subject_type === "sm" ? selected.id : undefined,
@@ -80,7 +82,7 @@ export function PeerRecognitionForm({ questions }: { questions: ActivePeerQuesti
     return (
       <Card>
         <CardContent className="p-6 text-sm">
-          Thank you — your recognition was submitted. It'll appear on the public wall once reviewed.
+          Thank you — your recognition was submitted. It&apos;ll appear on the public wall once reviewed.
         </CardContent>
       </Card>
     );
@@ -99,6 +101,25 @@ export function PeerRecognitionForm({ questions }: { questions: ActivePeerQuesti
         <div className="space-y-1.5">
           <label className="text-sm font-medium">Your email (optional)</label>
           <Input type="email" value={nominatorEmail} onChange={(e) => setNominatorEmail(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Keep your identity anonymous?</label>
+          <Select value={isAnonymous ? "yes" : "no"} onValueChange={(v) => setIsAnonymous(v === "yes")}>
+            <SelectTrigger className="w-full">
+              <SelectValue>
+                {(value: string | null) => (value === "yes" ? "Yes — hide my name on the public page" : "No — show my name")}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="no">No — show my name</SelectItem>
+              <SelectItem value="yes">Yes — hide my name on the public page</SelectItem>
+            </SelectContent>
+          </Select>
+          {isAnonymous && (
+            <p className="text-muted-foreground text-xs">
+              The organizing team can still see who sent it when reviewing, but your name won&apos;t be published.
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <label className="text-sm font-medium">Who are you recognizing?</label>

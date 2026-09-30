@@ -46,6 +46,7 @@ export async function submitPeerRecognition(values: unknown) {
   const { error } = await admin.from("peer_responses").insert({
     nominator_name: parsed.nominator_name,
     nominator_email: parsed.nominator_email || null,
+    is_anonymous: parsed.is_anonymous,
     team_member_id: parsed.subject_type === "jm" ? parsed.team_member_id : null,
     user_id: parsed.subject_type === "sm" ? parsed.user_id : null,
     answers: parsed.answers,

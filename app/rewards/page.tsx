@@ -42,7 +42,7 @@ export default function RewardsFrameworkPage() {
           </CardHeader>
           <CardContent className="text-sm">
             <p>
-              At the end of each semester, cumulative totals decide the semester's top performers, celebrated
+              At the end of each semester, cumulative totals decide the semester&apos;s top performers, celebrated
               alongside the regular monthly and quarterly recognitions.
             </p>
           </CardContent>
@@ -53,8 +53,8 @@ export default function RewardsFrameworkPage() {
           </CardHeader>
           <CardContent className="text-sm">
             <p>
-              Points earned for cross-department collaboration count toward both the individual's and their
-              department's totals, encouraging work that benefits more than one team.
+              Points earned for cross-department collaboration count toward both the individual&apos;s and their
+              department&apos;s totals, encouraging work that benefits more than one team.
             </p>
           </CardContent>
         </Card>

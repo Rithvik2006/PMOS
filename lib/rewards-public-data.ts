@@ -222,7 +222,9 @@ export async function getActivePeerQuestions(): Promise<ActivePeerQuestion[]> {
 
 export type PublicPeerResponse = {
   id: string;
-  nominator_name: string;
+  // null when the nominator asked to stay anonymous — redacted here, server
+  // side, so their name never reaches the public page's payload.
+  nominator_name: string | null;
   nominee_name: string;
   answers: Record<string, string>;
   created_at: string;
@@ -232,7 +234,7 @@ export async function getPublicPeerResponses(): Promise<PublicPeerResponse[]> {
   const admin = createAdminClient();
   const { data: responses } = await admin
     .from("peer_responses")
-    .select("id, nominator_name, team_member_id, user_id, answers, created_at")
+    .select("id, nominator_name, is_anonymous, team_member_id, user_id, answers, created_at")
     .eq("is_public", true)
     .order("created_at", { ascending: false })
     .limit(100);
@@ -252,7 +254,7 @@ export async function getPublicPeerResponses(): Promise<PublicPeerResponse[]> {
 
   return (responses ?? []).map((r) => ({
     id: r.id,
-    nominator_name: r.nominator_name,
+    nominator_name: r.is_anonymous ? null : r.nominator_name,
     nominee_name: (r.team_member_id ? jmById.get(r.team_member_id) : smById.get(r.user_id!)) ?? "—",
     answers: (r.answers as Record<string, string>) ?? {},
     created_at: r.created_at,

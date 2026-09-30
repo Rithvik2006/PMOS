@@ -116,6 +116,7 @@ export const peerResponseFormSchema = z
   .object({
     nominator_name: z.string().trim().min(1, "Your name is required").max(150),
     nominator_email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")),
+    is_anonymous: z.boolean().default(false),
     subject_type: z.enum(["jm", "sm"]),
     team_member_id: z.string().uuid().optional(),
     user_id: z.string().uuid().optional(),

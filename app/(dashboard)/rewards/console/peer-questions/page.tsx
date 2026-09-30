@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -114,6 +115,7 @@ export default async function PeerQuestionsPage() {
                     <TableCell className="font-medium">{r.team_member?.full_name ?? r.user?.full_name ?? "—"}</TableCell>
                     <TableCell>
                       {r.nominator_name}
+                      {r.is_anonymous && <Badge variant="secondary" className="ml-2">Anonymous on public page</Badge>}
                       {r.nominator_email && <span className="text-muted-foreground"> ({r.nominator_email})</span>}
                     </TableCell>
                     <TableCell>

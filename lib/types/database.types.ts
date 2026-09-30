@@ -3134,6 +3134,7 @@ export type Database = {
           answers: Json
           created_at: string
           id: string
+          is_anonymous: boolean
           is_public: boolean
           nominator_email: string | null
           nominator_name: string
@@ -3144,6 +3145,7 @@ export type Database = {
           answers?: Json
           created_at?: string
           id?: string
+          is_anonymous?: boolean
           is_public?: boolean
           nominator_email?: string | null
           nominator_name: string
@@ -3154,6 +3156,7 @@ export type Database = {
           answers?: Json
           created_at?: string
           id?: string
+          is_anonymous?: boolean
           is_public?: boolean
           nominator_email?: string | null
           nominator_name?: string
