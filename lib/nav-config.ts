@@ -133,6 +133,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Strikes", href: "/strikes" },
           { label: "Rewards", href: "/rewards/console" },
           { label: "Newsletters", href: "/newsletters/console" },
+          { label: "Submit to Newsletter", href: "/newsletters/submit" },
           { label: "PDP Tribes", href: "/pdp-tribes/console" },
           { label: "Performance Parameters", href: "/performance-parameters" },
         ]),
@@ -162,6 +163,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Audits", href: "/audits" },
           { label: "Internal Roles", href: "/applications" },
           { label: "PDP Tribes", href: "/pdp-tribes/console" },
+          { label: "Submit to Newsletter", href: "/newsletters/submit" },
           { label: "SM Directory", href: "/directory" },
           { label: "MB Identity", href: "/mb-identity" },
         ]),
@@ -183,6 +185,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
         section("Applications", [
           { label: "Internal Roles", href: "/applications" },
           { label: "PDP Tribes", href: "/pdp-tribes" },
+          { label: "Submit to Newsletter", href: "/newsletters/submit" },
         ]),
         ACCOUNT_SECTION,
       ];

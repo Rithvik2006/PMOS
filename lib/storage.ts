@@ -15,6 +15,9 @@ import {
   deleteNewsletterThumbnailFile as deleteNewsletterThumbnailFileAction,
   getNewsletterPdfUploadUrl,
   deleteNewsletterPdfFile as deleteNewsletterPdfFileAction,
+  getNewsletterSubmissionUploadUrl,
+  getNewsletterSubmissionReadUrl,
+  deleteNewsletterSubmissionFile as deleteNewsletterSubmissionFileAction,
   getAuditUploadUrl,
   getAuditResourceUploadUrl,
   getAuditReadUrl,
@@ -187,6 +190,24 @@ export async function removeNewsletterPdfFile(previousUrl: string) {
   const key = keyFromPublicUrl(previousUrl, "newsletter-pdfs");
   if (!key) return;
   await deleteNewsletterPdfFileAction(key);
+}
+
+export async function uploadNewsletterSubmissionFile(userId: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
+  const key = `${userId}/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url } = await getNewsletterSubmissionUploadUrl(key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return key;
+}
+
+export async function getNewsletterSubmissionFileUrl(
+  path: string,
+): Promise<{ url: string | null; error: string | null }> {
+  return getNewsletterSubmissionReadUrl(path);
+}
+
+export async function removeNewsletterSubmissionFile(path: string) {
+  await deleteNewsletterSubmissionFileAction(path);
 }
 
 export async function uploadAuditFile(

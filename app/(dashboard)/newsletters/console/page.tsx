@@ -50,7 +50,12 @@ export default async function NewslettersConsolePage() {
             page — no login required to view.
           </p>
         </div>
-        <CreateNewsletterDialog departments={departments ?? []} />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" nativeButton={false} render={<Link href="/newsletters/console/submissions" />}>
+            View submissions
+          </Button>
+          <CreateNewsletterDialog departments={departments ?? []} />
+        </div>
       </div>
 
       <Card>

@@ -2107,6 +2107,88 @@ export type Database = {
           },
         ]
       }
+      newsletter_submissions: {
+        Row: {
+          biggest_wins: string | null
+          body: string | null
+          category: string | null
+          created_at: string
+          created_by: string | null
+          cta: string | null
+          department_id: string | null
+          highlights: string | null
+          id: string
+          issue_month: string | null
+          one_word: string | null
+          photo_paths: string[]
+          submission_type: string
+          tagline: string | null
+          title: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          biggest_wins?: string | null
+          body?: string | null
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          cta?: string | null
+          department_id?: string | null
+          highlights?: string | null
+          id?: string
+          issue_month?: string | null
+          one_word?: string | null
+          photo_paths?: string[]
+          submission_type: string
+          tagline?: string | null
+          title?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          biggest_wins?: string | null
+          body?: string | null
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          cta?: string | null
+          department_id?: string | null
+          highlights?: string | null
+          id?: string
+          issue_month?: string | null
+          one_word?: string | null
+          photo_paths?: string[]
+          submission_type?: string
+          tagline?: string | null
+          title?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_submissions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "newsletter_submissions_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "newsletter_submissions_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       newsletters: {
         Row: {
           created_at: string

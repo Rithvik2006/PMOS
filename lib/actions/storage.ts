@@ -236,6 +236,36 @@ export async function deleteNewsletterPdfFile(key: string) {
   await r2DeleteObject(R2_PUBLIC_BUCKET, `newsletter-pdfs/${key}`);
 }
 
+// ---------- newsletter-submissions (private — unpublished drafts, read
+// back only via server-signed URLs on the submit/console pages, which
+// RLS already scopes to the submitter or a newsletter manager) ----------
+
+const NEWSLETTER_SUBMITTER_ROLES: CurrentUser["role"][] = ["vice_president", "senior_manager", "junior_manager"];
+
+export async function getNewsletterSubmissionUploadUrl(key: string, contentType: string) {
+  const actor = await requireUser();
+  if (!NEWSLETTER_SUBMITTER_ROLES.includes(actor.role)) throw new UnauthorizedError();
+  if (key.split("/")[0] !== actor.id) throw new UnauthorizedError();
+  const url = await r2UploadUrl(R2_PRIVATE_BUCKET, `newsletter-submissions/${key}`, contentType);
+  return { url };
+}
+
+// The submitter, or a newsletter manager (same set as newsletters_select RLS write access).
+export async function getNewsletterSubmissionReadUrl(key: string) {
+  const actor = await requireUser();
+  if (key.split("/")[0] !== actor.id && !isBroadOrgManager(actor)) throw new UnauthorizedError();
+  const { url, error } = await safeDownloadUrl(R2_PRIVATE_BUCKET, `newsletter-submissions/${key}`);
+  return { url, error };
+}
+
+// Only for discarding a photo before the submission is saved — deleting a
+// saved submission cleans up its photos server-side.
+export async function deleteNewsletterSubmissionFile(key: string) {
+  const actor = await requireUser();
+  if (key.split("/")[0] !== actor.id) throw new UnauthorizedError();
+  await r2DeleteObject(R2_PRIVATE_BUCKET, `newsletter-submissions/${key}`);
+}
+
 // ---------- audit-files (private) ----------
 
 export async function getAuditUploadUrl(userId: string, key: string, contentType: string) {
