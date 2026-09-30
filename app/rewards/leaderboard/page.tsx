@@ -5,6 +5,11 @@ import { NavSelect } from "../_components/nav-select";
 import { MemberRow } from "../_components/member-row";
 import { StandingsHidden } from "../_components/standings-hidden";
 
+// Always render per request: whether standings are visible is an admin-toggled
+// setting (rewards_settings), so a build-time snapshot would freeze the page
+// in whatever state it was in at deploy.
+export const dynamic = "force-dynamic";
+
 function recentMonths(count: number): string[] {
   const months: string[] = [];
   let period = currentPeriod();

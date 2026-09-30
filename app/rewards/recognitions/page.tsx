@@ -6,6 +6,11 @@ import { NavTabs } from "../_components/nav-tabs";
 import { RecognitionsView } from "./recognitions-view";
 import { StandingsHidden } from "../_components/standings-hidden";
 
+// Always render per request: whether standings are visible is an admin-toggled
+// setting (rewards_settings), so a build-time snapshot would freeze the page
+// in whatever state it was in at deploy.
+export const dynamic = "force-dynamic";
+
 type Granularity = "month" | "quarter";
 
 function monthOptions(count: number): string[] {
