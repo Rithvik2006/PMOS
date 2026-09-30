@@ -10,6 +10,7 @@ const ALL = "__all__";
 type Sm = {
   id: string;
   full_name: string;
+  is_pm_manager: boolean;
   nickname: string | null;
   department: string | null;
   email: string;
@@ -96,6 +97,7 @@ export function DirectoryTable({ sms, currentUserId }: { sms: Sm[]; currentUserI
               <TableRow key={sm.id}>
                 <TableCell className="font-medium">
                   {sm.full_name}
+                  {sm.is_pm_manager && <span className="text-muted-foreground"> (PM Manager)</span>}
                   {sm.id === currentUserId && <span className="text-muted-foreground"> (you)</span>}
                 </TableCell>
                 <TableCell>{sm.nickname ?? "—"}</TableCell>

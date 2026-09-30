@@ -12,8 +12,9 @@ export default async function DirectoryPage() {
   const supabase = await createClient();
   const { data: sms } = await supabase
     .from("users")
-    .select("id, full_name, email, phone, department:departments!users_department_id_fkey(name)")
-    .eq("role", "senior_manager")
+    .select("id, full_name, role, email, phone, department:departments!users_department_id_fkey(name)")
+    // PM Managers are Senior-Manager-tier, so they're listed alongside SMs.
+    .in("role", ["senior_manager", "pm_manager"])
     .eq("is_active", true)
     .order("full_name");
 
@@ -29,7 +30,7 @@ export default async function DirectoryPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Senior Manager Directory</h1>
-        <p className="text-muted-foreground">Contact details for every Senior Manager / Team Leader</p>
+        <p className="text-muted-foreground">Contact details for every Senior Manager / Team Leader and PM Manager</p>
       </div>
 
       <Card>
@@ -42,6 +43,7 @@ export default async function DirectoryPage() {
               sms={sms.map((sm) => ({
                 id: sm.id,
                 full_name: sm.full_name,
+                is_pm_manager: sm.role === "pm_manager",
                 nickname: nicknameByUser.get(sm.id) ?? null,
                 department: sm.department?.name ?? null,
                 email: sm.email,

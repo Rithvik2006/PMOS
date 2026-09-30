@@ -24,8 +24,9 @@ export default async function SeniorManagerProfilesPage() {
 
   const usersQuery = supabase
     .from("users")
-    .select("id, full_name, email, phone, avatar_url, department:departments!users_department_id_fkey(name)")
-    .eq("role", "senior_manager")
+    .select("id, full_name, role, email, phone, avatar_url, department:departments!users_department_id_fkey(name)")
+    // PM Managers are Senior-Manager-tier, so they're listed alongside SMs.
+    .in("role", ["senior_manager", "pm_manager"])
     .eq("is_active", true)
     .order("full_name");
   const { data: sms } =
@@ -45,13 +46,13 @@ export default async function SeniorManagerProfilesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Senior Manager Profiles</h1>
-        <p className="text-muted-foreground">Everything Senior Managers have entered on their own Profile page</p>
+        <p className="text-muted-foreground">Everything Senior Managers and PM Managers have entered on their own Profile page</p>
       </div>
 
       <Card>
         <CardContent className="p-0">
           {!sms || sms.length === 0 ? (
-            <p className="p-6 text-sm text-muted-foreground">No Senior Managers found.</p>
+            <p className="p-6 text-sm text-muted-foreground">No Senior Managers or PM Managers found.</p>
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -83,7 +84,10 @@ export default async function SeniorManagerProfilesPage() {
                     const d = detailsByUser.get(sm.id);
                     return (
                       <TableRow key={sm.id}>
-                        <TableCell className="font-medium whitespace-nowrap">{sm.full_name}</TableCell>
+                        <TableCell className="font-medium whitespace-nowrap">
+                          {sm.full_name}
+                          {sm.role === "pm_manager" && <span className="text-muted-foreground"> (PM Manager)</span>}
+                        </TableCell>
                         {canSeePfp && (
                           <TableCell>
                             <ProfilePictureCell fullName={sm.full_name} avatarUrl={sm.avatar_url} />
