@@ -29,7 +29,7 @@ function RoutineCard({ title, items }: { title: string; items: string[][] }) {
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent className="text-sm">
-        <ul className="space-y-2">
+        <ul className="list-disc space-y-2 pl-5">
           {items.map(([name, description]) => (
             <li key={name}>
               <span className="font-medium">{name}:</span> {description}
@@ -55,12 +55,14 @@ export default function RewardsFrameworkPage() {
         <CardHeader>
           <CardTitle>General</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          <p>Rewards and Recognitions are provided once every month and once every semester.</p>
-          <p>
-            <span className="font-medium">Note:</span> Any member irrespective of the department they are in can
-            claim points allocated for other departments as well if they have fulfilled the criteria.
-          </p>
+        <CardContent className="text-sm">
+          <ul className="list-disc space-y-2 pl-5">
+            <li>Rewards and Recognitions are provided once every month and once every semester.</li>
+            <li>
+              <span className="font-medium">Note:</span> Any member irrespective of the department they are in can
+              claim points allocated for other departments as well if they have fulfilled the criteria.
+            </li>
+          </ul>
         </CardContent>
       </Card>
 
@@ -74,16 +76,18 @@ export default function RewardsFrameworkPage() {
         <CardHeader>
           <CardTitle>Free Exchange RnR criteria</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          <p>
-            Department-specific goals for eligibility, e.g., revenue targets for BD, applicant numbers or URs for
-            Marketing, and APDs/REs for Operations. (If the rewardee doesn&apos;t want a free exchange at all, they
-            will get a full waiver for a national/local conference.)
-          </p>
-          <p>
-            A member achieving 2000 points during the semester will be eligible to go for a free exchange with the
-            registration fee completely waived off.
-          </p>
+        <CardContent className="text-sm">
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              Department-specific goals for eligibility, e.g., revenue targets for BD, applicant numbers or URs for
+              Marketing, and APDs/REs for Operations. (If the rewardee doesn&apos;t want a free exchange at all, they
+              will get a full waiver for a national/local conference.)
+            </li>
+            <li>
+              A member achieving 2000 points during the semester will be eligible to go for a free exchange with the
+              registration fee completely waived off.
+            </li>
+          </ul>
         </CardContent>
       </Card>
 
