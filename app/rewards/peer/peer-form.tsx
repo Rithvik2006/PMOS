@@ -138,7 +138,7 @@ export function PeerRecognitionForm({ questions }: { questions: ActivePeerQuesti
                       setResults([]);
                     }}
                   >
-                    {r.full_name} <span className="text-muted-foreground">({r.subject_type === "sm" ? "Senior Manager" : "Junior Manager"})</span>
+                    {r.full_name} <span className="text-muted-foreground">({r.role_label})</span>
                   </button>
                 </li>
               ))}

@@ -261,11 +261,23 @@ export async function getPublicPeerResponses(): Promise<PublicPeerResponse[]> {
   }));
 }
 
-export type NomineeOption = { id: string; full_name: string; subject_type: "jm" | "sm" };
+// subject_type only says which FK the response uses (team_member_id for
+// "jm", user_id for "sm") — "sm" covers every account-holding role, and
+// role_label is what the search result shows.
+export type NomineeOption = { id: string; full_name: string; subject_type: "jm" | "sm"; role_label: string };
+
+const ROLE_LABEL: Record<string, string> = {
+  administrator: "Administrator",
+  lcp: "LCP",
+  vice_president: "Vice President",
+  pm_manager: "PM Manager",
+  senior_manager: "Senior Manager",
+};
 
 // Powers the public nomination form's person search — no login, so this
 // can't use RLS-scoped "own team" style access; every active JM/SM is
-// searchable, name only, nothing else.
+// searchable (team members with or without a login, and every account-holding
+// role), name and role only, nothing else.
 export async function searchNominees(query: string): Promise<NomineeOption[]> {
   const admin = createAdminClient();
   const like = `%${query.trim()}%`;
@@ -273,14 +285,20 @@ export async function searchNominees(query: string): Promise<NomineeOption[]> {
     admin.from("team_members").select("id, full_name").eq("is_active", true).ilike("full_name", like).limit(10),
     admin
       .from("users")
-      .select("id, full_name")
-      .eq("role", "senior_manager")
+      .select("id, full_name, role")
+      // Junior-manager accounts are already covered by their team_members row.
+      .neq("role", "junior_manager")
       .eq("is_active", true)
       .ilike("full_name", like)
       .limit(10),
   ]);
   return [
-    ...(jms ?? []).map((m) => ({ id: m.id, full_name: m.full_name, subject_type: "jm" as const })),
-    ...(sms ?? []).map((u) => ({ id: u.id, full_name: u.full_name, subject_type: "sm" as const })),
+    ...(jms ?? []).map((m) => ({ id: m.id, full_name: m.full_name, subject_type: "jm" as const, role_label: "Junior Manager" })),
+    ...(sms ?? []).map((u) => ({
+      id: u.id,
+      full_name: u.full_name,
+      subject_type: "sm" as const,
+      role_label: ROLE_LABEL[u.role] ?? u.role,
+    })),
   ];
 }
