@@ -242,7 +242,7 @@ export function AwardPointsDialog({
   const [isPending, setIsPending] = useState(false);
   const router = useRouter();
 
-  const label = subjectType === "jm" ? "Junior Manager" : "Senior Manager";
+  const label = subjectType === "jm" ? "Junior Manager" : "Senior Manager / PM Manager";
   const rawTotal = items.reduce((sum, row) => sum + rowPoints(row, tasks), 0);
   const total = subtractMode ? -rawTotal : rawTotal;
 
@@ -336,7 +336,7 @@ export function AwardPointsDialog({
           <DialogDescription>
             {subjectType === "jm"
               ? "For one of your Junior Managers — this needs approval before it counts."
-              : "For any Senior Manager — no approval needed."}
+              : "For any Senior Manager or PM Manager — no approval needed."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

@@ -60,11 +60,15 @@ export default async function RewardsConsolePage() {
   if (isOrgManager) {
     const { data: sms } = await supabase
       .from("users")
-      .select("id, full_name")
-      .eq("role", "senior_manager")
+      .select("id, full_name, role")
+      // PM Managers are Senior-Manager-tier, so they can be awarded points too.
+      .in("role", ["senior_manager", "pm_manager"])
       .eq("is_active", true)
       .order("full_name");
-    subjects = sms ?? [];
+    subjects = (sms ?? []).map((u) => ({
+      id: u.id,
+      full_name: u.role === "pm_manager" ? `${u.full_name} (PM Manager)` : u.full_name,
+    }));
     pathAnchor = "org";
 
     const { data: rows } = await supabase
@@ -111,7 +115,7 @@ export default async function RewardsConsolePage() {
           <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
           <p className="text-muted-foreground">
             {isOrgManager
-              ? "Award points to any Senior Manager — no approval needed."
+              ? "Award points to any Senior Manager or PM Manager — no approval needed."
               : "Award points to your Junior Managers — pending until an org manager approves it."}
           </p>
         </div>
@@ -152,7 +156,7 @@ export default async function RewardsConsolePage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{isOrgManager ? "Senior Manager" : "Junior Manager"}</TableHead>
+                  <TableHead>{isOrgManager ? "Senior / PM Manager" : "Junior Manager"}</TableHead>
                   <TableHead>Task</TableHead>
                   <TableHead>Points</TableHead>
                   <TableHead>Month</TableHead>
