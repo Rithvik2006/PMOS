@@ -1,6 +1,46 @@
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+const MONTHLY = [
+  ["Top Contributor Recognition", "Highlight top contributors."],
+  ["iComm Recognition", "Share accomplishments in social media."],
+  ["Exclusive Rewards", "Reward high-performing members with special items."],
+  ["Leadership Points System", "Points accumulate for quarterly/semester rewards."],
+];
+
+const WEEKLY = [
+  ["Departmental Awards", "Recognize departments meeting/exceeding targets."],
+  ["Team Outing or Lunch", "Celebrate top teams with sponsored activities."],
+  ["Unique Merchandise", "Award branded items to winning departments."],
+];
+
+const SEMESTER_END = [
+  ["Top Contributor Awards", "Recognize exceptional members in each department."],
+  ["Free Exchange Opportunity", "Award high-performers with a free exchange or conference waiver."],
+  ["Leadership Development Certificate", "Personalized achievement certificates."],
+  ["Public Acknowledgment", "Recognize winners at the semester end Gala/Annual General Meeting."],
+  ["Carryover", "The points awarded at the end of the semester will be carried over to the next semester."],
+];
+
+function RoutineCard({ title, items }: { title: string; items: string[][] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="text-sm">
+        <ul className="space-y-2">
+          {items.map(([name, description]) => (
+            <li key={name}>
+              <span className="font-medium">{name}:</span> {description}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function RewardsFrameworkPage() {
   return (
     <div className="space-y-8">
@@ -11,62 +51,38 @@ export default function RewardsFrameworkPage() {
         </p>
       </div>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>General</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p>Rewards and Recognitions are provided once every month and once every semester.</p>
+          <p>
+            <span className="font-medium">Note:</span> Any member irrespective of the department they are in can
+            claim points allocated for other departments as well if they have fulfilled the criteria.
+          </p>
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Monthly routine</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            <p>
-              Senior Managers award points to their own Junior Managers throughout the month for completed tasks
-              and standout moments. Every award needs sign-off from an Administrator, LCP, PM Manager, or Vice
-              President before it counts toward the leaderboard.
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Quarterly routine</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            <p>
-              Every quarter, the top performers — by individual and by department — are recognized publicly.
-              See the <Link href="/rewards/recognitions" className="text-primary hover:underline">Recognitions</Link>{" "}
-              page for the current standings.
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Semester-end routine</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            <p>
-              At the end of each semester, cumulative totals decide the semester&apos;s top performers, celebrated
-              alongside the regular monthly and quarterly recognitions.
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Cross-department points</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            <p>
-              Points earned for cross-department collaboration count toward both the individual&apos;s and their
-              department&apos;s totals, encouraging work that benefits more than one team.
-            </p>
-          </CardContent>
-        </Card>
+        <RoutineCard title="Monthly routine" items={MONTHLY} />
+        <RoutineCard title="Weekly routine" items={WEEKLY} />
+        <RoutineCard title="Semester-end routine" items={SEMESTER_END} />
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Free Exchange criteria</CardTitle>
+          <CardTitle>Free Exchange RnR criteria</CardTitle>
         </CardHeader>
-        <CardContent className="text-sm">
+        <CardContent className="space-y-2 text-sm">
           <p>
-            Anybody who crosses 2000 points gets their exchange fee covered.
+            Department-specific goals for eligibility, e.g., revenue targets for BD, applicant numbers or URs for
+            Marketing, and APDs/REs for Operations. (If the rewardee doesn&apos;t want a free exchange at all, they
+            will get a full waiver for a national/local conference.)
+          </p>
+          <p>
+            A member achieving 2000 points during the semester will be eligible to go for a free exchange with the
+            registration fee completely waived off.
           </p>
         </CardContent>
       </Card>
