@@ -24,7 +24,21 @@ export async function searchNomineesAction(query: string): Promise<NomineeOption
 // notifications/activity-log), landing every submission as private
 // (is_public defaults false) until an org manager reviews and publicizes
 // it — never anon RLS.
-export async function submitPeerRecognition(values: unknown) {
+//
+// Failures come back as a value ({ error }) instead of a throw: Next.js
+// replaces a thrown Error's message with a generic "Server Components render"
+// one (React error #441) in production, so the visitor would never learn
+// what to fix (e.g. an answer over the length limit).
+export async function submitPeerRecognition(values: unknown): Promise<{ error: string | null }> {
+  try {
+    await insertPeerRecognition(values);
+    return { error: null };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to submit" };
+  }
+}
+
+async function insertPeerRecognition(values: unknown) {
   const parsed = parseOrThrow(peerResponseFormSchema, values);
 
   // Required/choice validation lives here (not in the zod schema) since it

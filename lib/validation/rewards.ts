@@ -117,7 +117,8 @@ export type PeerQuestionFormValues = z.infer<typeof peerQuestionFormSchema>;
 export const peerResponseFormSchema = z
   .object({
     nominator_name: z.string().trim().min(1, "Your name is required").max(150),
-    nominator_email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")),
+    // Optional and free-form on purpose — no format check.
+    nominator_email: z.string().trim().max(200).optional(),
     is_anonymous: z.boolean().default(false),
     subject_type: z.enum(["jm", "sm"]),
     team_member_id: z.string().uuid().optional(),

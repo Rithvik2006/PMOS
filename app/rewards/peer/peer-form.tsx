@@ -61,7 +61,7 @@ export function PeerRecognitionForm({ questions }: { questions: ActivePeerQuesti
     }
     setIsSubmitting(true);
     try {
-      await submitPeerRecognition({
+      const { error } = await submitPeerRecognition({
         nominator_name: nominatorName,
         nominator_email: nominatorEmail,
         is_anonymous: isAnonymous,
@@ -70,6 +70,10 @@ export function PeerRecognitionForm({ questions }: { questions: ActivePeerQuesti
         user_id: selected.subject_type === "sm" ? selected.id : undefined,
         answers,
       });
+      if (error) {
+        toast.error(error);
+        return;
+      }
       setSubmitted(true);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to submit");
@@ -100,7 +104,7 @@ export function PeerRecognitionForm({ questions }: { questions: ActivePeerQuesti
         </div>
         <div className="space-y-1.5">
           <label className="text-sm font-medium">Your email (optional)</label>
-          <Input type="email" value={nominatorEmail} onChange={(e) => setNominatorEmail(e.target.value)} />
+          <Input type="text" inputMode="email" value={nominatorEmail} onChange={(e) => setNominatorEmail(e.target.value)} />
         </div>
         <div className="space-y-1.5">
           <label className="text-sm font-medium">Keep your identity anonymous?</label>
