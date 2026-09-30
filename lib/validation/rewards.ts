@@ -1,8 +1,9 @@
 import { z } from "zod";
 
-// One line of an award submission: either a catalog task (task_id set,
-// quantity multiplies its points_value) or a manual/ad-hoc amount (task_id
-// null, manual_points set directly — quantity is ignored). A single award
+// One line of an award submission: either a task (an RnR metric parameter —
+// metric_parameter_id set, band_index picks which of its point bands applies,
+// quantity multiplies the band's points) or a manual/ad-hoc amount
+// (metric_parameter_id null, manual_points set directly — quantity is ignored). A single award
 // submission can carry several of these at once (e.g. 3 tasks awarded to
 // the same member in one go), each becoming its own reward_entries row so
 // they can still be approved/rejected/deleted independently.
@@ -12,12 +13,14 @@ import { z } from "zod";
 // note (there's no separate whole-submission note anymore).
 export const awardItemFormSchema = z
   .object({
-    task_id: z.string().uuid().nullable(),
+    metric_parameter_id: z.string().uuid().nullable(),
+    // Index into the parameter's bands; omitted means the first/only band.
+    band_index: z.number().int().min(0).optional(),
     quantity: z.number().min(0.1).max(1000).default(1),
     manual_points: z.number().int().optional(),
     detail: z.string().trim().min(1, "Say what this was for").max(500),
   })
-  .refine((v) => v.task_id !== null || v.manual_points !== undefined, {
+  .refine((v) => v.metric_parameter_id !== null || v.manual_points !== undefined, {
     message: "Enter a points amount for a manual award",
     path: ["manual_points"],
   });
@@ -46,42 +49,6 @@ export const awardPointsFormSchema = z
   });
 
 export type AwardPointsFormValues = z.infer<typeof awardPointsFormSchema>;
-
-// A category (Business Development, iGV, Membership, ...) is a standalone
-// grouping — not TEA's real departments table, since e.g. "Membership"
-// isn't a real department and a task in any category can be awarded to a
-// member of any department (no department-matching restriction anywhere).
-export const rewardTaskCategoryFormSchema = z.object({
-  name: z.string().trim().min(2, "Name is required").max(150),
-});
-
-export type RewardTaskCategoryFormValues = z.infer<typeof rewardTaskCategoryFormSchema>;
-
-export const rewardTaskFormSchema = z.object({
-  category_id: z.string().uuid().nullable(),
-  name: z.string().trim().min(2, "Name is required").max(150),
-  points_value: z.number().int(),
-});
-
-export type RewardTaskFormValues = z.infer<typeof rewardTaskFormSchema>;
-
-// Raw shape of one parsed CSV row for bulk task import — category is
-// resolved from a name to an id afterward, same two-step approach as
-// bulkImportRowSchema in lib/validation/user.ts.
-export const rewardTaskCsvRowSchema = z.object({
-  name: z.string().trim().min(2, "Name is required").max(150),
-  points_value: z.coerce.number().int(),
-  category: z.string().trim().optional().or(z.literal("")),
-});
-
-export type RewardTaskCsvRow = z.infer<typeof rewardTaskCsvRowSchema>;
-
-export type RewardTaskImportResult = {
-  row: number;
-  name: string;
-  status: "success" | "error";
-  error_message?: string;
-};
 
 export const rejectRewardEntryFormSchema = z.object({
   reason: z.string().trim().min(1, "A reason is required").max(1000),

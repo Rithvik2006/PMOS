@@ -33,17 +33,25 @@ export default async function RewardsConsolePage() {
   const isOrgManager = user.role !== "senior_manager";
   const supabase = await createClient();
 
-  const { data: tasksRaw } = await supabase
-    .from("reward_tasks")
-    .select("id, name, points_value, category:reward_task_categories(name)")
-    .eq("is_active", true)
-    .order("name");
-  const tasks = (tasksRaw ?? []).map((t) => ({
-    id: t.id,
-    name: t.name,
-    points_value: t.points_value,
-    category_name: t.category?.name ?? null,
-  }));
+  // Tasks are the RnR metric parameters (Rewards > Metrics), in tab order
+  // then parameter order, each carrying its point bands.
+  const [{ data: tabsRaw }, { data: parametersRaw }] = await Promise.all([
+    supabase.from("rnr_metric_tabs").select("id, label").order("tab_order"),
+    supabase.from("rnr_metric_parameters").select("id, tab_id, name, max_points, bands").order("parameter_order"),
+  ]);
+  const tabLabelById = new Map((tabsRaw ?? []).map((t) => [t.id, t.label]));
+  const tabOrder = new Map((tabsRaw ?? []).map((t, i) => [t.id, i]));
+  const tasks = [...(parametersRaw ?? [])]
+    .sort((a, b) => (tabOrder.get(a.tab_id) ?? 0) - (tabOrder.get(b.tab_id) ?? 0))
+    .map((p) => {
+      const bands = (p.bands as { points: number; label: string }[] | null) ?? [];
+      return {
+        id: p.id,
+        name: p.name,
+        category_name: tabLabelById.get(p.tab_id) ?? null,
+        bands: bands.length > 0 ? bands : [{ points: p.max_points, label: "Default" }],
+      };
+    });
 
   let subjects: { id: string; full_name: string }[] = [];
   let pathAnchor = "";
@@ -67,7 +75,7 @@ export default async function RewardsConsolePage() {
     entries = (rows ?? []).map((r) => ({
       ...r,
       subject_name: r.team_member?.full_name ?? r.user?.full_name ?? "—",
-      task_name: r.task?.name ?? null,
+      task_name: r.task_label ?? r.task?.name ?? null,
     }));
   } else {
     const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", user.id).single();
@@ -92,7 +100,7 @@ export default async function RewardsConsolePage() {
     entries = (rows ?? []).map((r) => ({
       ...r,
       subject_name: r.team_member?.full_name ?? r.user?.full_name ?? "—",
-      task_name: r.task?.name ?? null,
+      task_name: r.task_label ?? r.task?.name ?? null,
     }));
   }
 
@@ -112,9 +120,6 @@ export default async function RewardsConsolePage() {
             <>
               <Link href="/rewards/console/approvals" className="text-primary text-sm hover:underline">
                 Approvals
-              </Link>
-              <Link href="/rewards/console/categories" className="text-primary text-sm hover:underline">
-                Categories
               </Link>
               <Link href="/rewards/console/metrics" className="text-primary text-sm hover:underline">
                 Metrics

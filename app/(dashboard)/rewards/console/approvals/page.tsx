@@ -82,7 +82,7 @@ export default async function RewardApprovalsPage() {
                     <div key={item.id} className="px-3 py-2">
                       <div className="flex items-center justify-between text-sm">
                         <span>
-                          {item.task?.name ?? "Manual amount"}
+                          {item.task_label ?? item.task?.name ?? "Manual amount"}
                           {item.multiplier !== 1 && (
                             <span className="text-muted-foreground"> × {item.multiplier}</span>
                           )}

@@ -38,6 +38,11 @@ export default async function PeerQuestionsPage() {
       .limit(100),
   ]);
 
+  // Every question ever asked (active or not), in form order, so a response
+  // shows its answer — or a dash for an unanswered optional one — for each.
+  // Answers keyed by a since-deleted question have no text left to show.
+  const knownQuestionIds = new Set((questions ?? []).map((q) => q.id));
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -105,6 +110,7 @@ export default async function PeerQuestionsPage() {
                 <TableRow>
                   <TableHead>Nominee</TableHead>
                   <TableHead>Nominator</TableHead>
+                  <TableHead>Answers</TableHead>
                   <TableHead>Public</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -117,6 +123,30 @@ export default async function PeerQuestionsPage() {
                       {r.nominator_name}
                       {r.is_anonymous && <Badge variant="secondary" className="ml-2">Anonymous on public page</Badge>}
                       {r.nominator_email && <span className="text-muted-foreground"> ({r.nominator_email})</span>}
+                    </TableCell>
+                    <TableCell className="max-w-md whitespace-normal">
+                      <dl className="space-y-2 text-sm">
+                        {(questions ?? []).map((q) => {
+                          const answer = ((r.answers as Record<string, string> | null) ?? {})[q.id]?.trim();
+                          return (
+                            <div key={q.id}>
+                              <dt className="text-muted-foreground text-xs">
+                                {q.question_text}
+                                {!q.is_active && " (inactive)"}
+                              </dt>
+                              <dd className={answer ? "whitespace-pre-wrap" : "text-muted-foreground"}>{answer || "—"}</dd>
+                            </div>
+                          );
+                        })}
+                        {Object.entries((r.answers as Record<string, string> | null) ?? {})
+                          .filter(([id, a]) => !knownQuestionIds.has(id) && a?.trim())
+                          .map(([id, a]) => (
+                            <div key={id}>
+                              <dt className="text-muted-foreground text-xs">(Removed question)</dt>
+                              <dd className="whitespace-pre-wrap">{a}</dd>
+                            </div>
+                          ))}
+                      </dl>
                     </TableCell>
                     <TableCell>
                       <ResponsePublicSwitch id={r.id} isPublic={r.is_public} />

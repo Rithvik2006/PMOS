@@ -7,11 +7,7 @@ import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import {
   awardPointsFormSchema,
-  rewardTaskCategoryFormSchema,
-  rewardTaskFormSchema,
-  rewardTaskCsvRowSchema,
   rejectRewardEntryFormSchema,
-  type RewardTaskImportResult,
 } from "@/lib/validation/rewards";
 import { parseOrThrow } from "@/lib/validation/parse";
 
@@ -40,16 +36,46 @@ export async function awardPoints(values: unknown) {
 
   const supabase = await createClient();
 
-  const taskIds = [...new Set(parsed.items.map((i) => i.task_id).filter((id): id is string => id !== null))];
-  const taskPointsById = new Map<string, number>();
-  if (taskIds.length > 0) {
-    const { data: tasks, error: tasksError } = await supabase
-      .from("reward_tasks")
-      .select("id, points_value")
-      .in("id", taskIds);
-    if (tasksError) throw new Error(tasksError.message);
-    if ((tasks ?? []).length !== taskIds.length) throw new Error("One or more tasks were not found");
-    for (const t of tasks ?? []) taskPointsById.set(t.id, t.points_value);
+  // Tasks are RnR metric parameters: points come from the chosen band
+  // (looked up here, never trusted from the client). A parameter with no
+  // bands falls back to its max_points.
+  const parameterIds = [
+    ...new Set(parsed.items.map((i) => i.metric_parameter_id).filter((id): id is string => id !== null)),
+  ];
+  const parametersById = new Map<
+    string,
+    { name: string; max_points: number; bands: { points: number; label: string }[]; tabLabel: string }
+  >();
+  if (parameterIds.length > 0) {
+    const { data: parameters, error: parametersError } = await supabase
+      .from("rnr_metric_parameters")
+      .select("id, name, max_points, bands, tab:rnr_metric_tabs(label)")
+      .in("id", parameterIds);
+    if (parametersError) throw new Error(parametersError.message);
+    if ((parameters ?? []).length !== parameterIds.length) throw new Error("One or more tasks were not found");
+    for (const p of parameters ?? []) {
+      parametersById.set(p.id, {
+        name: p.name,
+        max_points: p.max_points,
+        bands: (p.bands as { points: number; label: string }[] | null) ?? [],
+        tabLabel: p.tab?.label ?? "",
+      });
+    }
+  }
+
+  // Resolves one item to its base points and a label that stays readable on
+  // the entry even if the parameter is later renamed or deleted.
+  function resolveTask(item: (typeof parsed.items)[number]) {
+    if (!item.metric_parameter_id) return { basePoints: item.manual_points!, label: null };
+    const parameter = parametersById.get(item.metric_parameter_id)!;
+    const bandIndex = item.band_index ?? 0;
+    if (parameter.bands.length === 0) {
+      return { basePoints: parameter.max_points, label: `${parameter.tabLabel} — ${parameter.name}` };
+    }
+    const band = parameter.bands[bandIndex];
+    if (!band) throw new Error(`"${parameter.name}" has no such point band`);
+    const bandSuffix = parameter.bands.length > 1 ? ` (${band.label})` : "";
+    return { basePoints: band.points, label: `${parameter.tabLabel} — ${parameter.name}${bandSuffix}` };
   }
 
   const status: "approved" | "pending" = parsed.subject_type === "sm" ? "approved" : "pending";
@@ -61,11 +87,12 @@ export async function awardPoints(values: unknown) {
   const batchId = crypto.randomUUID();
 
   const rows = parsed.items.map((item) => {
-    const basePoints = item.task_id ? taskPointsById.get(item.task_id)! : item.manual_points!;
+    const { basePoints, label } = resolveTask(item);
     return {
       team_member_id: parsed.subject_type === "jm" ? parsed.team_member_id : null,
       user_id: parsed.subject_type === "sm" ? parsed.user_id : null,
-      task_id: item.task_id,
+      metric_parameter_id: item.metric_parameter_id,
+      task_label: label,
       multiplier: item.quantity,
       points: Math.round(basePoints * item.quantity) * sign,
       period: parsed.period,
@@ -231,167 +258,4 @@ async function notifyAwarder(
   if (awarder?.role === "senior_manager") {
     await createNotification({ recipientUserId: awardedBy, title, body, linkUrl: "/rewards/console" });
   }
-}
-
-export async function createRewardTaskCategory(values: unknown) {
-  const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = parseOrThrow(rewardTaskCategoryFormSchema, values);
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("reward_task_categories")
-    .insert({ name: parsed.name })
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
-
-  await logActivity({ actor, module: "reward_task_categories", recordId: data.id, action: "create", newValue: data });
-
-  revalidatePath("/rewards/console/categories");
-  return data;
-}
-
-export async function updateRewardTaskCategory(id: string, values: unknown) {
-  const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = parseOrThrow(rewardTaskCategoryFormSchema, values);
-
-  const supabase = await createClient();
-  const { data: before } = await supabase.from("reward_task_categories").select("*").eq("id", id).single();
-
-  const { data, error } = await supabase
-    .from("reward_task_categories")
-    .update({ name: parsed.name })
-    .eq("id", id)
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
-
-  await logActivity({
-    actor,
-    module: "reward_task_categories",
-    recordId: id,
-    action: "update",
-    previousValue: before,
-    newValue: data,
-  });
-
-  revalidatePath("/rewards/console/categories");
-  return data;
-}
-
-export async function deleteRewardTaskCategory(id: string) {
-  const actor = await requireRole(...ORG_MANAGER_ROLES);
-
-  const supabase = await createClient();
-  const { data: before } = await supabase.from("reward_task_categories").select("*").eq("id", id).single();
-
-  const { error } = await supabase.from("reward_task_categories").delete().eq("id", id);
-  if (error) throw new Error(error.message);
-
-  await logActivity({ actor, module: "reward_task_categories", recordId: id, action: "delete", previousValue: before });
-
-  revalidatePath("/rewards/console/categories");
-}
-
-export async function createRewardTask(values: unknown) {
-  const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = parseOrThrow(rewardTaskFormSchema, values);
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("reward_tasks")
-    .insert({ category_id: parsed.category_id, name: parsed.name, points_value: parsed.points_value })
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
-
-  await logActivity({ actor, module: "reward_tasks", recordId: data.id, action: "create", newValue: data });
-
-  revalidatePath("/rewards/console/categories");
-  return data;
-}
-
-export async function updateRewardTask(id: string, values: unknown) {
-  const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const parsed = parseOrThrow(rewardTaskFormSchema, values);
-
-  const supabase = await createClient();
-  const { data: before } = await supabase.from("reward_tasks").select("*").eq("id", id).single();
-
-  const { data, error } = await supabase
-    .from("reward_tasks")
-    .update({ category_id: parsed.category_id, name: parsed.name, points_value: parsed.points_value })
-    .eq("id", id)
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
-
-  await logActivity({
-    actor,
-    module: "reward_tasks",
-    recordId: id,
-    action: "update",
-    previousValue: before,
-    newValue: data,
-  });
-
-  revalidatePath("/rewards/console/categories");
-  return data;
-}
-
-export async function deleteRewardTask(id: string) {
-  const actor = await requireRole(...ORG_MANAGER_ROLES);
-
-  const supabase = await createClient();
-  const { data: before } = await supabase.from("reward_tasks").select("*").eq("id", id).single();
-
-  const { error } = await supabase.from("reward_tasks").delete().eq("id", id);
-  if (error) throw new Error(error.message);
-
-  await logActivity({ actor, module: "reward_tasks", recordId: id, action: "delete", previousValue: before });
-
-  revalidatePath("/rewards/console/categories");
-}
-
-// Bulk CSV import — same two-step "parse, then resolve category name to
-// id, then insert one row at a time reporting success/failure" shape as
-// bulkCreateUsers in lib/actions/users.ts.
-export async function bulkImportRewardTasks(rows: unknown[]): Promise<RewardTaskImportResult[]> {
-  const actor = await requireRole(...ORG_MANAGER_ROLES);
-  const supabase = await createClient();
-
-  const { data: categories } = await supabase.from("reward_task_categories").select("id, name");
-  const categoryIdByName = new Map((categories ?? []).map((c) => [c.name.trim().toLowerCase(), c.id]));
-
-  const results: RewardTaskImportResult[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const rowNumber = i + 2; // header row is line 1
-    try {
-      const row = parseOrThrow(rewardTaskCsvRowSchema, rows[i]);
-      const categoryId = row.category ? (categoryIdByName.get(row.category.trim().toLowerCase()) ?? null) : null;
-      if (row.category && !categoryId) {
-        throw new Error(`Unrecognized category "${row.category}"`);
-      }
-
-      const { data, error } = await supabase
-        .from("reward_tasks")
-        .insert({ category_id: categoryId, name: row.name, points_value: row.points_value })
-        .select()
-        .single();
-      if (error) throw new Error(error.message);
-
-      await logActivity({ actor, module: "reward_tasks", recordId: data.id, action: "create", newValue: data });
-      results.push({ row: rowNumber, name: row.name, status: "success" });
-    } catch (e) {
-      results.push({
-        row: rowNumber,
-        name: typeof (rows[i] as Record<string, unknown>)?.name === "string" ? (rows[i] as { name: string }).name : "",
-        status: "error",
-        error_message: e instanceof Error ? e.message : "Invalid row",
-      });
-    }
-  }
-
-  revalidatePath("/rewards/console/categories");
-  return results;
 }

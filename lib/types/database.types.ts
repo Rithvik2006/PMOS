@@ -3497,6 +3497,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          metric_parameter_id: string | null
           multiplier: number
           note: string | null
           period: string
@@ -3507,6 +3508,7 @@ export type Database = {
           reviewed_by: string | null
           status: Database["public"]["Enums"]["reward_entry_status_enum"]
           task_id: string | null
+          task_label: string | null
           team_member_id: string | null
           updated_at: string
           updated_by: string | null
@@ -3518,6 +3520,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          metric_parameter_id?: string | null
           multiplier?: number
           note?: string | null
           period: string
@@ -3528,6 +3531,7 @@ export type Database = {
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["reward_entry_status_enum"]
           task_id?: string | null
+          task_label?: string | null
           team_member_id?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -3539,6 +3543,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          metric_parameter_id?: string | null
           multiplier?: number
           note?: string | null
           period?: string
@@ -3549,6 +3554,7 @@ export type Database = {
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["reward_entry_status_enum"]
           task_id?: string | null
+          task_label?: string | null
           team_member_id?: string | null
           updated_at?: string
           updated_by?: string | null
