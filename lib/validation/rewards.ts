@@ -100,7 +100,9 @@ export const peerQuestionFormSchema = z
     is_required: z.boolean().default(true),
     // Only used (and required to have 2+ non-empty entries) when
     // question_type is "choice" — the options a respondent picks from.
-    choices: z.array(z.string().trim().min(1)).optional(),
+    // Blank entries are allowed here (the form keeps empty slots around) and
+    // dropped by the actions; the refine below counts only non-empty ones.
+    choices: z.array(z.string().trim()).optional(),
   })
   .refine((v) => v.question_type !== "choice" || (v.choices?.filter(Boolean).length ?? 0) >= 2, {
     message: "Add at least 2 choices",

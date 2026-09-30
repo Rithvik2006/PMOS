@@ -90,7 +90,7 @@ function QuestionForm({
         helper_text: helperText,
         question_type: type,
         is_required: required,
-        choices,
+        choices: type === "choice" ? choices.map((c) => c.trim()).filter(Boolean) : [],
       });
     } finally {
       setIsPending(false);
