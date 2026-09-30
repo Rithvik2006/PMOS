@@ -1,9 +1,10 @@
-import { getLeaderboard } from "@/lib/rewards-public-data";
+import { getLeaderboard, getStandingsPublic } from "@/lib/rewards-public-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { currentPeriod, formatPeriod, shiftPeriod } from "@/lib/period";
 import { NavSelect } from "../_components/nav-select";
 import { NavTabs } from "../_components/nav-tabs";
 import { RecognitionsView } from "./recognitions-view";
+import { StandingsHidden } from "../_components/standings-hidden";
 
 type Granularity = "month" | "quarter";
 
@@ -37,6 +38,18 @@ export default async function RewardsRecognitionsPage({
 }: {
   searchParams: Promise<{ granularity?: string; period?: string; department?: string }>;
 }) {
+  if (!(await getStandingsPublic())) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">🏆 Recognitions</h1>
+          <p className="text-muted-foreground text-sm">Top performers by month and quarter — overall and per department.</p>
+        </div>
+        <StandingsHidden />
+      </div>
+    );
+  }
+
   const { granularity: rawGranularity, period: rawPeriod, department: departmentFilter } = await searchParams;
   const granularity: Granularity = rawGranularity === "quarter" ? "quarter" : "month";
   const isOverall = !rawPeriod || rawPeriod === "overall";

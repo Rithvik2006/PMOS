@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { isOrgManager as isStandingsManager } from "@/lib/auth/guards";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,6 +16,7 @@ import {
 import { formatPeriod } from "@/lib/period";
 import { AwardPointsDialog } from "./award-dialog";
 import { DeleteEntryButton } from "./approval-actions";
+import { StandingsToggle } from "./standings-toggle";
 import type { Tables } from "@/lib/types/database.types";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "destructive"> = {
@@ -32,6 +34,13 @@ export default async function RewardsConsolePage() {
 
   const isOrgManager = user.role !== "senior_manager";
   const supabase = await createClient();
+
+  // Only Administrator/LCP/PM Manager/VP of People Management can publish the
+  // standings (narrower than isOrgManager above, which includes any VP).
+  const canPublishStandings = isStandingsManager(user);
+  const { data: settings } = canPublishStandings
+    ? await supabase.from("rewards_settings").select("standings_public").eq("id", true).maybeSingle()
+    : { data: null };
 
   // Tasks are the RnR metric parameters (Rewards > Metrics), in tab order
   // then parameter order, each carrying its point bands.
@@ -136,6 +145,7 @@ export default async function RewardsConsolePage() {
               </Link>
             </>
           )}
+          {canPublishStandings && <StandingsToggle isPublic={settings?.standings_public ?? false} />}
           <AwardPointsDialog
             subjectType={isOrgManager ? "sm" : "jm"}
             subjects={subjects}

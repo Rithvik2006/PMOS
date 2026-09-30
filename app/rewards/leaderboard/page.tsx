@@ -1,8 +1,9 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { getLeaderboard } from "@/lib/rewards-public-data";
+import { getLeaderboard, getStandingsPublic } from "@/lib/rewards-public-data";
 import { currentPeriod, formatPeriod, shiftPeriod } from "@/lib/period";
 import { NavSelect } from "../_components/nav-select";
 import { MemberRow } from "../_components/member-row";
+import { StandingsHidden } from "../_components/standings-hidden";
 
 function recentMonths(count: number): string[] {
   const months: string[] = [];
@@ -19,6 +20,18 @@ export default async function RewardsLeaderboardPage({
 }: {
   searchParams: Promise<{ period?: string }>;
 }) {
+  if (!(await getStandingsPublic())) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">🏆 Leaderboard</h1>
+          <p className="text-muted-foreground text-sm">Live standings — updated as recognition is awarded.</p>
+        </div>
+        <StandingsHidden />
+      </div>
+    );
+  }
+
   const { period } = await searchParams;
   const isOverall = !period;
   const { members, departments, teams } = await getLeaderboard(period || undefined);

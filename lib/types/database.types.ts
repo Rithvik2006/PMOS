@@ -3715,6 +3715,35 @@ export type Database = {
           },
         ]
       }
+      rewards_settings: {
+        Row: {
+          id: boolean
+          standings_public: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: boolean
+          standings_public?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          standings_public?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rewards_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rnr_metric_parameters: {
         Row: {
           bands: Json

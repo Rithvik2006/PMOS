@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireRole } from "@/lib/auth/guards";
+import { requireOrgManager, requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import {
@@ -258,4 +258,35 @@ async function notifyAwarder(
   if (awarder?.role === "senior_manager") {
     await createNotification({ recipientUserId: awardedBy, title, body, linkUrl: "/rewards/console" });
   }
+}
+
+// Shows/hides the real standings on the public Leaderboard and Recognitions
+// pages. Administrator, LCP, PM Manager and the VP of People Management only
+// (the same set the rewards_settings RLS policy allows).
+export async function setStandingsPublic(isPublic: boolean) {
+  const actor = await requireOrgManager();
+  const supabase = await createClient();
+
+  const { data: before } = await supabase.from("rewards_settings").select("*").eq("id", true).single();
+  const { data, error } = await supabase
+    .from("rewards_settings")
+    .update({ standings_public: isPublic, updated_at: new Date().toISOString(), updated_by: actor.id })
+    .eq("id", true)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "rewards_settings",
+    recordId: "standings",
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+
+  revalidatePath("/rewards/console");
+  revalidatePath("/rewards/leaderboard");
+  revalidatePath("/rewards/recognitions");
+  return data;
 }

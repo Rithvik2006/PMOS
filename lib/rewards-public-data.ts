@@ -7,6 +7,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // here must select only intentionally public-safe columns (name,
 // department, points, photo) and never email/notes/rejection reasons.
 
+// Whether the Leaderboard and Recognitions pages show real standings — an
+// org manager flips this on once the month's points are signed off (see
+// rewards_settings). Defaults to hidden if the row is somehow missing.
+export async function getStandingsPublic(): Promise<boolean> {
+  const admin = createAdminClient();
+  const { data } = await admin.from("rewards_settings").select("standings_public").eq("id", true).maybeSingle();
+  return data?.standings_public ?? false;
+}
+
 export type LeaderboardMember = {
   id: string;
   full_name: string;
