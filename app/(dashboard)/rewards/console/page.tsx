@@ -181,6 +181,13 @@ export default async function RewardsConsolePage() {
                   // An org manager can delete any entry; a Senior Manager
                   // only their own still-pending JM submissions (matches
                   // the reward_entries_delete RLS policy exactly).
+                  // Editing: an org manager can edit a Senior Manager's entry; a
+                  // Senior Manager can edit their own award to a Junior Manager
+                  // until an org manager reviews it (matches the
+                  // reward_entries_update* RLS policies).
+                  const canEdit = isOrgManager
+                    ? e.user_id !== null
+                    : e.team_member_id !== null && e.status === "pending" && e.awarded_by === user.id;
                   const canDelete = isOrgManager || (e.team_member_id !== null && e.status === "pending" && e.awarded_by === user.id);
                   return (
                     <TableRow key={e.id}>
@@ -194,7 +201,7 @@ export default async function RewardsConsolePage() {
                       <TableCell className="text-muted-foreground max-w-[220px] whitespace-normal break-words text-sm">{e.note ?? "—"}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
-                          {isOrgManager && e.user_id && (
+                          {canEdit && (
                             <EditEntryDialog
                               key={`${e.id}|${e.points}|${e.period}|${e.note ?? ""}`}
                               id={e.id}
@@ -202,6 +209,7 @@ export default async function RewardsConsolePage() {
                               points={e.points}
                               note={e.note}
                               period={e.period}
+                              notifiesSubject={e.user_id !== null}
                             />
                           )}
                           {canDelete && <DeleteEntryButton id={e.id} />}

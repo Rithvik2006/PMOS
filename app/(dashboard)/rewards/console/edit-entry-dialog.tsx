@@ -25,12 +25,15 @@ export function EditEntryDialog({
   points,
   note,
   period,
+  notifiesSubject,
 }: {
   id: string;
   subjectName: string;
   points: number;
   note: string | null;
   period: string;
+  // True for Senior Manager entries (they get a notification if points change).
+  notifiesSubject: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -76,7 +79,7 @@ export function EditEntryDialog({
           <DialogTitle>Edit points entry</DialogTitle>
           <DialogDescription>
             {subjectName} — currently {points >= 0 ? "+" : ""}
-            {points} in {formatPeriod(period)}. They&apos;ll be notified if the points change.
+            {points} in {formatPeriod(period)}.{notifiesSubject && " They'll be notified if the points change."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

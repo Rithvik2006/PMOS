@@ -161,14 +161,16 @@ export async function deleteRewardEntry(id: string) {
   revalidatePath("/rewards/console/approvals");
 }
 
-// Edits an already-awarded points entry for a Senior Manager (org managers
-// only — the reward_entries_update RLS policy). Points are set directly, so a
-// "+3 → +5" fix is just a new total; the multiplier and task label are left as
-// they were. Returned as { error } rather than thrown, since production hides
-// a thrown message behind a generic error.
+// Edits an already-awarded points entry. Org managers can edit entries awarded
+// to a Senior Manager; a Senior Manager can edit their own still-pending awards
+// to their Junior Managers (once an org manager approves them they're locked —
+// the reward_entries_update* RLS policies enforce both). Points are set
+// directly, so a "+3 → +5" fix is just a new total; the multiplier and task
+// label are left as they were. Returned as { error } rather than thrown, since
+// production hides a thrown message behind a generic error.
 export async function updateRewardEntry(id: string, values: unknown): Promise<{ error: string | null }> {
   try {
-    const actor = await requireRole(...ORG_MANAGER_ROLES);
+    const actor = await requireRole("senior_manager", ...ORG_MANAGER_ROLES);
     const parsed = parseOrThrow(editRewardEntryFormSchema, values);
 
     const supabase = await createClient();
@@ -178,15 +180,25 @@ export async function updateRewardEntry(id: string, values: unknown): Promise<{ 
       .eq("id", id)
       .single();
     if (beforeError) throw new Error(beforeError.message);
-    if (!before.user_id) throw new Error("Only Senior Manager entries can be edited here");
+    if (actor.role === "senior_manager") {
+      if (!before.team_member_id || before.awarded_by !== actor.id) {
+        throw new Error("You can only edit points you awarded to your own Junior Managers");
+      }
+      if (before.status !== "pending") {
+        throw new Error("This award has already been reviewed, so it can't be edited");
+      }
+    } else if (!before.user_id) {
+      throw new Error("Only Senior Manager entries can be edited here");
+    }
 
     const { data, error } = await supabase
       .from("reward_entries")
       .update({ points: parsed.points, note: parsed.note, period: parsed.period })
       .eq("id", id)
       .select()
-      .single();
+      .maybeSingle();
     if (error) throw new Error(error.message);
+    if (!data) throw new Error("You can't edit this entry");
 
     await logActivity({
       actor,
@@ -195,10 +207,10 @@ export async function updateRewardEntry(id: string, values: unknown): Promise<{ 
       action: "update",
       previousValue: before,
       newValue: data,
-      teamLeaderId: before.user_id,
+      teamLeaderId: before.user_id ?? undefined,
     });
 
-    if (before.points !== data.points) {
+    if (before.user_id && before.points !== data.points) {
       await createNotification({
         recipientUserId: before.user_id,
         title: "Your points were updated",
