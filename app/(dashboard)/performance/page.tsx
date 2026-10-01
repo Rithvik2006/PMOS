@@ -4,25 +4,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  AddCustomParameterDialog,
-  RemoveCustomParameterDialog,
-  RecordPerformanceDialog,
-  QuickAddWeeklyTask,
-  WeeklyTaskCheckbox,
-  RemoveWeeklyTaskButton,
-} from "./performance-dialogs";
+import { AddCustomParameterDialog, RemoveCustomParameterDialog } from "./performance-dialogs";
+import { MemberWeekCard } from "./member-week-card";
+import { WeekNav } from "@/components/shared/week-nav";
 import { currentPeriod, formatPeriod, shiftPeriod } from "@/lib/period";
-import { weeksInMonth, formatWeekLabel, currentWeekStart } from "@/lib/week";
+import { weeksInMonth, currentWeekStart } from "@/lib/week";
 import type { Tables } from "@/lib/types/database.types";
 
 // Prev/Today/Next controls so past months stay reachable instead of the
@@ -51,30 +37,6 @@ function PeriodNav({ period }: { period: string }) {
       >
         <ChevronRight className="size-4" />
       </Link>
-    </div>
-  );
-}
-
-// One week at a time (instead of every week stacked under every Junior
-// Manager) — the page used to be 4-5x longer than it needed to be, which is
-// what made it easy to scroll past a Junior Manager or a week while assigning.
-function WeekNav({ period, weeks, selected }: { period: string; weeks: string[]; selected: string }) {
-  const thisWeek = currentWeekStart();
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {weeks.map((w, i) => (
-        <Link
-          key={w}
-          href={`/performance?period=${period}&week=${w}`}
-          className={`rounded-md border px-3 py-1.5 text-sm ${
-            w === selected ? "bg-primary text-primary-foreground border-primary" : "hover:bg-accent"
-          }`}
-        >
-          <span className="font-medium">Week {i + 1}</span>
-          <span className={w === selected ? "ml-2 opacity-80" : "text-muted-foreground ml-2"}>{formatWeekLabel(w)}</span>
-          {w === thisWeek && <span className="ml-2 text-xs font-medium">· This week</span>}
-        </Link>
-      ))}
     </div>
   );
 }
@@ -201,7 +163,7 @@ export default async function PerformancePage({
         </Card>
       ) : (
         <>
-          <WeekNav period={period} weeks={weeks} selected={selectedWeek} />
+          <WeekNav basePath="/performance" period={period} weeks={weeks} selected={selectedWeek} />
 
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted-foreground">Jump to:</span>
@@ -213,93 +175,24 @@ export default async function PerformancePage({
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            {members.map((member) => {
-              const weekTasks = tasksByMemberWeek.get(`${member.id}|${selectedWeek}`) ?? [];
-              const done = weekTasks.filter((t) => t.is_completed).length;
-              const recorded = parameters.filter((p) => {
-                const r = recordByKey.get(recordKey(member.id, p.id, selectedWeek));
-                return r && (r.target !== null || r.achieved !== null);
-              }).length;
-              return (
-                <Card key={member.id} id={`jm-${member.id}`} className="scroll-mt-4">
-                  <CardHeader>
-                    <CardTitle className="flex items-center justify-between gap-2">
-                      <span>{member.full_name}</span>
-                      <span className="text-muted-foreground text-xs font-normal">
-                        {weekTasks.length === 0 ? "No tasks" : `${done}/${weekTasks.length} tasks done`}
-                      </span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">Weekly Tasks · {formatWeekLabel(selectedWeek)}</p>
-                      {weekTasks.length === 0 ? (
-                        <p className="text-muted-foreground text-xs">No tasks assigned yet.</p>
-                      ) : (
-                        <ul className="space-y-1">
-                          {weekTasks.map((t) => (
-                            <li key={t.id} className="flex items-center gap-2 text-sm">
-                              <WeeklyTaskCheckbox id={t.id} isCompleted={t.is_completed} />
-                              <span className={t.is_completed ? "flex-1 line-through opacity-70" : "flex-1"}>
-                                {t.task_text}
-                              </span>
-                              <RemoveWeeklyTaskButton id={t.id} />
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <QuickAddWeeklyTask teamMemberId={member.id} weekStartDate={selectedWeek} />
-                    </div>
-
-                    <details className="rounded-lg border">
-                      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
-                        Performance targets
-                        <span className="text-muted-foreground ml-2 text-xs font-normal">
-                          {recorded}/{parameters.length} recorded
-                        </span>
-                      </summary>
-                      <div className="border-t px-3 pb-3">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Parameter</TableHead>
-                              <TableHead>Target / Achieved</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {parameters.map((p) => {
-                              const record = recordByKey.get(recordKey(member.id, p.id, selectedWeek));
-                              return (
-                                <TableRow key={p.id}>
-                                  <TableCell className="font-medium">
-                                    {p.parameter_name}
-                                    {p.team_id && (
-                                      <Badge variant="outline" className="ml-2">
-                                        Custom
-                                      </Badge>
-                                    )}
-                                  </TableCell>
-                                  <TableCell>
-                                    <RecordPerformanceDialog
-                                      parameterId={p.id}
-                                      parameterName={p.parameter_name}
-                                      teamMemberId={member.id}
-                                      weekStartDate={selectedWeek}
-                                      weekLabel={formatWeekLabel(selectedWeek)}
-                                      current={record ? { target: record.target, achieved: record.achieved } : null}
-                                    />
-                                  </TableCell>
-                                </TableRow>
-                              );
-                            })}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    </details>
-                  </CardContent>
-                </Card>
-              );
-            })}
+            {members.map((member) => (
+              <MemberWeekCard
+                key={member.id}
+                anchorId={`jm-${member.id}`}
+                member={member}
+                week={selectedWeek}
+                tasks={tasksByMemberWeek.get(`${member.id}|${selectedWeek}`) ?? []}
+                parameters={parameters}
+                recordsByParameter={
+                  new Map(
+                    parameters.flatMap((p) => {
+                      const r = recordByKey.get(recordKey(member.id, p.id, selectedWeek));
+                      return r ? [[p.id, r] as const] : [];
+                    }),
+                  )
+                }
+              />
+            ))}
           </div>
         </>
       )}

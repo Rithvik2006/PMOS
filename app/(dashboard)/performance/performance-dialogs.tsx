@@ -29,8 +29,6 @@ import {
   type PerformanceParameterFormValues,
   performanceRecordFormSchema,
   type PerformanceRecordFormValues,
-  weeklyTaskFormSchema,
-  type WeeklyTaskFormValues,
 } from "@/lib/validation/performance";
 import {
   createTeamPerformanceParameter,
@@ -280,68 +278,6 @@ export function RecordPerformanceDialog({
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Saving..." : "Save"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export function AddWeeklyTaskDialog({
-  teamMemberId,
-  weekStartDate,
-}: {
-  teamMemberId: string;
-  weekStartDate: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const router = useRouter();
-  const form = useForm<WeeklyTaskFormValues>({
-    resolver: zodResolver(weeklyTaskFormSchema),
-    defaultValues: { team_member_id: teamMemberId, week_start_date: weekStartDate, task_text: "" },
-  });
-
-  async function onSubmit(values: WeeklyTaskFormValues) {
-    try {
-      await addWeeklyTask(values);
-      toast.success("Task added");
-      setOpen(false);
-      form.reset({ team_member_id: teamMemberId, week_start_date: weekStartDate, task_text: "" });
-      router.refresh();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to add task");
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
-          + Task
-        </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add weekly task</DialogTitle>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="task_text"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Task</FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <DialogFooter>
-              <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? "Adding..." : "Add"}
               </Button>
             </DialogFooter>
           </form>
