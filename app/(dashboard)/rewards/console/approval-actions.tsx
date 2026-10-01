@@ -19,6 +19,7 @@ import {
   approveRewardEntries,
   rejectRewardBatch,
   deleteRewardEntry,
+  unapproveRewardEntry,
 } from "@/lib/actions/rewards";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -152,6 +153,31 @@ export function ApproveSelectedDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Moves an approved entry back to pending (see unapproveRewardEntry).
+export function UnapproveButton({ id }: { id: string }) {
+  const [isPending, setIsPending] = useState(false);
+  const router = useRouter();
+
+  async function handleUnapprove() {
+    if (!confirm("Move this back to pending? It will need approving again.")) return;
+    setIsPending(true);
+    const { error } = await unapproveRewardEntry(id);
+    setIsPending(false);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    toast.success("Moved back to pending");
+    router.refresh();
+  }
+
+  return (
+    <Button size="sm" variant="outline" onClick={handleUnapprove} disabled={isPending}>
+      {isPending ? "Unapproving..." : "Unapprove"}
+    </Button>
   );
 }
 

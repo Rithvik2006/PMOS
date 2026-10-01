@@ -5,7 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatPeriod } from "@/lib/period";
 import { BackLink } from "@/components/shared/back-link";
-import { ApproveButton, ApproveAllButton, ApproveSelectedDialog, RejectDialog } from "../approval-actions";
+import {
+  ApproveButton,
+  ApproveAllButton,
+  ApproveSelectedDialog,
+  RejectDialog,
+  UnapproveButton,
+} from "../approval-actions";
 
 const ORG_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"];
 
@@ -26,6 +32,22 @@ export default async function RewardApprovalsPage() {
     )
     .eq("status", "pending")
     .order("created_at", { ascending: true });
+
+  // Recently approved Junior Manager awards (last 60 days), so a mistaken
+  // approval can be undone from here.
+  const since = new Date();
+  since.setDate(since.getDate() - 60);
+  const sinceIso = since.toISOString();
+  const { data: approvedRows } = await supabase
+    .from("reward_entries")
+    .select(
+      "*, team_member:team_members(full_name), awarder:users!reward_entries_awarded_by_fkey(full_name), task:reward_tasks(name)",
+    )
+    .eq("status", "approved")
+    .not("team_member_id", "is", null)
+    .gte("reviewed_at", sinceIso)
+    .order("reviewed_at", { ascending: false })
+    .limit(300);
 
   // Pending awards grouped Team Leader -> Junior Manager -> submission. Every
   // task a Senior Manager awarded to one Junior Manager in a single
@@ -98,6 +120,32 @@ export default async function RewardApprovalsPage() {
       members: [...tl.members.values()].sort((a, b) => a.name.localeCompare(b.name)),
     }));
   const totalSubmissions = batches.size;
+
+  // Same Team Leader -> Junior Manager grouping for the approved list.
+  const approvedByTl = new Map<string, { name: string; members: Map<string, { name: string; entries: NonNullable<typeof approvedRows> }> }>();
+  for (const r of approvedRows ?? []) {
+    let tl = approvedByTl.get(r.awarded_by);
+    if (!tl) {
+      tl = { name: r.awarder?.full_name ?? "—", members: new Map() };
+      approvedByTl.set(r.awarded_by, tl);
+    }
+    const memberId = r.team_member_id ?? "unknown";
+    let m = tl.members.get(memberId);
+    if (!m) {
+      m = { name: r.team_member?.full_name ?? "—", entries: [] };
+      tl.members.set(memberId, m);
+    }
+    m.entries.push(r);
+  }
+  const approvedGroups = [...approvedByTl.entries()]
+    .sort((a, b) => a[1].name.localeCompare(b[1].name))
+    .map(([id, tl]) => ({
+      id,
+      name: tl.name,
+      members: [...tl.members.entries()]
+        .sort((a, b) => a[1].name.localeCompare(b[1].name))
+        .map(([memberId, m]) => ({ memberId, ...m })),
+    }));
 
   return (
     <div className="space-y-6">
@@ -224,6 +272,52 @@ export default async function RewardApprovalsPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {approvedGroups.length > 0 && (
+        <details className="rounded-lg border">
+          <summary className="cursor-pointer px-4 py-3 font-medium">
+            Recently approved
+            <span className="text-muted-foreground ml-2 text-sm font-normal">
+              last 60 days · {(approvedRows ?? []).length} entr{(approvedRows ?? []).length === 1 ? "y" : "ies"} — unapprove
+              to move one back to pending
+            </span>
+          </summary>
+          <div className="space-y-4 border-t p-4">
+            {approvedGroups.map((tl) => (
+              <div key={tl.id} className="space-y-2">
+                <h3 className="font-medium">{tl.name}</h3>
+                {tl.members.map((member) => (
+                  <section key={member.memberId} className="space-y-1 rounded-lg border p-3">
+                    <h4 className="text-sm font-medium">{member.name}</h4>
+                    <div className="divide-y rounded-md border">
+                      {member.entries.map((item) => (
+                        <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                          <div className="min-w-0 flex-1 text-sm">
+                            <span>
+                              {item.task_label ?? item.task?.name ?? "Manual amount"}
+                              {item.multiplier !== 1 && (
+                                <span className="text-muted-foreground"> × {item.multiplier}</span>
+                              )}
+                            </span>
+                            <span className="text-muted-foreground block text-xs">
+                              {formatPeriod(item.period)}
+                              {item.reviewed_at &&
+                                ` · approved ${new Date(item.reviewed_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
+                              {item.note && ` · ${item.note}`}
+                            </span>
+                          </div>
+                          <Badge variant={item.points < 0 ? "destructive" : "success"}>{signed(item.points)}</Badge>
+                          <UnapproveButton id={item.id} />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ))}
+          </div>
+        </details>
       )}
     </div>
   );

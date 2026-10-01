@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/table";
 import { formatPeriod } from "@/lib/period";
 import { AwardPointsDialog } from "./award-dialog";
-import { DeleteEntryButton } from "./approval-actions";
+import { DeleteEntryButton, UnapproveButton } from "./approval-actions";
 import { StandingsToggle } from "./standings-toggle";
 import { EditEntryDialog } from "./edit-entry-dialog";
 import type { Tables } from "@/lib/types/database.types";
@@ -211,6 +211,9 @@ export default async function RewardsConsolePage() {
                               period={e.period}
                               notifiesSubject={e.user_id !== null}
                             />
+                          )}
+                          {isOrgManager && e.team_member_id !== null && e.status === "approved" && (
+                            <UnapproveButton id={e.id} />
                           )}
                           {canDelete && <DeleteEntryButton id={e.id} />}
                         </div>

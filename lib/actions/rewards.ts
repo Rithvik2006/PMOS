@@ -274,6 +274,61 @@ export async function approveRewardBatch(batchId: string) {
   return data;
 }
 
+// Moves an approved Junior Manager award back to pending (an org manager
+// approved it by mistake, or wants to look again). It then reappears on the
+// approvals page to be re-approved or rejected. Only awards a Senior Manager
+// made to a Junior Manager go through approval, so only those can be
+// unapproved — a direct award to a Senior Manager is edited or deleted instead.
+export async function unapproveRewardEntry(id: string): Promise<{ error: string | null }> {
+  try {
+    const actor = await requireRole(...ORG_MANAGER_ROLES);
+    const supabase = await createClient();
+
+    const { data: before, error: beforeError } = await supabase
+      .from("reward_entries")
+      .select("*")
+      .eq("id", id)
+      .single();
+    if (beforeError) throw new Error(beforeError.message);
+    if (!before.team_member_id) throw new Error("Only Junior Manager awards can be unapproved");
+    if (before.status !== "approved") throw new Error("This entry isn't approved");
+
+    const { data, error } = await supabase
+      .from("reward_entries")
+      .update({ status: "pending", reviewed_by: null, reviewed_at: null })
+      .eq("id", id)
+      .eq("status", "approved")
+      .select()
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("Couldn't unapprove this entry — refresh and try again");
+
+    await logActivity({
+      actor,
+      module: "reward_entries",
+      recordId: id,
+      action: "update",
+      previousValue: before,
+      newValue: data,
+    });
+
+    await notifyAwarder(
+      supabase,
+      before.awarded_by,
+      "Points award moved back to pending",
+      `${before.points >= 0 ? "+" : ""}${before.points} points${before.note ? ` — ${before.note}` : ""} is awaiting approval again.`,
+    );
+
+    revalidatePath("/rewards/console");
+    revalidatePath("/rewards/console/approvals");
+    revalidatePath("/rewards/leaderboard");
+    revalidatePath("/rewards/recognitions");
+    return { error: null };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to unapprove" };
+  }
+}
+
 // Approves just the chosen entries of a submission (the picker on the approvals
 // page). The ones not chosen stay pending — still approvable later, or
 // rejectable with a reason. Each Team Leader gets one combined notification.
