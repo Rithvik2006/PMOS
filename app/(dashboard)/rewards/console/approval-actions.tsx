@@ -13,7 +13,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { approveRewardBatch, approveRewardBatches, rejectRewardBatch, deleteRewardEntry } from "@/lib/actions/rewards";
+import {
+  approveRewardBatch,
+  approveRewardBatches,
+  approveRewardEntries,
+  rejectRewardBatch,
+  deleteRewardEntry,
+} from "@/lib/actions/rewards";
+import { Checkbox } from "@/components/ui/checkbox";
 
 // Acts on every entry in one member's submission (batch_id) at once —
 // approve/reject is a single member-wise decision, not one click per
@@ -39,6 +46,112 @@ export function ApproveButton({ batchId }: { batchId: string }) {
     <Button size="sm" onClick={handleApprove} disabled={isPending}>
       {isPending ? "Approving..." : "Approve"}
     </Button>
+  );
+}
+
+// Approve with a picker: choose which entries of this submission to approve.
+// Everything is ticked by default, so approving it all is still one click +
+// confirm; anything left unticked stays pending (approve it later, or reject
+// it). A single-entry submission has nothing to choose, so it uses the plain
+// ApproveButton instead.
+export function ApproveSelectedDialog({
+  memberName,
+  periodLabel,
+  items,
+}: {
+  memberName: string;
+  periodLabel: string;
+  items: { id: string; label: string; points: number; note: string | null }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set(items.map((i) => i.id)));
+  const [isPending, setIsPending] = useState(false);
+  const router = useRouter();
+
+  const selectedTotal = items.filter((i) => selected.has(i.id)).reduce((sum, i) => sum + i.points, 0);
+
+  function toggle(id: string, on: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  async function handleApprove() {
+    setIsPending(true);
+    const { error, approved } = await approveRewardEntries([...selected]);
+    setIsPending(false);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    toast.success(
+      approved === items.length ? "Submission approved" : `${approved} of ${items.length} approved — the rest are still pending`,
+    );
+    setOpen(false);
+    router.refresh();
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setSelected(new Set(items.map((i) => i.id)));
+      }}
+    >
+      <DialogTrigger render={<Button size="sm" />}>Approve…</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            Approve for {memberName} — {periodLabel}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-sm">
+            <button
+              type="button"
+              className="text-primary hover:underline"
+              onClick={() => setSelected(new Set(selected.size === items.length ? [] : items.map((i) => i.id)))}
+            >
+              {selected.size === items.length ? "Clear all" : "Select all"}
+            </button>
+            <span className="text-muted-foreground">
+              {selected.size} of {items.length} selected
+            </span>
+          </div>
+          <div className="divide-y rounded-md border">
+            {items.map((item) => (
+              <label key={item.id} className="flex cursor-pointer items-start gap-3 px-3 py-2">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={selected.has(item.id)}
+                  onCheckedChange={(v) => toggle(item.id, !!v)}
+                />
+                <span className="min-w-0 flex-1 text-sm">
+                  {item.label}
+                  {item.note && <span className="text-muted-foreground block text-xs">{item.note}</span>}
+                </span>
+                <span className={`text-sm font-medium ${item.points < 0 ? "text-destructive" : "text-success"}`}>
+                  {item.points >= 0 ? "+" : ""}
+                  {item.points}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-muted-foreground text-xs">Anything you leave unticked stays pending.</p>
+        </div>
+        <DialogFooter>
+          <Button onClick={handleApprove} disabled={isPending || selected.size === 0}>
+            {isPending
+              ? "Approving..."
+              : `Approve ${selected.size} (${selectedTotal >= 0 ? "+" : ""}${selectedTotal} pts)`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

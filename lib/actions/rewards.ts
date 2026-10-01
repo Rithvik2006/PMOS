@@ -239,16 +239,19 @@ export async function approveRewardBatch(batchId: string) {
   const { data: before, error: beforeError } = await supabase
     .from("reward_entries")
     .select("*")
-    .eq("batch_id", batchId);
+    .eq("batch_id", batchId)
+    // A submission can be partly approved (approveRewardEntries), so act on
+    // whatever is still pending rather than treating it as all-or-nothing.
+    .eq("status", "pending");
   if (beforeError) throw new Error(beforeError.message);
-  if (!before || before.length === 0) throw new Error("Submission not found");
-  if (before.some((e) => e.status !== "pending")) throw new Error("This submission has already been reviewed");
+  if (!before || before.length === 0) throw new Error("This submission has already been reviewed");
 
   const nowIso = new Date().toISOString();
   const { data, error } = await supabase
     .from("reward_entries")
     .update({ status: "approved", reviewed_by: actor.id, reviewed_at: nowIso })
     .eq("batch_id", batchId)
+    .eq("status", "pending")
     .select();
   if (error) throw new Error(error.message);
 
@@ -271,6 +274,65 @@ export async function approveRewardBatch(batchId: string) {
   return data;
 }
 
+// Approves just the chosen entries of a submission (the picker on the approvals
+// page). The ones not chosen stay pending — still approvable later, or
+// rejectable with a reason. Each Team Leader gets one combined notification.
+export async function approveRewardEntries(entryIds: string[]): Promise<{ error: string | null; approved: number }> {
+  try {
+    const actor = await requireRole(...ORG_MANAGER_ROLES);
+    const ids = [...new Set(entryIds)];
+    if (ids.length === 0) throw new Error("Select at least one to approve");
+
+    const supabase = await createClient();
+    const { data: before, error: beforeError } = await supabase
+      .from("reward_entries")
+      .select("*")
+      .in("id", ids)
+      .eq("status", "pending");
+    if (beforeError) throw new Error(beforeError.message);
+    if (!before || before.length !== ids.length) {
+      throw new Error("Something was already reviewed or not found — refresh and try again");
+    }
+
+    const nowIso = new Date().toISOString();
+    const { data, error } = await supabase
+      .from("reward_entries")
+      .update({ status: "approved", reviewed_by: actor.id, reviewed_at: nowIso })
+      .in("id", ids)
+      .eq("status", "pending")
+      .select();
+    if (error) throw new Error(error.message);
+
+    for (const entry of data) {
+      await logActivity({
+        actor,
+        module: "reward_entries",
+        recordId: entry.id,
+        action: "update",
+        previousValue: before.find((e) => e.id === entry.id),
+        newValue: entry,
+      });
+    }
+
+    const totalByAwarder = new Map<string, number>();
+    for (const e of before) totalByAwarder.set(e.awarded_by, (totalByAwarder.get(e.awarded_by) ?? 0) + e.points);
+    for (const [awardedBy, total] of totalByAwarder) {
+      await notifyAwarder(
+        supabase,
+        awardedBy,
+        "Points award approved",
+        `${total >= 0 ? "+" : ""}${total} points was approved.`,
+      );
+    }
+
+    revalidatePath("/rewards/console");
+    revalidatePath("/rewards/console/approvals");
+    return { error: null, approved: data.length };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to approve", approved: 0 };
+  }
+}
+
 // Approves several pending submissions at once (e.g. everything one Team
 // Leader sent in). All-or-nothing on validity: if any batch is missing or
 // already reviewed, nothing is approved. Each Team Leader gets ONE combined
@@ -285,13 +347,11 @@ export async function approveRewardBatches(batchIds: string[]): Promise<{ error:
     const { data: before, error: beforeError } = await supabase
       .from("reward_entries")
       .select("*")
-      .in("batch_id", ids);
+      .in("batch_id", ids)
+      .eq("status", "pending");
     if (beforeError) throw new Error(beforeError.message);
     if (!before || new Set(before.map((e) => e.batch_id)).size !== ids.length) {
-      throw new Error("A submission was not found — refresh and try again");
-    }
-    if (before.some((e) => e.status !== "pending")) {
-      throw new Error("A submission was already reviewed — refresh and try again");
+      throw new Error("A submission was already reviewed or not found — refresh and try again");
     }
 
     const nowIso = new Date().toISOString();
@@ -299,6 +359,7 @@ export async function approveRewardBatches(batchIds: string[]): Promise<{ error:
       .from("reward_entries")
       .update({ status: "approved", reviewed_by: actor.id, reviewed_at: nowIso })
       .in("batch_id", ids)
+      .eq("status", "pending")
       .select();
     if (error) throw new Error(error.message);
 
@@ -340,10 +401,10 @@ export async function rejectRewardBatch(batchId: string, values: unknown) {
   const { data: before, error: beforeError } = await supabase
     .from("reward_entries")
     .select("*")
-    .eq("batch_id", batchId);
+    .eq("batch_id", batchId)
+    .eq("status", "pending");
   if (beforeError) throw new Error(beforeError.message);
-  if (!before || before.length === 0) throw new Error("Submission not found");
-  if (before.some((e) => e.status !== "pending")) throw new Error("This submission has already been reviewed");
+  if (!before || before.length === 0) throw new Error("This submission has already been reviewed");
 
   const nowIso = new Date().toISOString();
   const { data, error } = await supabase
@@ -355,6 +416,7 @@ export async function rejectRewardBatch(batchId: string, values: unknown) {
       rejection_reason: parsed.reason,
     })
     .eq("batch_id", batchId)
+    .eq("status", "pending")
     .select();
   if (error) throw new Error(error.message);
 

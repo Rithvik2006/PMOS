@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatPeriod } from "@/lib/period";
 import { BackLink } from "@/components/shared/back-link";
-import { ApproveButton, ApproveAllButton, RejectDialog } from "../approval-actions";
+import { ApproveButton, ApproveAllButton, ApproveSelectedDialog, RejectDialog } from "../approval-actions";
 
 const ORG_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"];
 
@@ -199,7 +199,21 @@ export default async function RewardApprovalsPage() {
                         </div>
 
                         <div className="flex items-center justify-end gap-2">
-                          <ApproveButton batchId={s.batchId} />
+                          {s.items.length > 1 ? (
+                            <ApproveSelectedDialog
+                              key={s.items.map((i) => i.id).join(",")}
+                              memberName={member.name}
+                              periodLabel={formatPeriod(s.period)}
+                              items={s.items.map((i) => ({
+                                id: i.id,
+                                label: i.task_label ?? i.task?.name ?? "Manual amount",
+                                points: i.points,
+                                note: i.note,
+                              }))}
+                            />
+                          ) : (
+                            <ApproveButton batchId={s.batchId} />
+                          )}
                           <RejectDialog batchId={s.batchId} />
                         </div>
                       </div>
