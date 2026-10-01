@@ -50,6 +50,16 @@ export const awardPointsFormSchema = z
 
 export type AwardPointsFormValues = z.infer<typeof awardPointsFormSchema>;
 
+// Editing an already-awarded points entry (org managers, Senior Manager
+// entries): the final points value, why, and which month it counts in.
+export const editRewardEntryFormSchema = z.object({
+  points: z.number().int("Points must be a whole number").refine((v) => v !== 0, "Points can't be 0"),
+  note: z.string().trim().min(1, "Say what this was for").max(500),
+  period: z.string().regex(/^\d{4}-\d{2}-01$/, "Select a month"),
+});
+
+export type EditRewardEntryFormValues = z.infer<typeof editRewardEntryFormSchema>;
+
 export const rejectRewardEntryFormSchema = z.object({
   reason: z.string().trim().min(1, "A reason is required").max(1000),
 });

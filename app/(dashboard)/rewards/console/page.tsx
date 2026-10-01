@@ -17,6 +17,7 @@ import { formatPeriod } from "@/lib/period";
 import { AwardPointsDialog } from "./award-dialog";
 import { DeleteEntryButton } from "./approval-actions";
 import { StandingsToggle } from "./standings-toggle";
+import { EditEntryDialog } from "./edit-entry-dialog";
 import type { Tables } from "@/lib/types/database.types";
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "destructive"> = {
@@ -191,7 +192,21 @@ export default async function RewardsConsolePage() {
                         <Badge variant={STATUS_VARIANT[e.status]}>{e.status}</Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground max-w-[220px] whitespace-normal break-words text-sm">{e.note ?? "—"}</TableCell>
-                      <TableCell className="text-right">{canDelete && <DeleteEntryButton id={e.id} />}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          {isOrgManager && e.user_id && (
+                            <EditEntryDialog
+                              key={`${e.id}|${e.points}|${e.period}|${e.note ?? ""}`}
+                              id={e.id}
+                              subjectName={e.subject_name}
+                              points={e.points}
+                              note={e.note}
+                              period={e.period}
+                            />
+                          )}
+                          {canDelete && <DeleteEntryButton id={e.id} />}
+                        </div>
+                      </TableCell>
                     </TableRow>
                   );
                 })}

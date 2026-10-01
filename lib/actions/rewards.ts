@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import {
   awardPointsFormSchema,
+  editRewardEntryFormSchema,
   rejectRewardEntryFormSchema,
 } from "@/lib/validation/rewards";
 import { parseOrThrow } from "@/lib/validation/parse";
@@ -158,6 +159,61 @@ export async function deleteRewardEntry(id: string) {
 
   revalidatePath("/rewards/console");
   revalidatePath("/rewards/console/approvals");
+}
+
+// Edits an already-awarded points entry for a Senior Manager (org managers
+// only — the reward_entries_update RLS policy). Points are set directly, so a
+// "+3 → +5" fix is just a new total; the multiplier and task label are left as
+// they were. Returned as { error } rather than thrown, since production hides
+// a thrown message behind a generic error.
+export async function updateRewardEntry(id: string, values: unknown): Promise<{ error: string | null }> {
+  try {
+    const actor = await requireRole(...ORG_MANAGER_ROLES);
+    const parsed = parseOrThrow(editRewardEntryFormSchema, values);
+
+    const supabase = await createClient();
+    const { data: before, error: beforeError } = await supabase
+      .from("reward_entries")
+      .select("*")
+      .eq("id", id)
+      .single();
+    if (beforeError) throw new Error(beforeError.message);
+    if (!before.user_id) throw new Error("Only Senior Manager entries can be edited here");
+
+    const { data, error } = await supabase
+      .from("reward_entries")
+      .update({ points: parsed.points, note: parsed.note, period: parsed.period })
+      .eq("id", id)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+
+    await logActivity({
+      actor,
+      module: "reward_entries",
+      recordId: id,
+      action: "update",
+      previousValue: before,
+      newValue: data,
+      teamLeaderId: before.user_id,
+    });
+
+    if (before.points !== data.points) {
+      await createNotification({
+        recipientUserId: before.user_id,
+        title: "Your points were updated",
+        body: `${before.points >= 0 ? "+" : ""}${before.points} → ${data.points >= 0 ? "+" : ""}${data.points} points — ${data.note ?? ""}`,
+        linkUrl: "/rewards/console",
+      });
+    }
+
+    revalidatePath("/rewards/console");
+    revalidatePath("/rewards/leaderboard");
+    revalidatePath("/rewards/recognitions");
+    return { error: null };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to update entry" };
+  }
 }
 
 // Approves every pending entry in one submission (a Senior Manager's
