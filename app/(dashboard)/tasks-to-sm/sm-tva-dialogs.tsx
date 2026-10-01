@@ -51,13 +51,15 @@ type Existing = {
 export function AddSmTvaDialog({
   seniorManagerId,
   existing,
+  period = currentPeriod(),
 }: {
   seniorManagerId: string;
   existing?: Existing;
+  // The month being viewed on the page; defaults to the current month.
+  period?: string;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const period = currentPeriod();
   const weeks = weeksInMonth(period);
   const defaults: SmTvaFormValues = {
     senior_manager_id: seniorManagerId,

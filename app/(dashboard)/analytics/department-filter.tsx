@@ -14,9 +14,12 @@ const ALL = "all";
 export function DepartmentFilter({
   departments,
   current,
+  periodParam,
 }: {
   departments: { id: string; name: string }[];
   current: string;
+  // The page's `?period=` as given (kept when switching department).
+  periodParam?: string;
 }) {
   const router = useRouter();
 
@@ -25,7 +28,10 @@ export function DepartmentFilter({
       value={current}
       onValueChange={(value) => {
         if (!value) return;
-        router.push(value === ALL ? "/analytics" : `/analytics?department=${value}`);
+        const qs = new URLSearchParams();
+        if (value !== ALL) qs.set("department", value);
+        if (periodParam) qs.set("period", periodParam);
+        router.push(qs.size > 0 ? `/analytics?${qs}` : "/analytics");
       }}
     >
       <SelectTrigger className="w-56">

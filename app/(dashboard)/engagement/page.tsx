@@ -13,6 +13,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { FileLink } from "@/components/shared/file-link";
+import { PeriodNav } from "@/components/shared/period-nav";
+import { parsePeriod, formatPeriod, shiftPeriod } from "@/lib/period";
 import { AddMeetingDialog } from "./add-meeting-dialog";
 import { DeleteMeetingButton } from "./delete-meeting-button";
 import { MEETING_ATTENDANCE_LABELS, MEETING_ATTENDANCE_BADGE_VARIANT } from "@/lib/validation/engagement";
@@ -26,10 +28,17 @@ function attendedBadgeVariant(present: number, total: number): "success" | "warn
 }
 import type { Tables } from "@/lib/types/database.types";
 
-export default async function EngagementPage() {
+export default async function EngagementPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "senior_manager") redirect("/team-tracker");
+
+  const period = parsePeriod((await searchParams).period);
+  const periodEnd = shiftPeriod(period, 1);
 
   const supabase = await createClient();
   const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", user.id).single();
@@ -66,7 +75,11 @@ export default async function EngagementPage() {
   for (const a of inheritedAttendance ?? []) {
     if (a.engagement_meetings) meetingById.set(a.engagement_meetings.id, a.engagement_meetings);
   }
-  const meetings = [...meetingById.values()].sort((a, b) => b.meeting_date.localeCompare(a.meeting_date));
+  // Only the month being viewed — every number below (counts, consolidated
+  // attendance, the summary table) follows it.
+  const meetings = [...meetingById.values()]
+    .filter((m) => m.meeting_date >= period && m.meeting_date < periodEnd)
+    .sort((a, b) => b.meeting_date.localeCompare(a.meeting_date));
 
   const meetingIds = meetings.map((m) => m.id);
   const [{ data: attendance }, { data: screenshots }] = await Promise.all([
@@ -138,11 +151,14 @@ export default async function EngagementPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Team Engagement</h1>
           <p className="text-muted-foreground">
-            {totalMeetings} meeting{totalMeetings === 1 ? "" : "s"} recorded
+            {formatPeriod(period)} · {totalMeetings} meeting{totalMeetings === 1 ? "" : "s"} recorded
             {consolidatedPct !== null && ` · ${consolidatedPct}% consolidated attendance`}
           </p>
         </div>
-        {team && <AddMeetingDialog teamId={team.id} members={members ?? []} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <PeriodNav basePath="/engagement" period={period} />
+          {team && <AddMeetingDialog teamId={team.id} members={members ?? []} />}
+        </div>
       </div>
 
       {members && members.length > 0 && (
@@ -183,7 +199,7 @@ export default async function EngagementPage() {
       {!meetings || meetings.length === 0 ? (
         <Card>
           <CardContent className="p-6 text-sm text-muted-foreground">
-            No engagement records this month.
+            No engagement records for {formatPeriod(period)}.
           </CardContent>
         </Card>
       ) : (

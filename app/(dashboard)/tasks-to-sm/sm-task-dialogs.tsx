@@ -40,10 +40,17 @@ const PERIOD_TYPE_LABELS: Record<(typeof SM_PERIOD_TYPES)[number], string> = {
   weekly: "Weekly",
 };
 
-export function AddSmTaskDialog({ seniorManagerId }: { seniorManagerId: string }) {
+// `period` is the month being viewed on the page (so assigning while browsing
+// another month lands in that month); defaults to the current month.
+export function AddSmTaskDialog({
+  seniorManagerId,
+  period = currentPeriod(),
+}: {
+  seniorManagerId: string;
+  period?: string;
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const period = currentPeriod();
   const weeks = weeksInMonth(period);
   const form = useForm<SmTaskFormValues>({
     resolver: zodResolver(smTaskFormSchema),

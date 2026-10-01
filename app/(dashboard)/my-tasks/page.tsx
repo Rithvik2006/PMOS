@@ -10,16 +10,21 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { currentPeriod, formatPeriod } from "@/lib/period";
+import { parsePeriod, formatPeriod } from "@/lib/period";
+import { PeriodNav } from "@/components/shared/period-nav";
 import { weeksInMonth, formatWeekLabel } from "@/lib/week";
 import { SmTaskCheckbox } from "./sm-task-checkbox";
 
-export default async function MyTasksPage() {
+export default async function MyTasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "senior_manager" && user.role !== "pm_manager") redirect("/tasks-to-sm");
 
-  const period = currentPeriod();
+  const period = parsePeriod((await searchParams).period);
   const weeks = weeksInMonth(period);
   const supabase = await createClient();
 
@@ -41,11 +46,14 @@ export default async function MyTasksPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">My Tasks</h1>
-        <p className="text-muted-foreground">
-          Assigned by your VP, PM Manager, LCP, or Administrator — {formatPeriod(period)}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">My Tasks</h1>
+          <p className="text-muted-foreground">
+            Assigned by your VP, PM Manager, LCP, or Administrator — {formatPeriod(period)}
+          </p>
+        </div>
+        <PeriodNav basePath="/my-tasks" period={period} />
       </div>
 
       <Card>

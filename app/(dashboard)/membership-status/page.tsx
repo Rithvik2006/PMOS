@@ -13,16 +13,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { MembershipStatusDialog } from "./membership-status-dialog";
-import { currentPeriod, formatPeriod } from "@/lib/period";
+import { parsePeriod, formatPeriod } from "@/lib/period";
+import { PeriodNav } from "@/components/shared/period-nav";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/validation/membership-status";
 import { isOrgManager } from "@/lib/auth/guards";
 import type { Tables } from "@/lib/types/database.types";
 
-export default async function MembershipStatusPage() {
+export default async function MembershipStatusPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const period = currentPeriod();
+  const period = parsePeriod((await searchParams).period);
   const supabase = await createClient();
 
   if (user.role === "senior_manager") {
@@ -51,9 +56,12 @@ export default async function MembershipStatusPage() {
 
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Membership Status</h1>
-          <p className="text-muted-foreground">{formatPeriod(period)}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Membership Status</h1>
+            <p className="text-muted-foreground">{formatPeriod(period)}</p>
+          </div>
+          <PeriodNav basePath="/membership-status" period={period} />
         </div>
         <Card>
           <CardContent className="p-0">
@@ -91,6 +99,7 @@ export default async function MembershipStatusPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           <MembershipStatusDialog
+ key={period}
                             teamMemberId={m.id}
                             teamMemberName={m.full_name}
                             period={period}
@@ -146,12 +155,15 @@ export default async function MembershipStatusPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Membership Status</h1>
-        <p className="text-muted-foreground">
-          {formatPeriod(period)}
-          {canOverride && " · you can overwrite a Team Leader's entry with a reason"}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Membership Status</h1>
+          <p className="text-muted-foreground">
+            {formatPeriod(period)}
+            {canOverride && " · you can overwrite a Team Leader's entry with a reason"}
+          </p>
+        </div>
+        <PeriodNav basePath="/membership-status" period={period} />
       </div>
 
       {!teams || teams.length === 0 ? (
@@ -206,6 +218,7 @@ export default async function MembershipStatusPage() {
                                     </Link>
                                   )}
                                   <MembershipStatusDialog
+ key={period}
                                     teamMemberId={m.id}
                                     teamMemberName={m.full_name}
                                     period={period}

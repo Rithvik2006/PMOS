@@ -2,18 +2,23 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { currentPeriod, formatPeriod } from "@/lib/period";
+import { parsePeriod, formatPeriod } from "@/lib/period";
+import { PeriodNav } from "@/components/shared/period-nav";
 import { weeksInMonth, formatWeekLabel } from "@/lib/week";
 import { AddSmTaskDialog, RemoveSmTaskButton } from "./sm-task-dialogs";
 import { AddSmTvaDialog, RemoveSmTvaButton } from "./sm-tva-dialogs";
 import type { Tables } from "@/lib/types/database.types";
 
-export default async function TasksToSmPage() {
+export default async function TasksToSmPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role === "senior_manager") redirect("/my-tasks");
 
-  const period = currentPeriod();
+  const period = parsePeriod((await searchParams).period);
   const weeks = weeksInMonth(period);
   const supabase = await createClient();
 
@@ -67,11 +72,14 @@ export default async function TasksToSmPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Tasks to SM</h1>
-        <p className="text-muted-foreground">
-          Assign tasks and Target vs Achieved to Senior Managers — {formatPeriod(period)}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Tasks to SM</h1>
+          <p className="text-muted-foreground">
+            Assign tasks and Target vs Achieved to Senior Managers — {formatPeriod(period)}
+          </p>
+        </div>
+        <PeriodNav basePath="/tasks-to-sm" period={period} />
       </div>
 
       {!sms || sms.length === 0 ? (
@@ -94,7 +102,7 @@ export default async function TasksToSmPage() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-medium">Tasks</p>
-                      <AddSmTaskDialog seniorManagerId={sm.id} />
+                      <AddSmTaskDialog key={period} seniorManagerId={sm.id} period={period} />
                     </div>
                     {smTasks.length === 0 ? (
                       <p className="text-muted-foreground text-xs">No tasks assigned this month.</p>
@@ -116,7 +124,7 @@ export default async function TasksToSmPage() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-medium">Target vs Achieved</p>
-                      <AddSmTvaDialog seniorManagerId={sm.id} />
+                      <AddSmTvaDialog key={period} seniorManagerId={sm.id} period={period} />
                     </div>
                     {smTva.length === 0 ? (
                       <p className="text-muted-foreground text-xs">No targets set this month.</p>
@@ -129,7 +137,9 @@ export default async function TasksToSmPage() {
                             </span>
                             <div className="flex items-center gap-2">
                               <AddSmTvaDialog
+                                key={period}
                                 seniorManagerId={sm.id}
+                                period={period}
                                 existing={{
                                   parameter_name: r.parameter_name,
                                   period_type: r.period_type as "monthly" | "weekly",

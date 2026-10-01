@@ -10,7 +10,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { currentPeriod, formatPeriod } from "@/lib/period";
+import { parsePeriod, formatPeriod } from "@/lib/period";
+import { PeriodNav } from "@/components/shared/period-nav";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/validation/membership-status";
 import { MEETING_ATTENDANCE_LABELS } from "@/lib/validation/engagement";
 import { computeTeamMetrics } from "@/lib/team-metrics";
@@ -75,14 +76,14 @@ function avgOf(values: (number | null)[]): number | null {
 export default async function AnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ department?: string }>;
+  searchParams: Promise<{ department?: string; period?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role === "senior_manager") redirect("/dashboard");
 
-  const { department: selectedDepartmentId } = await searchParams;
-  const period = currentPeriod();
+  const { department: selectedDepartmentId, period: periodParam } = await searchParams;
+  const period = parsePeriod(periodParam);
   const supabase = await createClient();
 
   const { data: departments } = await supabase.from("departments").select("id, name").order("name");
@@ -199,7 +200,10 @@ export default async function AnalyticsPage({
           <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
           <p className="text-muted-foreground">Org-wide snapshot for {formatPeriod(period)}</p>
         </div>
-        <DepartmentFilter departments={departments ?? []} current={selectedDepartmentId ?? "all"} />
+        <div className="flex flex-wrap items-center gap-3">
+          <PeriodNav basePath="/analytics" period={period} params={{ department: selectedDepartmentId }} />
+          <DepartmentFilter departments={departments ?? []} current={selectedDepartmentId ?? "all"} periodParam={periodParam} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -12,15 +12,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { LeadershipDialog } from "./leadership-dialog";
-import { currentPeriod, formatPeriod } from "@/lib/period";
+import { parsePeriod, formatPeriod } from "@/lib/period";
+import { PeriodNav } from "@/components/shared/period-nav";
 import { isOrgManager } from "@/lib/auth/guards";
 import type { Tables } from "@/lib/types/database.types";
 
-export default async function LeadershipPage() {
+export default async function LeadershipPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const period = currentPeriod();
+  const period = parsePeriod((await searchParams).period);
   const supabase = await createClient();
 
   if (user.role === "senior_manager") {
@@ -49,9 +54,12 @@ export default async function LeadershipPage() {
 
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Leadership Tracker</h1>
-          <p className="text-muted-foreground">{formatPeriod(period)}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Leadership Tracker</h1>
+            <p className="text-muted-foreground">{formatPeriod(period)}</p>
+          </div>
+          <PeriodNav basePath="/leadership" period={period} />
         </div>
         <Card>
           <CardContent className="p-0">
@@ -87,6 +95,7 @@ export default async function LeadershipPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           <LeadershipDialog
+ key={period}
                             teamMemberId={m.id}
                             teamMemberName={m.full_name}
                             period={period}
@@ -142,12 +151,15 @@ export default async function LeadershipPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Leadership Tracker</h1>
-        <p className="text-muted-foreground">
-          {formatPeriod(period)}
-          {canOverride && " · you can overwrite a Team Leader's entry with a reason"}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Leadership Tracker</h1>
+          <p className="text-muted-foreground">
+            {formatPeriod(period)}
+            {canOverride && " · you can overwrite a Team Leader's entry with a reason"}
+          </p>
+        </div>
+        <PeriodNav basePath="/leadership" period={period} />
       </div>
 
       {!teams || teams.length === 0 ? (
@@ -192,6 +204,7 @@ export default async function LeadershipPage() {
                               {canOverride && (
                                 <TableCell className="text-right">
                                   <LeadershipDialog
+ key={period}
                                     teamMemberId={m.id}
                                     teamMemberName={m.full_name}
                                     period={period}

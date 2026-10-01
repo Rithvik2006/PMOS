@@ -7,6 +7,12 @@ export function currentPeriod(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
+// Reads a `?period=` search param: a valid first-of-month date, else the
+// current month.
+export function parsePeriod(param: string | undefined): string {
+  return /^\d{4}-\d{2}-01$/.test(param ?? "") ? param! : currentPeriod();
+}
+
 export function formatPeriod(period: string): string {
   const date = new Date(period + "T00:00:00");
   return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
