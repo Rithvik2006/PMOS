@@ -103,6 +103,11 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
               >
                 <Icon className="size-4 shrink-0" />
                 {item.label}
+                {item.archived && (
+                  <span className="bg-muted text-muted-foreground ml-auto rounded px-1.5 py-0.5 text-[9px]">
+                    Archived
+                  </span>
+                )}
               </Link>
             );
           })}

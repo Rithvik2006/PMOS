@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/types/database.types";
+import { getArchivedHrefs, isArchivedPath, isOrgManagerUserId } from "@/lib/archived-pages";
 
 const PUBLIC_PATHS = ["/login", "/reset-password", "/forgot-password", "/auth/callback"];
 
@@ -92,6 +93,24 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/dashboard";
     url.search = "";
     return redirectWithSession(url);
+  }
+
+  // Archived pages (Page Visibility): everyone except org managers gets a
+  // plain 404 — the same response as a page that doesn't exist, so nothing
+  // reveals it was archived. Checked here, not in a layout, because layouts
+  // aren't re-run on client-side navigation. The archived list is cached for a
+  // few seconds, and org-manager status is only looked up when a request
+  // actually hits an archived path.
+  if (user && !isPublicPath) {
+    const archived = await getArchivedHrefs();
+    if (isArchivedPath(pathname, archived) && !(await isOrgManagerUserId(user.id))) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/page-not-found";
+      url.search = "";
+      const response = NextResponse.rewrite(url);
+      supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+      return response;
+    }
   }
 
   // Forcing a password change before letting a signed-in user reach

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getNavItems, ROLE_LABEL } from "@/lib/nav-config";
+import { ROLE_LABEL } from "@/lib/nav-config";
+import { getVisibleNavItems } from "@/lib/visible-nav";
 import { getHelpText } from "@/lib/help-content";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -11,7 +12,7 @@ export default async function HelpPage() {
   // Reuses the exact same nav sections this role actually sees — the two
   // never drift apart, since this list is the source of truth for the
   // sidebar too.
-  const sections = getNavItems(user)
+  const sections = (await getVisibleNavItems(user))
     .map((sec) => ({ ...sec, items: sec.items.filter((item) => item.href !== "/help") }))
     .filter((sec) => sec.items.length > 0);
 

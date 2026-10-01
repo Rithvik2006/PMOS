@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { getNavItems, ROLE_LABEL } from "@/lib/nav-config";
+import { ROLE_LABEL } from "@/lib/nav-config";
+import { getVisibleNavItems } from "@/lib/visible-nav";
 import { DashboardShell } from "@/components/shared/dashboard-shell";
 import { UserMenu } from "@/components/shared/user-menu";
 import { NotificationBell } from "@/components/shared/notification-bell";
@@ -12,7 +13,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!user) redirect("/login");
   if (user.must_change_password) redirect("/set-password");
 
-  const navSections = getNavItems(user);
+  const navSections = await getVisibleNavItems(user);
 
   const supabase = await createClient();
   const { data: notifications } = await supabase

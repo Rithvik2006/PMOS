@@ -12,6 +12,10 @@ type HelpEntry = {
 // the hrefs a given role's own nav returns, so this list never has to be
 // filtered separately per role.
 const HELP_CONTENT: Record<string, HelpEntry> = {
+  "/organization/pages": {
+    default:
+      "Archive any sidebar page to hide it from everyone except org managers. Archived pages vanish from other people's sidebar and show \"not found\" if opened — they aren't told it was archived. You still see archived pages, marked Archived.",
+  },
   "/dashboard": {
     default: "Your landing page — a snapshot of the numbers most relevant to you.",
     byRole: {

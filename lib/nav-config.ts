@@ -3,6 +3,9 @@ import type { CurrentUser } from "@/lib/auth/session";
 export type NavItem = {
   label: string;
   href: string;
+  // Set (by getVisibleNavItems) only for org managers, who still see archived
+  // pages; everyone else never receives an archived item at all.
+  archived?: boolean;
 };
 
 export type NavSection = {
@@ -46,6 +49,7 @@ function orgManagerSections(includeMyTasks: boolean): NavSection[] {
       { label: "Departments", href: "/organization/departments" },
       { label: "Users", href: "/organization/users" },
       { label: "Hierarchy", href: "/organization/hierarchy" },
+      { label: "Page Visibility", href: "/organization/pages" },
     ]),
     section("Team Management", [
       { label: "Team Tracker", href: "/team-tracker" },
@@ -91,6 +95,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Departments", href: "/organization/departments" },
           { label: "Users", href: "/organization/users" },
           { label: "Hierarchy", href: "/organization/hierarchy" },
+          { label: "Page Visibility", href: "/organization/pages" },
         ]),
         section("Team Management", [
           { label: "Team Tracker", href: "/team-tracker" },

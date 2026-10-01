@@ -404,6 +404,32 @@ export type Database = {
           },
         ]
       }
+      archived_pages: {
+        Row: {
+          archived_at: string
+          archived_by: string | null
+          href: string
+        }
+        Insert: {
+          archived_at?: string
+          archived_by?: string | null
+          href: string
+        }
+        Update: {
+          archived_at?: string
+          archived_by?: string | null
+          href?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "archived_pages_archived_by_fkey"
+            columns: ["archived_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       attendance: {
         Row: {
           agenda_image_url: string | null
