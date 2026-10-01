@@ -271,6 +271,67 @@ export async function approveRewardBatch(batchId: string) {
   return data;
 }
 
+// Approves several pending submissions at once (e.g. everything one Team
+// Leader sent in). All-or-nothing on validity: if any batch is missing or
+// already reviewed, nothing is approved. Each Team Leader gets ONE combined
+// notification, not one per Junior Manager.
+export async function approveRewardBatches(batchIds: string[]): Promise<{ error: string | null; approved: number }> {
+  try {
+    const actor = await requireRole(...ORG_MANAGER_ROLES);
+    const ids = [...new Set(batchIds)];
+    if (ids.length === 0) return { error: null, approved: 0 };
+
+    const supabase = await createClient();
+    const { data: before, error: beforeError } = await supabase
+      .from("reward_entries")
+      .select("*")
+      .in("batch_id", ids);
+    if (beforeError) throw new Error(beforeError.message);
+    if (!before || new Set(before.map((e) => e.batch_id)).size !== ids.length) {
+      throw new Error("A submission was not found — refresh and try again");
+    }
+    if (before.some((e) => e.status !== "pending")) {
+      throw new Error("A submission was already reviewed — refresh and try again");
+    }
+
+    const nowIso = new Date().toISOString();
+    const { data, error } = await supabase
+      .from("reward_entries")
+      .update({ status: "approved", reviewed_by: actor.id, reviewed_at: nowIso })
+      .in("batch_id", ids)
+      .select();
+    if (error) throw new Error(error.message);
+
+    for (const entry of data) {
+      await logActivity({
+        actor,
+        module: "reward_entries",
+        recordId: entry.id,
+        action: "update",
+        previousValue: before.find((e) => e.id === entry.id),
+        newValue: entry,
+      });
+    }
+
+    const totalByAwarder = new Map<string, number>();
+    for (const e of before) totalByAwarder.set(e.awarded_by, (totalByAwarder.get(e.awarded_by) ?? 0) + e.points);
+    for (const [awardedBy, total] of totalByAwarder) {
+      await notifyAwarder(
+        supabase,
+        awardedBy,
+        "Points award approved",
+        `${total >= 0 ? "+" : ""}${total} points was approved.`,
+      );
+    }
+
+    revalidatePath("/rewards/console");
+    revalidatePath("/rewards/console/approvals");
+    return { error: null, approved: ids.length };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to approve", approved: 0 };
+  }
+}
+
 export async function rejectRewardBatch(batchId: string, values: unknown) {
   const actor = await requireRole(...ORG_MANAGER_ROLES);
   const parsed = parseOrThrow(rejectRewardEntryFormSchema, values);

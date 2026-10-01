@@ -13,7 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { approveRewardBatch, rejectRewardBatch, deleteRewardEntry } from "@/lib/actions/rewards";
+import { approveRewardBatch, approveRewardBatches, rejectRewardBatch, deleteRewardEntry } from "@/lib/actions/rewards";
 
 // Acts on every entry in one member's submission (batch_id) at once —
 // approve/reject is a single member-wise decision, not one click per
@@ -38,6 +38,46 @@ export function ApproveButton({ batchId }: { batchId: string }) {
   return (
     <Button size="sm" onClick={handleApprove} disabled={isPending}>
       {isPending ? "Approving..." : "Approve"}
+    </Button>
+  );
+}
+
+// Approves every pending submission from one Team Leader in one click.
+export function ApproveAllButton({
+  batchIds,
+  teamLeaderName,
+  totalPoints,
+}: {
+  batchIds: string[];
+  teamLeaderName: string;
+  totalPoints: number;
+}) {
+  const [isPending, setIsPending] = useState(false);
+  const router = useRouter();
+
+  async function handleApproveAll() {
+    const signed = `${totalPoints >= 0 ? "+" : ""}${totalPoints}`;
+    if (
+      !confirm(
+        `Approve all ${batchIds.length} pending submission${batchIds.length === 1 ? "" : "s"} from ${teamLeaderName} (${signed} points)?`,
+      )
+    ) {
+      return;
+    }
+    setIsPending(true);
+    const { error, approved } = await approveRewardBatches(batchIds);
+    setIsPending(false);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    toast.success(`${approved} submission${approved === 1 ? "" : "s"} approved`);
+    router.refresh();
+  }
+
+  return (
+    <Button size="sm" onClick={handleApproveAll} disabled={isPending}>
+      {isPending ? "Approving..." : `Approve all (${batchIds.length})`}
     </Button>
   );
 }
