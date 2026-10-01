@@ -10,6 +10,7 @@ import {
   bulkPerformanceParameterFormSchema,
   performanceRecordFormSchema,
   weeklyTaskFormSchema,
+  weekCommentFormSchema,
 } from "@/lib/validation/performance";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
@@ -391,4 +392,67 @@ export async function removeWeeklyTask(id: string) {
   });
 
   revalidatePath("/performance");
+}
+
+// Saves (or, when empty, clears) the comment for one Junior Manager's week.
+// Returned as { error } rather than thrown, since production hides a thrown
+// message behind a generic error.
+export async function saveWeekComment(values: unknown): Promise<{ error: string | null }> {
+  try {
+    const actor = await requireUser();
+    const parsed = parseOrThrow(weekCommentFormSchema, values);
+    const supabase = await createClient();
+
+    const { data: before } = await supabase
+      .from("performance_week_comments")
+      .select("*")
+      .eq("team_member_id", parsed.team_member_id)
+      .eq("week_start_date", parsed.week_start_date)
+      .maybeSingle();
+
+    let after = null;
+    if (parsed.comment === "") {
+      if (!before) return { error: null };
+      // .select() so an RLS-filtered delete (0 rows) isn't mistaken for success.
+      const { data: deleted, error } = await supabase
+        .from("performance_week_comments")
+        .delete()
+        .eq("id", before.id)
+        .select("id");
+      if (error) throw new Error(error.message);
+      if (!deleted || deleted.length === 0) throw new Error("You can't change this comment");
+    } else {
+      const { data, error } = await supabase
+        .from("performance_week_comments")
+        .upsert(
+          {
+            team_member_id: parsed.team_member_id,
+            week_start_date: parsed.week_start_date,
+            comment: parsed.comment,
+            visible_to_member: parsed.visible_to_member,
+          },
+          { onConflict: "team_member_id,week_start_date" },
+        )
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      after = data;
+    }
+
+    await logActivity({
+      actor,
+      module: "performance_week_comments",
+      recordId: (after ?? before)!.id,
+      action: !before ? "create" : after ? "update" : "delete",
+      previousValue: before,
+      newValue: after,
+      teamLeaderId: await teamLeaderOfMember(supabase, parsed.team_member_id),
+    });
+
+    revalidatePath("/performance");
+    revalidatePath("/team-tracker");
+    return { error: null };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to save comment" };
+  }
 }

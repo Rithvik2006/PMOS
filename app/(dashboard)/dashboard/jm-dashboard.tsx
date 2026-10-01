@@ -62,7 +62,14 @@ export async function JmDashboard({ user, view }: { user: CurrentUser; view: "mo
   const period = currentPeriod();
   const weeks = weeksInMonth(period);
 
-  const [metrics, { data: parameters }, { data: records }, { data: tasks }, { data: attendanceRaw }] = await Promise.all([
+  const [
+    metrics,
+    { data: parameters },
+    { data: records },
+    { data: tasks },
+    { data: weekComments },
+    { data: attendanceRaw },
+  ] = await Promise.all([
     computeTeamMetrics(supabase, teamId, [member], view === "month" ? period : undefined),
     supabase
       .from("performance_parameters")
@@ -81,6 +88,12 @@ export async function JmDashboard({ user, view }: { user: CurrentUser; view: "mo
       .eq("team_member_id", member.id)
       .in("week_start_date", weeks)
       .order("task_order"),
+    // RLS only returns the comments the Senior Manager chose to share.
+    supabase
+      .from("performance_week_comments")
+      .select("week_start_date, comment")
+      .eq("team_member_id", member.id)
+      .in("week_start_date", weeks),
     // Own attendance history, not the team's — this follows the member if
     // they're later moved to a different team (e.g. their old SM resigned),
     // instead of only showing meetings logged under their current team_id.
@@ -138,6 +151,7 @@ export async function JmDashboard({ user, view }: { user: CurrentUser; view: "mo
 
   const recordKey = (parameterId: string, week: string) => `${parameterId}|${week}`;
   const recordByKey = new Map((records ?? []).map((r) => [recordKey(r.parameter_id, r.week_start_date), r]));
+  const commentByWeek = new Map((weekComments ?? []).map((c) => [c.week_start_date, c.comment]));
   const tasksByWeek = new Map<string, Tables<"weekly_tasks">[]>();
   for (const t of tasks ?? []) {
     const list = tasksByWeek.get(t.week_start_date) ?? [];
@@ -335,6 +349,13 @@ export async function JmDashboard({ user, view }: { user: CurrentUser; view: "mo
                       </ul>
                     )}
                   </div>
+
+                  {commentByWeek.get(week) && (
+                    <div className="space-y-1.5">
+                      <p className="text-sm font-medium">Comment from your Senior Manager</p>
+                      <p className="text-sm whitespace-pre-wrap">{commentByWeek.get(week)}</p>
+                    </div>
+                  )}
                 </div>
               );
             })

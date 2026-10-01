@@ -178,6 +178,16 @@ export default async function TeamTrackerDetailPage({
       : Promise.resolve({ data: [] as Tables<"weekly_tasks">[] }),
   ]);
 
+  const { data: weekComments } =
+    memberIds.length > 0
+      ? await supabase
+          .from("performance_week_comments")
+          .select("team_member_id, comment, visible_to_member")
+          .in("team_member_id", memberIds)
+          .eq("week_start_date", selectedWeek)
+      : { data: [] as { team_member_id: string; comment: string; visible_to_member: boolean }[] };
+  const commentByMember = new Map((weekComments ?? []).map((c) => [c.team_member_id, c]));
+
   const recordKey = (memberId: string, parameterId: string, week: string) => `${memberId}|${parameterId}|${week}`;
   const recordByKey = new Map((records ?? []).map((r) => [recordKey(r.team_member_id, r.parameter_id, r.week_start_date), r]));
   const tasksByMemberWeek = new Map<string, Tables<"weekly_tasks">[]>();
@@ -407,6 +417,8 @@ export default async function TeamTrackerDetailPage({
                     member={member}
                     week={selectedWeek}
                     tasks={tasksByMemberWeek.get(`${member.id}|${selectedWeek}`) ?? []}
+                    comment={commentByMember.get(member.id)?.comment ?? null}
+                commentVisibleToMember={commentByMember.get(member.id)?.visible_to_member ?? false}
                     parameters={parameters}
                     recordsByParameter={
                       new Map(

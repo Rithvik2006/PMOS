@@ -3313,6 +3313,64 @@ export type Database = {
           },
         ]
       }
+      performance_week_comments: {
+        Row: {
+          comment: string
+          created_at: string
+          created_by: string | null
+          id: string
+          team_member_id: string
+          updated_at: string
+          updated_by: string | null
+          visible_to_member: boolean
+          week_start_date: string
+        }
+        Insert: {
+          comment: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          team_member_id: string
+          updated_at?: string
+          updated_by?: string | null
+          visible_to_member?: boolean
+          week_start_date: string
+        }
+        Update: {
+          comment?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          team_member_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          visible_to_member?: boolean
+          week_start_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_week_comments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_week_comments_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_week_comments_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       personal_details: {
         Row: {
           alternate_email: string | null

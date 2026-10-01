@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -37,6 +38,7 @@ import {
   addWeeklyTask,
   toggleWeeklyTask,
   removeWeeklyTask,
+  saveWeekComment,
 } from "@/lib/actions/performance";
 import { OverrideReasonField } from "@/components/shared/override-reason-field";
 
@@ -384,5 +386,81 @@ export function RemoveWeeklyTaskButton({ id }: { id: string }) {
     <Button variant="ghost" size="icon-xs" onClick={handleClick} disabled={isPending}>
       ×
     </Button>
+  );
+}
+
+// A free-text comment for one Junior Manager's week. Saved with the button
+// (not on blur) so half-typed text never gets written; clearing it and saving
+// removes the comment.
+export function WeekCommentBox({
+  teamMemberId,
+  memberName,
+  weekStartDate,
+  initialComment,
+  initialVisible,
+}: {
+  teamMemberId: string;
+  memberName: string;
+  weekStartDate: string;
+  initialComment: string | null;
+  initialVisible: boolean;
+}) {
+  const router = useRouter();
+  const saved = initialComment ?? "";
+  const [text, setText] = useState(saved);
+  const [visible, setVisible] = useState(initialVisible);
+  const [isPending, setIsPending] = useState(false);
+  const dirty = text.trim() !== saved.trim() || (text.trim() !== "" && visible !== initialVisible);
+
+  async function save() {
+    setIsPending(true);
+    const { error } = await saveWeekComment({
+      team_member_id: teamMemberId,
+      week_start_date: weekStartDate,
+      comment: text,
+      visible_to_member: visible,
+    });
+    setIsPending(false);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    toast.success(text.trim() === "" ? "Comment cleared" : "Comment saved");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-2">
+      <Textarea
+        rows={3}
+        value={text}
+        maxLength={2000}
+        placeholder="Optional comment for this week"
+        disabled={isPending}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={visible} disabled={isPending} onCheckedChange={(v) => setVisible(!!v)} />
+        Let {memberName} read this comment
+      </label>
+      {dirty && (
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={save} disabled={isPending}>
+            {isPending ? "Saving..." : "Save comment"}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setText(saved);
+              setVisible(initialVisible);
+            }}
+            disabled={isPending}
+          >
+            Cancel
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

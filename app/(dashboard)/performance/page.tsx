@@ -84,6 +84,16 @@ export default async function PerformancePage({
 
   const memberIds = (members ?? []).map((m) => m.id);
 
+  const { data: comments } =
+    memberIds.length > 0
+      ? await supabase
+          .from("performance_week_comments")
+          .select("team_member_id, comment, visible_to_member")
+          .in("team_member_id", memberIds)
+          .eq("week_start_date", selectedWeek)
+      : { data: [] as { team_member_id: string; comment: string; visible_to_member: boolean }[] };
+  const commentByMember = new Map((comments ?? []).map((c) => [c.team_member_id, c]));
+
   const [{ data: records }, { data: tasks }] =
     memberIds.length > 0
       ? await Promise.all([
@@ -182,6 +192,8 @@ export default async function PerformancePage({
                 member={member}
                 week={selectedWeek}
                 tasks={tasksByMemberWeek.get(`${member.id}|${selectedWeek}`) ?? []}
+                comment={commentByMember.get(member.id)?.comment ?? null}
+                commentVisibleToMember={commentByMember.get(member.id)?.visible_to_member ?? false}
                 parameters={parameters}
                 recordsByParameter={
                   new Map(

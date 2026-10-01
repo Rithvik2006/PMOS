@@ -33,3 +33,14 @@ export const weeklyTaskFormSchema = z.object({
 });
 
 export type WeeklyTaskFormValues = z.infer<typeof weeklyTaskFormSchema>;
+
+// One free-text comment per Junior Manager per week. Empty clears it.
+export const weekCommentFormSchema = z.object({
+  team_member_id: z.string().uuid(),
+  week_start_date: z.string(),
+  comment: z.string().trim().max(2000, "Comment is too long (max 2000 characters)"),
+  // Whether the Junior Manager can read it on their own dashboard.
+  visible_to_member: z.boolean().default(false),
+});
+
+export type WeekCommentFormValues = z.infer<typeof weekCommentFormSchema>;

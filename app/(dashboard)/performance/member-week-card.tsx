@@ -13,6 +13,7 @@ import type { Tables } from "@/lib/types/database.types";
 import {
   RecordPerformanceDialog,
   QuickAddWeeklyTask,
+  WeekCommentBox,
   WeeklyTaskCheckbox,
   RemoveWeeklyTaskButton,
 } from "./performance-dialogs";
@@ -28,6 +29,8 @@ export function MemberWeekCard({
   tasks,
   parameters,
   recordsByParameter,
+  comment,
+  commentVisibleToMember,
   isOverride = false,
   canRemoveTasks = true,
 }: {
@@ -38,6 +41,9 @@ export function MemberWeekCard({
   parameters: Tables<"performance_parameters">[];
   // This member's records for `week`, keyed by parameter id.
   recordsByParameter: Map<string, Tables<"performance_records">>;
+  // This week's optional comment for the member.
+  comment: string | null;
+  commentVisibleToMember: boolean;
   // Org managers overwriting an SM's numbers must give a reason.
   isOverride?: boolean;
   canRemoveTasks?: boolean;
@@ -75,6 +81,19 @@ export function MemberWeekCard({
             </ul>
           )}
           <QuickAddWeeklyTask teamMemberId={member.id} weekStartDate={week} />
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Comment</p>
+          <WeekCommentBox
+            // Remount when the saved value changes so the box resets to it.
+            key={`${member.id}|${week}|${comment ?? ""}|${commentVisibleToMember}`}
+            teamMemberId={member.id}
+            memberName={member.full_name}
+            weekStartDate={week}
+            initialComment={comment}
+            initialVisible={commentVisibleToMember}
+          />
         </div>
 
         <details className="rounded-lg border">
