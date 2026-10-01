@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
-import { createNotification } from "@/lib/notifications";
 import { auditReviewFormSchema } from "@/lib/validation/audit-review";
 import { parseOrThrow } from "@/lib/validation/parse";
 
@@ -50,13 +49,9 @@ export async function reviewAuditSubmission(submissionId: string, values: unknow
       .update({ status: "correction_required" })
       .eq("id", submissionId);
     if (error) throw new Error(error.message);
-
-    await createNotification({
-      recipientUserId: submission.team_leader_id,
-      title: "Audit correction required",
-      body: parsed.remarks ?? "Your audit submission needs corrections before it can pass.",
-      linkUrl: `/audits/${submission.audit_cycle_id}`,
-    });
+    // No notification here on purpose: marking a result isn't releasing it.
+    // The Team Leader is notified when bulkReleaseInitialResults releases the
+    // initial results (see audit-finalize.ts).
   } else if (submission.status === "correction_required" || submission.status === "resubmitted") {
     // Correcting an earlier mistaken fail (or a genuine resubmission) back
     // to a pass — clear the "needs correction" flag this submission was

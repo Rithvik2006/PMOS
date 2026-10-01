@@ -406,14 +406,17 @@ export async function failNoSubmission(cycleId: string, teamLeaderId: string, va
     teamLeaderId,
   });
 
-  await createNotification({
-    recipientUserId: teamLeaderId,
-    title: parsed.immediate ? "Audit result released" : "Audit marked failed",
-    body: parsed.immediate
-      ? "Your final audit result is in: you did not submit and were marked failed."
-      : "Your audit was marked failed for not submitting by the deadline. An admin will follow up.",
-    linkUrl: `/audits/${cycleId}`,
-  });
+  // Only notify when the result is actually released to them (the immediate
+  // case). Otherwise it's just marked — they hear about it when the initial
+  // results are released (bulkReleaseInitialResults).
+  if (parsed.immediate) {
+    await createNotification({
+      recipientUserId: teamLeaderId,
+      title: "Audit result released",
+      body: "Your final audit result is in: you did not submit and were marked failed.",
+      linkUrl: `/audits/${cycleId}`,
+    });
+  }
 
   revalidatePath(`/audits/${cycleId}`);
   revalidatePath(`/audits/${cycleId}/submissions/${submission.id}`);
