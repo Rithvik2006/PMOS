@@ -13,6 +13,16 @@ export async function signOut() {
   redirect("/login");
 }
 
+// For the forced first-login password page's "Back to home": a signed-in
+// user can't reach the landing page (proxy.ts sends "/" to /dashboard, whose
+// layout sends a must-change-password user straight back to /set-password),
+// so leaving means signing out first.
+export async function signOutToHome() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/");
+}
+
 // Self-service password change — used both for the forced first-login flow
 // and (later, if needed) a regular "change my password" action. Updates
 // the caller's own Supabase Auth credentials, then clears the
