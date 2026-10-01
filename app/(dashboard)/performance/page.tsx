@@ -17,12 +17,12 @@ import {
   AddCustomParameterDialog,
   RemoveCustomParameterDialog,
   RecordPerformanceDialog,
-  AddWeeklyTaskDialog,
+  QuickAddWeeklyTask,
   WeeklyTaskCheckbox,
   RemoveWeeklyTaskButton,
 } from "./performance-dialogs";
 import { currentPeriod, formatPeriod, shiftPeriod } from "@/lib/period";
-import { weeksInMonth, formatWeekLabel } from "@/lib/week";
+import { weeksInMonth, formatWeekLabel, currentWeekStart } from "@/lib/week";
 import type { Tables } from "@/lib/types/database.types";
 
 // Prev/Today/Next controls so past months stay reachable instead of the
@@ -55,18 +55,49 @@ function PeriodNav({ period }: { period: string }) {
   );
 }
 
+// One week at a time (instead of every week stacked under every Junior
+// Manager) — the page used to be 4-5x longer than it needed to be, which is
+// what made it easy to scroll past a Junior Manager or a week while assigning.
+function WeekNav({ period, weeks, selected }: { period: string; weeks: string[]; selected: string }) {
+  const thisWeek = currentWeekStart();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {weeks.map((w, i) => (
+        <Link
+          key={w}
+          href={`/performance?period=${period}&week=${w}`}
+          className={`rounded-md border px-3 py-1.5 text-sm ${
+            w === selected ? "bg-primary text-primary-foreground border-primary" : "hover:bg-accent"
+          }`}
+        >
+          <span className="font-medium">Week {i + 1}</span>
+          <span className={w === selected ? "ml-2 opacity-80" : "text-muted-foreground ml-2"}>{formatWeekLabel(w)}</span>
+          {w === thisWeek && <span className="ml-2 text-xs font-medium">· This week</span>}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export default async function PerformancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string }>;
+  searchParams: Promise<{ period?: string; week?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "senior_manager") redirect("/team-tracker");
 
-  const { period: periodParam } = await searchParams;
+  const { period: periodParam, week: weekParam } = await searchParams;
   const period = /^\d{4}-\d{2}-01$/.test(periodParam ?? "") ? periodParam! : currentPeriod();
   const weeks = weeksInMonth(period);
+  // Default to the current week when viewing this month, otherwise week 1.
+  const selectedWeek =
+    weekParam && weeks.includes(weekParam)
+      ? weekParam
+      : weeks.includes(currentWeekStart())
+        ? currentWeekStart()
+        : weeks[0];
   const supabase = await createClient();
 
   const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", user.id).single();
@@ -98,12 +129,12 @@ export default async function PerformancePage({
             .from("performance_records")
             .select("*")
             .in("team_member_id", memberIds)
-            .in("week_start_date", weeks),
+            .eq("week_start_date", selectedWeek),
           supabase
             .from("weekly_tasks")
             .select("*")
             .in("team_member_id", memberIds)
-            .in("week_start_date", weeks)
+            .eq("week_start_date", selectedWeek)
             .order("task_order"),
         ])
       : [{ data: [] as Tables<"performance_records">[] }, { data: [] as Tables<"weekly_tasks">[] }];
@@ -169,61 +200,41 @@ export default async function PerformancePage({
           </CardContent>
         </Card>
       ) : (
-        members.map((member) => (
-          <Card key={member.id}>
-            <CardHeader>
-              <CardTitle>{member.full_name}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {weeks.map((week) => {
-                const weekTasks = tasksByMemberWeek.get(`${member.id}|${week}`) ?? [];
-                return (
-                  <div key={week} className="space-y-3 rounded-lg border p-4">
-                    <h3 className="font-medium">{formatWeekLabel(week)}</h3>
+        <>
+          <WeekNav period={period} weeks={weeks} selected={selectedWeek} />
 
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Parameter</TableHead>
-                          <TableHead>Target / Achieved</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {parameters.map((p) => {
-                          const record = recordByKey.get(recordKey(member.id, p.id, week));
-                          return (
-                            <TableRow key={p.id}>
-                              <TableCell className="font-medium">
-                                {p.parameter_name}
-                                {p.team_id && (
-                                  <Badge variant="outline" className="ml-2">
-                                    Custom
-                                  </Badge>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                <RecordPerformanceDialog
-                                  parameterId={p.id}
-                                  parameterName={p.parameter_name}
-                                  teamMemberId={member.id}
-                                  weekStartDate={week}
-                                  weekLabel={formatWeekLabel(week)}
-                                  current={record ? { target: record.target, achieved: record.achieved } : null}
-                                />
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Jump to:</span>
+            {members.map((m) => (
+              <a key={m.id} href={`#jm-${m.id}`} className="hover:bg-accent rounded-md border px-2 py-1">
+                {m.full_name}
+              </a>
+            ))}
+          </div>
 
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium">Weekly Tasks</p>
-                        <AddWeeklyTaskDialog teamMemberId={member.id} weekStartDate={week} />
-                      </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {members.map((member) => {
+              const weekTasks = tasksByMemberWeek.get(`${member.id}|${selectedWeek}`) ?? [];
+              const done = weekTasks.filter((t) => t.is_completed).length;
+              const recorded = parameters.filter((p) => {
+                const r = recordByKey.get(recordKey(member.id, p.id, selectedWeek));
+                return r && (r.target !== null || r.achieved !== null);
+              }).length;
+              return (
+                <Card key={member.id} id={`jm-${member.id}`} className="scroll-mt-4">
+                  <CardHeader>
+                    <CardTitle className="flex items-center justify-between gap-2">
+                      <span>{member.full_name}</span>
+                      <span className="text-muted-foreground text-xs font-normal">
+                        {weekTasks.length === 0 ? "No tasks" : `${done}/${weekTasks.length} tasks done`}
+                      </span>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Weekly Tasks · {formatWeekLabel(selectedWeek)}</p>
                       {weekTasks.length === 0 ? (
-                        <p className="text-muted-foreground text-xs">No tasks assigned.</p>
+                        <p className="text-muted-foreground text-xs">No tasks assigned yet.</p>
                       ) : (
                         <ul className="space-y-1">
                           {weekTasks.map((t) => (
@@ -237,13 +248,60 @@ export default async function PerformancePage({
                           ))}
                         </ul>
                       )}
+                      <QuickAddWeeklyTask teamMemberId={member.id} weekStartDate={selectedWeek} />
                     </div>
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
-        ))
+
+                    <details className="rounded-lg border">
+                      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+                        Performance targets
+                        <span className="text-muted-foreground ml-2 text-xs font-normal">
+                          {recorded}/{parameters.length} recorded
+                        </span>
+                      </summary>
+                      <div className="border-t px-3 pb-3">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Parameter</TableHead>
+                              <TableHead>Target / Achieved</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {parameters.map((p) => {
+                              const record = recordByKey.get(recordKey(member.id, p.id, selectedWeek));
+                              return (
+                                <TableRow key={p.id}>
+                                  <TableCell className="font-medium">
+                                    {p.parameter_name}
+                                    {p.team_id && (
+                                      <Badge variant="outline" className="ml-2">
+                                        Custom
+                                      </Badge>
+                                    )}
+                                  </TableCell>
+                                  <TableCell>
+                                    <RecordPerformanceDialog
+                                      parameterId={p.id}
+                                      parameterName={p.parameter_name}
+                                      teamMemberId={member.id}
+                                      weekStartDate={selectedWeek}
+                                      weekLabel={formatWeekLabel(selectedWeek)}
+                                      current={record ? { target: record.target, achieved: record.achieved } : null}
+                                    />
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </details>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -348,6 +348,64 @@ export function AddWeeklyTaskDialog({
         </Form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Inline add box instead of a dialog: type, press Enter, and the field clears
+// and keeps focus so an SM can enter a whole week's tasks for one Junior
+// Manager without opening and closing a dialog per task (or losing their
+// place in the page — router.refresh() doesn't scroll).
+export function QuickAddWeeklyTask({
+  teamMemberId,
+  weekStartDate,
+}: {
+  teamMemberId: string;
+  weekStartDate: string;
+}) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState("");
+  const [isPending, setIsPending] = useState(false);
+
+  async function submit() {
+    const task = text.trim();
+    if (task.length < 2) {
+      if (task.length > 0) toast.error("Task is too short");
+      return;
+    }
+    setIsPending(true);
+    try {
+      await addWeeklyTask({ team_member_id: teamMemberId, week_start_date: weekStartDate, task_text: task });
+      setText("");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to add task");
+    } finally {
+      setIsPending(false);
+      inputRef.current?.focus();
+    }
+  }
+
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <Input
+        ref={inputRef}
+        value={text}
+        maxLength={300}
+        placeholder="Add a task and press Enter"
+        disabled={isPending}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <Button type="submit" variant="outline" size="sm" disabled={isPending || text.trim().length < 2}>
+        Add
+      </Button>
+    </form>
   );
 }
 
