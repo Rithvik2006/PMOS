@@ -7,7 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  /* Deliberately the browser serif (Times New Roman) the app has always shown.
+     Geist is still loaded in app/layout.tsx (--font-geist-sans) but not used for UI text. */
+  --font-sans: "Times New Roman", Times, serif;
   --font-mono: var(--font-jetbrains-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
