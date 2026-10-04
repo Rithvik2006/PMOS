@@ -3,6 +3,7 @@ import { Geist, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { RippleEffect } from "@/components/shared/ripple-effect";
+import { NavigationProgress } from "@/components/shared/navigation-progress";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             "kirik-party",
           ]}
         >
+          <NavigationProgress />
           {children}
           <RippleEffect />
           <Toaster />
