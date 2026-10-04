@@ -867,6 +867,40 @@
   }
 }
 
+/* Page entrance: the top-level blocks of a page (title row, cards, tables)
+   fade up in sequence when a page first appears. Plays on mount only — not on
+   refreshes or month/week changes — and skips the loading skeleton. Delays are
+   capped so a long page never waits. transform/opacity only. */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+main > div:not([aria-busy]) > * {
+  animation: fade-up 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+main > div:not([aria-busy]) > :nth-child(2) { animation-delay: 50ms; }
+main > div:not([aria-busy]) > :nth-child(3) { animation-delay: 100ms; }
+main > div:not([aria-busy]) > :nth-child(4) { animation-delay: 150ms; }
+main > div:not([aria-busy]) > :nth-child(5) { animation-delay: 200ms; }
+main > div:not([aria-busy]) > :nth-child(6) { animation-delay: 250ms; }
+main > div:not([aria-busy]) > :nth-child(7) { animation-delay: 300ms; }
+main > div:not([aria-busy]) > :nth-child(n + 8) { animation-delay: 350ms; }
+
+/* Theme-switch reveal (components/shared/theme-toggle.tsx): the circle is
+   animated in script, so switch off the browser's default cross-fade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /* Respect "reduce motion": collapse every animation and transition to
    (effectively) instant for people who ask for it. */
 @media (prefers-reduced-motion: reduce) {
