@@ -114,12 +114,21 @@ export async function isModuleComplete(
     }
     case "performance": {
       if (memberIds.length === 0) return false;
-      const { count } = await supabase
+      // The Performance page has two things a Team Leader fills in: Target vs
+      // Achieved numbers and Weekly Tasks. Either counts as having filled it
+      // in for the cycle (the review shows which one was actually used).
+      const { count: tvaCount } = await supabase
         .from("performance_records")
         .select("id", { count: "exact", head: true })
         .in("team_member_id", memberIds)
         .gte("week_start_date", period);
-      return (count ?? 0) > 0;
+      if ((tvaCount ?? 0) > 0) return true;
+      const { count: taskCount } = await supabase
+        .from("weekly_tasks")
+        .select("id", { count: "exact", head: true })
+        .in("team_member_id", memberIds)
+        .gte("week_start_date", period);
+      return (taskCount ?? 0) > 0;
     }
     case "engagement": {
       if (!team) return false;
@@ -230,12 +239,15 @@ export async function getModuleLastUpdated(
             key,
             await latest("team_pdps", (q) => q.in("team_member_id", memberIds).eq("is_active", true)),
           ] as const;
-        case "performance":
+        case "performance": {
           if (memberIds.length === 0) return [key, null] as const;
-          return [
-            key,
-            await latest("performance_records", (q) => q.in("team_member_id", memberIds).gte("week_start_date", period)),
-          ] as const;
+          // Newest of the Target-vs-Achieved rows and the Weekly Tasks.
+          const [tva, tasks] = await Promise.all([
+            latest("performance_records", (q) => q.in("team_member_id", memberIds).gte("week_start_date", period)),
+            latest("weekly_tasks", (q) => q.in("team_member_id", memberIds).gte("week_start_date", period)),
+          ]);
+          return [key, [tva, tasks].filter((v): v is string => !!v).sort().at(-1) ?? null] as const;
+        }
         case "engagement":
           if (!team) return [key, null] as const;
           return [
@@ -323,13 +335,23 @@ export async function getModuleMemberTimestamps(
       break;
     }
     case "performance": {
-      const { data } = await supabase
-        .from("performance_records")
-        .select("team_member_id, updated_at")
-        .in("team_member_id", memberIds)
-        .gte("week_start_date", period)
-        .order("updated_at", { ascending: false });
-      for (const r of data ?? []) if (!byMember.has(r.team_member_id)) byMember.set(r.team_member_id, r.updated_at);
+      // Newest of a member's Target-vs-Achieved rows and Weekly Tasks.
+      const [{ data: tva }, { data: tasks }] = await Promise.all([
+        supabase
+          .from("performance_records")
+          .select("team_member_id, updated_at")
+          .in("team_member_id", memberIds)
+          .gte("week_start_date", period),
+        supabase
+          .from("weekly_tasks")
+          .select("team_member_id, updated_at")
+          .in("team_member_id", memberIds)
+          .gte("week_start_date", period),
+      ]);
+      for (const r of [...(tva ?? []), ...(tasks ?? [])]) {
+        const current = byMember.get(r.team_member_id);
+        if (!current || r.updated_at > current) byMember.set(r.team_member_id, r.updated_at);
+      }
       break;
     }
     case "engagement": {
