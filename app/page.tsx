@@ -67,14 +67,14 @@ export default async function RootPage({
   return (
     <GiftReveal canTrigger={canTriggerGift}>
       <div className="bg-dot-grid flex min-h-screen w-full flex-col">
-        <header className="bg-background/80 flex h-14 shrink-0 items-center justify-between border-b px-4 backdrop-blur md:px-6">
+        <header className="bg-background/80 flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b px-4 py-2 backdrop-blur md:min-h-14 md:px-6">
           <div className="flex items-center gap-2">
             <div className="flex size-7 items-center justify-center border border-border bg-primary/10">
               <span className="label-caps text-primary">T</span>
             </div>
             <span className="label-caps text-foreground">TEA_Bengaluru</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <ThemeToggle />
             <Button variant="outline" nativeButton={false} render={<Link href="/rewards" />}>
               Rewards &amp; Recognition

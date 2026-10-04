@@ -9,11 +9,11 @@ export default function RewardsPublicLayout({ children }: { children: React.Reac
   return (
     <div className="bg-muted/40 flex min-h-screen w-full flex-col">
       <header className="bg-background border-b">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
           <Link href="/rewards" className="font-semibold tracking-tight">
             TEA Rewards & Recognition
           </Link>
-          <nav className="flex items-center gap-4 text-sm">
+          <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <Link href="/" className="text-muted-foreground hover:text-foreground flex items-center gap-1">
               <ArrowLeft className="size-4" />
               TEA Home
