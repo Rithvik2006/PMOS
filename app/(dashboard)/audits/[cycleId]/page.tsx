@@ -210,11 +210,11 @@ export default async function AuditCycleConfigurePage({
   let submissionsTable = null;
   let resultsChart = null;
   if (user.role !== "senior_manager") {
-    const [{ data: teams }, { data: submissions }] = await Promise.all([
+    const [{ data: allTeams }, { data: allSubmissions }] = await Promise.all([
       supabase
         .from("teams")
         .select(
-          "id, team_leader_id, team_leader:users!teams_team_leader_id_fkey(full_name), department:departments!teams_department_id_fkey(name)",
+          "id, team_leader_id, team_leader:users!teams_team_leader_id_fkey(full_name, is_active), department:departments!teams_department_id_fkey(name)",
         )
         .order("team_leader_id"),
       supabase
@@ -224,6 +224,12 @@ export default async function AuditCycleConfigurePage({
         )
         .eq("audit_cycle_id", cycleId),
     ]);
+
+    // Team Leaders who have resigned or been terminated (is_active = false)
+    // are left out of the table and of every count below.
+    const teams = (allTeams ?? []).filter((t) => t.team_leader?.is_active !== false);
+    const activeLeaderIds = new Set(teams.map((t) => t.team_leader_id));
+    const submissions = (allSubmissions ?? []).filter((s) => activeLeaderIds.has(s.team_leader_id));
 
     const submissionByLeader = new Map((submissions ?? []).map((s) => [s.team_leader_id, s]));
     // Cycle-relaxed team leaders never get a pass/fail — exclude them from

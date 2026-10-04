@@ -115,9 +115,14 @@ export default async function AuditsPage() {
     { totalTeams: number; submitted: number; pass: number; fail: number }
   >();
   if (showCounts && cycles) {
-    const { count: totalTeams } = await supabase
-      .from("teams")
-      .select("id", { count: "exact", head: true });
+    // Team Leaders who have resigned or been terminated (is_active = false)
+    // don't count toward any audit total.
+    const [{ data: allTeams }, { data: inactiveUsers }] = await Promise.all([
+      supabase.from("teams").select("id, team_leader_id"),
+      supabase.from("users").select("id").eq("is_active", false),
+    ]);
+    const inactiveIds = new Set((inactiveUsers ?? []).map((u) => u.id));
+    const totalTeams = (allTeams ?? []).filter((t) => !inactiveIds.has(t.team_leader_id)).length;
 
     await Promise.all(
       cycles.map(async (cycle) => {
@@ -135,9 +140,14 @@ export default async function AuditsPage() {
         // count here, including the total team denominator, the same way
         // they're excluded from the per-cycle Submissions table's stats.
         const relaxedLeaderIds = new Set(
-          (cycleExemptions ?? []).filter(isCycleExemption).map((e) => e.team_leader_id),
+          (cycleExemptions ?? [])
+            .filter(isCycleExemption)
+            .map((e) => e.team_leader_id)
+            .filter((id) => !inactiveIds.has(id)),
         );
-        const nonExemptSubmissions = (submissions ?? []).filter((s) => !relaxedLeaderIds.has(s.team_leader_id));
+        const nonExemptSubmissions = (submissions ?? []).filter(
+          (s) => !relaxedLeaderIds.has(s.team_leader_id) && !inactiveIds.has(s.team_leader_id),
+        );
 
         let pass = 0;
         let fail = 0;
@@ -148,7 +158,7 @@ export default async function AuditsPage() {
         }
 
         counts.set(cycle.id, {
-          totalTeams: (totalTeams ?? 0) - relaxedLeaderIds.size,
+          totalTeams: totalTeams - relaxedLeaderIds.size,
           submitted: nonExemptSubmissions.length,
           pass,
           fail,
