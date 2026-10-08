@@ -89,8 +89,10 @@ function TaskRow({
   onChange,
   onRemove,
   canRemove,
+  allowManual,
 }: {
   row: ItemRow;
+  allowManual: boolean;
   tasks: Task[];
   onChange: (next: ItemRow) => void;
   onRemove: () => void;
@@ -120,7 +122,7 @@ function TaskRow({
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__manual">Manual amount</SelectItem>
+              {allowManual && <SelectItem value="__manual">Manual amount</SelectItem>}
               {groups.map((g) => (
                 <SelectGroup key={g.category}>
                   <SelectLabel>{g.category}</SelectLabel>
@@ -373,6 +375,7 @@ export function AwardPointsDialog({
                 onChange={(next) => updateItem(row.key, next)}
                 onRemove={() => removeItem(row.key)}
                 canRemove={items.length > 1}
+                allowManual={subjectType !== "jm"}
               />
             ))}
             <Button variant="outline" size="sm" onClick={addItem}>

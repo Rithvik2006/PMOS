@@ -35,6 +35,10 @@ export async function awardPoints(values: unknown) {
     throw new Error("A Senior Manager can't award points to another Senior Manager");
   }
 
+  if (actor.role === "senior_manager" && parsed.items.some((i) => i.metric_parameter_id === null)) {
+    throw new Error("Senior Managers can only award points for tasks, not manual amounts");
+  }
+
   const supabase = await createClient();
 
   // Tasks are RnR metric parameters: points come from the chosen band
