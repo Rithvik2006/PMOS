@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -216,11 +216,19 @@ export function RecordPerformanceDialog({
     try {
       await upsertPerformanceRecord(values);
       toast.success(`${parameterName} updated`);
+      form.reset(values);
       setOpen(false);
       router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to save");
     }
+  }
+
+  // Validation errors on a field with no visible message (e.g. the hidden
+  // override reason) would otherwise make Save do nothing at all.
+  function onInvalid(errors: FieldErrors<PerformanceRecordFormValues>) {
+    const first = Object.values(errors)[0];
+    toast.error(first?.message ? String(first.message) : "Couldn't save — check the values and try again");
   }
 
   return (
@@ -237,7 +245,7 @@ export function RecordPerformanceDialog({
           </DialogTitle>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-4">
             <FormField
               control={form.control}
               name="target"

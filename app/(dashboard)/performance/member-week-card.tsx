@@ -126,6 +126,10 @@ export function MemberWeekCard({
                       </TableCell>
                       <TableCell>
                         <RecordPerformanceDialog
+                          // Remount when the week or saved values change: the form's defaults (including the
+                          // week it saves to) are only read on mount, so a reused instance would show and
+                          // save against the previously viewed week.
+                          key={`${week}|${record?.target ?? ""}|${record?.achieved ?? ""}`}
                           parameterId={p.id}
                           parameterName={p.parameter_name}
                           teamMemberId={member.id}
