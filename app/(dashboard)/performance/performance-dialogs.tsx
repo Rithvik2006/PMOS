@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, type FieldErrors } from "react-hook-form";
+import { useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -224,6 +224,30 @@ export function RecordPerformanceDialog({
     }
   }
 
+  // The form lives as long as the table cell, so closing without Save used to
+  // leave the typed numbers in it: reopening "Set" showed them as if saved
+  // while the table (and org managers) had nothing. Warn before discarding,
+  // and always reopen on what's actually saved.
+  const [typedTarget, typedAchieved] = useWatch({ control: form.control, name: ["target", "achieved"] });
+  const hasUnsavedChanges =
+    (typedTarget ?? null) !== (current?.target ?? null) || (typedAchieved ?? null) !== (current?.achieved ?? null);
+  function handleOpenChange(next: boolean) {
+    if (!next) {
+      if (hasUnsavedChanges && !window.confirm("These numbers aren't saved yet. Close without saving?")) {
+        return;
+      }
+      form.reset({
+        parameter_id: parameterId,
+        team_member_id: teamMemberId,
+        week_start_date: weekStartDate,
+        target: current?.target ?? null,
+        achieved: current?.achieved ?? null,
+        override_reason: "",
+      });
+    }
+    setOpen(next);
+  }
+
   // Validation errors on a field with no visible message (e.g. the hidden
   // override reason) would otherwise make Save do nothing at all.
   function onInvalid(errors: FieldErrors<PerformanceRecordFormValues>) {
@@ -232,9 +256,9 @@ export function RecordPerformanceDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger render={<Button variant="ghost" size="sm" />}>
-          {current && (current.target !== null || current.achieved !== null)
+          {current &&(current.target !== null || current.achieved !== null)
             ? `${current.target ?? "—"} / ${current.achieved ?? "—"}`
             : "Set"}
         </DialogTrigger>
