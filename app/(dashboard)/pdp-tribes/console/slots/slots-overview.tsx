@@ -14,11 +14,13 @@ type Enrollment = {
   memberId: string;
   name: string;
   department: string;
+  teamId: string;
+  teamLeader: string;
   status: string;
   claimedAt: string;
   inactive: boolean;
 };
-type Member = { id: string; name: string; department: string };
+type Member = { id: string; name: string; department: string; teamId: string; teamLeader: string };
 
 export type SlotsData = {
   categories: Category[];
@@ -60,6 +62,7 @@ function Stat({ label, value, hint }: { label: string; value: string | number; h
 
 export function SlotsOverview({ data }: { data: SlotsData }) {
   const [department, setDepartment] = useState("all");
+  const [teamLeader, setTeamLeader] = useState("all");
   const [query, setQuery] = useState("");
 
   const computed = useMemo(() => {
@@ -74,16 +77,53 @@ export function SlotsOverview({ data }: { data: SlotsData }) {
     const totalSlots = data.subcategories.reduce((n, s) => n + s.slots, 0);
     const totalTaken = data.subcategories.reduce((n, s) => n + (takenBySub.get(s.id)?.length ?? 0), 0);
 
-    return { takenBySub, notPicked, departments, totalSlots, totalTaken };
+    const leaders = [...new Set(data.members.map((m) => m.teamLeader))].sort();
+
+    // One row per team (keyed by team id): its Team Leader, department, size,
+    // and which subcategories its members picked.
+    const subTitle = new Map(data.subcategories.map((s) => [s.id, s.title]));
+    const teamMap = new Map<
+      string,
+      { teamId: string; teamLeader: string; department: string; members: number; picked: number; picks: Map<string, number> }
+    >();
+    for (const m of data.members) {
+      const t = teamMap.get(m.teamId) ?? {
+        teamId: m.teamId,
+        teamLeader: m.teamLeader,
+        department: m.department,
+        members: 0,
+        picked: 0,
+        picks: new Map<string, number>(),
+      };
+      t.members += 1;
+      if (pickedIds.has(m.id)) t.picked += 1;
+      teamMap.set(m.teamId, t);
+    }
+    for (const e of data.enrollments) {
+      const t = teamMap.get(e.teamId);
+      if (!t) continue;
+      const title = subTitle.get(e.subcategoryId) ?? "Unknown";
+      t.picks.set(title, (t.picks.get(title) ?? 0) + 1);
+    }
+    const teams = [...teamMap.values()].sort(
+      (a, b) => a.department.localeCompare(b.department) || a.teamLeader.localeCompare(b.teamLeader),
+    );
+
+    return { takenBySub, notPicked, departments, leaders, teams, totalSlots, totalTaken };
   }, [data]);
 
-  const { takenBySub, notPicked, departments, totalSlots, totalTaken } = computed;
+  const { takenBySub, notPicked, departments, leaders, teams, totalSlots, totalTaken } = computed;
   const q = query.trim().toLowerCase();
-  const matches = (name: string, dept: string) =>
-    (department === "all" || dept === department) && (q === "" || name.toLowerCase().includes(q));
+  const matches = (name: string, dept: string, tl: string) =>
+    (department === "all" || dept === department) &&
+    (teamLeader === "all" || tl === teamLeader) &&
+    (q === "" || name.toLowerCase().includes(q) || tl.toLowerCase().includes(q));
+  const filteredTeams = teams.filter(
+    (t) => (department === "all" || t.department === department) && (teamLeader === "all" || t.teamLeader === teamLeader),
+  );
 
   const fullCount = data.subcategories.filter((s) => (takenBySub.get(s.id)?.length ?? 0) >= s.slots).length;
-  const filteredNotPicked = notPicked.filter((m) => matches(m.name, m.department));
+  const filteredNotPicked = notPicked.filter((m) => matches(m.name, m.department, m.teamLeader));
 
   const notPickedByDept = new Map<string, number>();
   for (const m of notPicked) notPickedByDept.set(m.department, (notPickedByDept.get(m.department) ?? 0) + 1);
@@ -113,19 +153,35 @@ export function SlotsOverview({ data }: { data: SlotsData }) {
             </option>
           ))}
         </select>
+        <select
+          className={selectClass}
+          value={teamLeader}
+          onChange={(e) => setTeamLeader(e.target.value)}
+          aria-label="Filter people by Team Leader"
+        >
+          <option value="all">All Team Leaders</option>
+          {leaders.map((l) => (
+            <option key={l} value={l}>
+              {l}
+            </option>
+          ))}
+        </select>
         <Input
           className="h-8 w-56"
-          placeholder="Search by name"
+          placeholder="Search by name or Team Leader"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search people by name"
+          aria-label="Search people by name or Team Leader"
         />
-        <span className="text-muted-foreground text-xs">Filters the people lists; slot counts always cover everyone.</span>
+        <span className="text-muted-foreground text-xs">
+          Filters the people lists and teams; slot counts always cover everyone.
+        </span>
       </div>
 
       <Tabs defaultValue="subcategories">
         <TabsList>
           <TabsTrigger value="subcategories">By subcategory</TabsTrigger>
+          <TabsTrigger value="teams">By team</TabsTrigger>
           <TabsTrigger value="departments">Department matrix</TabsTrigger>
           <TabsTrigger value="notpicked">Yet to pick ({notPicked.length})</TabsTrigger>
         </TabsList>
@@ -150,7 +206,7 @@ export function SlotsOverview({ data }: { data: SlotsData }) {
                     const left = s.slots - people.length;
                     const byDept = new Map<string, number>();
                     for (const p of people) byDept.set(p.department, (byDept.get(p.department) ?? 0) + 1);
-                    const visible = people.filter((p) => matches(p.name, p.department));
+                    const visible = people.filter((p) => matches(p.name, p.department, p.teamLeader));
                     return (
                       <div key={s.id} className="space-y-2 rounded-lg border p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -205,6 +261,7 @@ export function SlotsOverview({ data }: { data: SlotsData }) {
                                     </span>
                                     <span className="text-muted-foreground flex items-center gap-3 text-xs">
                                       <span>{p.department}</span>
+                                      <span>TL: {p.teamLeader}</span>
                                       <span className="capitalize">{p.status.replace(/_/g, " ")}</span>
                                       <span className="tabular-nums">{formatDay(p.claimedAt)}</span>
                                     </span>
@@ -221,6 +278,66 @@ export function SlotsOverview({ data }: { data: SlotsData }) {
               </Card>
             );
           })}
+        </TabsContent>
+
+        <TabsContent value="teams">
+          <Card>
+            <CardContent className="p-0">
+              {filteredTeams.length === 0 ? (
+                <p className="text-muted-foreground p-6 text-sm">No teams match the current filter.</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Team Leader</TableHead>
+                      <TableHead>Department</TableHead>
+                      <TableHead className="text-center">JMs</TableHead>
+                      <TableHead className="text-center">Picked</TableHead>
+                      <TableHead className="text-center">Yet to pick</TableHead>
+                      <TableHead className="min-w-64">Subcategories picked</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredTeams.map((t) => {
+                      const pending = t.members - t.picked;
+                      return (
+                        <TableRow key={t.teamId}>
+                          <TableCell className="font-medium">{t.teamLeader}</TableCell>
+                          <TableCell>{t.department}</TableCell>
+                          <TableCell className="text-center tabular-nums">{t.members}</TableCell>
+                          <TableCell className="text-center tabular-nums">
+                            {t.picked}
+                            <span className="text-muted-foreground text-xs">
+                              {" "}
+                              ({t.members > 0 ? Math.round((t.picked / t.members) * 100) : 0}%)
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant={pending === 0 ? "success" : "warning"}>{pending}</Badge>
+                          </TableCell>
+                          <TableCell className="whitespace-normal">
+                            {t.picks.size === 0 ? (
+                              <span className="text-muted-foreground text-xs">None yet</span>
+                            ) : (
+                              <div className="flex flex-wrap gap-1">
+                                {[...t.picks.entries()]
+                                  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+                                  .map(([title, n]) => (
+                                    <Badge key={title} variant="secondary">
+                                      {title} · {n}
+                                    </Badge>
+                                  ))}
+                              </div>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="departments">
@@ -317,15 +434,22 @@ export function SlotsOverview({ data }: { data: SlotsData }) {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Junior Manager</TableHead>
+                      <TableHead>Team Leader</TableHead>
                       <TableHead>Department</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {[...filteredNotPicked]
-                      .sort((a, b) => a.department.localeCompare(b.department) || a.name.localeCompare(b.name))
+                      .sort(
+                        (a, b) =>
+                          a.department.localeCompare(b.department) ||
+                          a.teamLeader.localeCompare(b.teamLeader) ||
+                          a.name.localeCompare(b.name),
+                      )
                       .map((m) => (
                         <TableRow key={m.id}>
                           <TableCell className="font-medium">{m.name}</TableCell>
+                          <TableCell>{m.teamLeader}</TableCell>
                           <TableCell>{m.department}</TableCell>
                         </TableRow>
                       ))}

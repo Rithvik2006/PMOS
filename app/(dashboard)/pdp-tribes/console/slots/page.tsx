@@ -10,7 +10,11 @@ const PDP_TRIBE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_pre
 type MemberRow = {
   id: string;
   full_name: string;
-  team: { department: { name: string } | null } | null;
+  team: {
+    id: string;
+    department: { name: string } | null;
+    leader: { full_name: string } | null;
+  } | null;
 };
 
 // Org-wide view of PDP Tribe slots: who took which subcategory, how the
@@ -37,16 +41,23 @@ export default async function PdpSlotsOverviewPage() {
         .order("claimed_at"),
       supabase
         .from("team_members")
-        .select("id, full_name, team:teams(department:departments!teams_department_id_fkey(name))")
+        .select(
+          "id, full_name, team:teams(id, department:departments!teams_department_id_fkey(name), leader:users!teams_team_leader_id_fkey(full_name))",
+        )
         .eq("is_active", true)
         .order("full_name"),
       supabase.from("pdp_settings").select("slot_claiming_enabled").eq("id", 1).single(),
     ]);
 
   const memberRows = (members ?? []) as unknown as MemberRow[];
-  const memberById = new Map(
-    memberRows.map((m) => [m.id, { name: m.full_name, department: m.team?.department?.name ?? "No department" }]),
-  );
+  const toMember = (m: MemberRow) => ({
+    id: m.id,
+    name: m.full_name,
+    department: m.team?.department?.name ?? "No department",
+    teamId: m.team?.id ?? "none",
+    teamLeader: m.team?.leader?.full_name ?? "No Team Leader",
+  });
+  const memberById = new Map(memberRows.map((m) => [m.id, toMember(m)]));
 
   const data: SlotsData = {
     categories: (categories ?? []).map((c) => ({ id: c.id, title: c.title })),
@@ -66,16 +77,14 @@ export default async function PdpSlotsOverviewPage() {
         memberId: e.team_member_id,
         name: m?.name ?? "Inactive member",
         department: m?.department ?? "Inactive",
+        teamId: m?.teamId ?? "none",
+        teamLeader: m?.teamLeader ?? "—",
         status: e.status,
         claimedAt: e.claimed_at,
         inactive: !m,
       };
     }),
-    members: memberRows.map((m) => ({
-      id: m.id,
-      name: m.full_name,
-      department: m.team?.department?.name ?? "No department",
-    })),
+    members: memberRows.map(toMember),
   };
 
   return (
