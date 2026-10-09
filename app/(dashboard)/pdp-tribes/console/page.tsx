@@ -67,6 +67,11 @@ export default async function PdpTribesConsolePage() {
         <div className="flex items-center gap-4">
           {canManage && <SlotClaimingToggle enabled={settings?.slot_claiming_enabled ?? false} />}
           {canManage && (
+            <Button variant="outline" nativeButton={false} render={<Link href="/pdp-tribes/console/slots" />}>
+              Slots overview
+            </Button>
+          )}
+          {canManage && (
             <Button variant="outline" nativeButton={false} render={<Link href="/pdp-tribes/console/certificate-templates" />}>
               Certificate templates
             </Button>
