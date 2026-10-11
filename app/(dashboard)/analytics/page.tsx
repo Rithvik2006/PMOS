@@ -14,6 +14,7 @@ import { parsePeriod, formatPeriod, shiftPeriod } from "@/lib/period";
 import { PeriodNav } from "@/components/shared/period-nav";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/validation/membership-status";
 import { MEETING_ATTENDANCE_LABELS } from "@/lib/validation/engagement";
+import { LEADERSHIP_STAGES } from "@/lib/validation/leadership-tracking";
 import { computeTeamMetrics } from "@/lib/team-metrics";
 import { DepartmentFilter } from "./department-filter";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
@@ -126,6 +127,7 @@ export default async function AnalyticsPage({
   const [
     { data: membershipStatuses },
     { data: ixpEntries },
+    { data: leadershipEntries },
     { data: lecImplementations },
     { data: attendance },
     { data: auditResults },
@@ -137,6 +139,9 @@ export default async function AnalyticsPage({
     memberIds.length > 0
       ? supabase.from("ixp_tracking").select("interest").in("team_member_id", memberIds)
       : Promise.resolve({ data: [] as { interest: string }[] }),
+    memberIds.length > 0
+      ? supabase.from("leadership_tracking").select("stage").in("team_member_id", memberIds).eq("period", period)
+      : Promise.resolve({ data: [] as { stage: number }[] }),
     teamIds.length > 0
       ? supabase.from("lec_implementation").select("is_completed").in("team_id", teamIds)
       : Promise.resolve({ data: [] as { is_completed: boolean }[] }),
@@ -171,7 +176,17 @@ export default async function AnalyticsPage({
   }
   const totalIxp = ixpEntries?.length ?? 0;
 
-  const lecCompleted = (lecImplementations ?? []).filter((l) => l.is_completed).length;
+  const stageCounts = new Map<number, number>();
+  for (const l of leadershipEntries ?? []) {
+    stageCounts.set(l.stage, (stageCounts.get(l.stage) ?? 0) + 1);
+  }
+  const totalLeadership = leadershipEntries?.length ?? 0;
+  const avgStage =
+    totalLeadership > 0
+      ? ((leadershipEntries ?? []).reduce((sum, l) => sum + l.stage, 0) / totalLeadership).toFixed(1)
+      : null;
+
+  const lecCompleted =(lecImplementations ?? []).filter((l) => l.is_completed).length;
   const lecTotal = lecImplementations?.length ?? 0;
 
   const present = (attendance ?? []).filter((a) => a.status === "present" || a.status === "late").length;
@@ -321,6 +336,35 @@ export default async function AnalyticsPage({
 
         <Card>
           <CardHeader>
+            <CardTitle>Leadership Stage Distribution — {formatPeriod(period)}</CardTitle>
+            {avgStage && (
+              <p className="text-muted-foreground text-xs">
+                Average stage {avgStage} across {totalLeadership} Junior Manager{totalLeadership === 1 ? "" : "s"}
+              </p>
+            )}
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {totalLeadership === 0 ? (
+              <p className="text-sm text-muted-foreground">No leadership stage recorded for {formatPeriod(period)}.</p>
+            ) : (
+              <>
+                <StatusPieChart
+                  data={LEADERSHIP_STAGES.map((stage) => ({
+                    name: `Stage ${stage}`,
+                    value: stageCounts.get(stage) ?? 0,
+                    color: LEADERSHIP_STAGE_COLORS[stage],
+                  }))}
+                />
+                {LEADERSHIP_STAGES.map((stage) => (
+                  <BarRow key={stage} label={`Stage ${stage}`} count={stageCounts.get(stage) ?? 0} total={totalLeadership} />
+                ))}
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>iXP Interest (current)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -390,6 +434,14 @@ const MEMBERSHIP_STATUS_COLORS = {
   lehp: "var(--warning)",
   lelp: "var(--destructive)",
   na: "var(--muted-foreground)",
+};
+
+const LEADERSHIP_STAGE_COLORS: Record<number, string> = {
+  1: "var(--destructive)",
+  2: "var(--warning)",
+  3: "var(--info)",
+  4: "var(--chart-2)",
+  5: "var(--success)",
 };
 
 const IXP_INTEREST_COLORS = {
