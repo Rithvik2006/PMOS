@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { parsePeriod, formatPeriod } from "@/lib/period";
+import { parsePeriod, formatPeriod, shiftPeriod } from "@/lib/period";
 import { PeriodNav } from "@/components/shared/period-nav";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/validation/membership-status";
 import { MEETING_ATTENDANCE_LABELS } from "@/lib/validation/engagement";
@@ -110,9 +110,18 @@ export default async function AnalyticsPage({
     membersByTeam.set(m.team_id, list);
   }
 
-  const { data: auditSubmissionIds } = selectedDepartmentId
-    ? await supabase.from("audit_submissions").select("id").eq("department_id", selectedDepartmentId)
-    : { data: null };
+  // Audit results follow both filters: only this month's audit cycle(s),
+  // and — when a department is picked — only that department's submissions.
+  const { data: auditCycles } = await supabase.from("audit_cycles").select("id").eq("period", period);
+  const auditCycleIds = (auditCycles ?? []).map((c) => c.id);
+  const auditSubmissionsQuery =
+    auditCycleIds.length > 0
+      ? supabase.from("audit_submissions").select("id").in("audit_cycle_id", auditCycleIds)
+      : null;
+  const { data: auditSubmissionIds } = auditSubmissionsQuery
+    ? await (selectedDepartmentId ? auditSubmissionsQuery.eq("department_id", selectedDepartmentId) : auditSubmissionsQuery)
+    : { data: [] as { id: string }[] };
+  const auditIds = (auditSubmissionIds ?? []).map((s) => s.id);
 
   const [
     { data: membershipStatuses },
@@ -132,14 +141,16 @@ export default async function AnalyticsPage({
       ? supabase.from("lec_implementation").select("is_completed").in("team_id", teamIds)
       : Promise.resolve({ data: [] as { is_completed: boolean }[] }),
     memberIds.length > 0
-      ? supabase.from("engagement_attendance").select("status").in("team_member_id", memberIds)
-      : Promise.resolve({ data: [] as { status: string }[] }),
-    selectedDepartmentId
       ? supabase
-          .from("audit_results")
-          .select("initial_result, final_result")
-          .in("audit_submission_id", (auditSubmissionIds ?? []).map((s) => s.id))
-      : supabase.from("audit_results").select("initial_result, final_result"),
+          .from("engagement_attendance")
+          .select("status, engagement_meetings!inner(meeting_date)")
+          .in("team_member_id", memberIds)
+          .gte("engagement_meetings.meeting_date", period)
+          .lt("engagement_meetings.meeting_date", shiftPeriod(period, 1))
+      : Promise.resolve({ data: [] as { status: string }[] }),
+    auditIds.length > 0
+      ? supabase.from("audit_results").select("initial_result, final_result").in("audit_submission_id", auditIds)
+      : Promise.resolve({ data: [] as { initial_result: string | null; final_result: string | null }[] }),
     Promise.all(
       (teams ?? []).map(async (team) => ({
         team,
@@ -207,11 +218,11 @@ export default async function AnalyticsPage({
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <RateCard title="LEC Implementation" numerator={lecCompleted} denominator={lecTotal} />
+        <RateCard title="LEC Implementation (current)" numerator={lecCompleted} denominator={lecTotal} />
         <RateCard title="Engagement Attendance" numerator={present} denominator={totalAttendance} />
         <RateCard title="Audit Pass Rate" numerator={auditPass} denominator={auditDecided} />
         <RateCard
-          title="iXP Interested (Yes)"
+          title="iXP Interested (Yes, current)"
           numerator={interestCounts.get("yes") ?? 0}
           denominator={totalIxp}
         />
@@ -310,7 +321,7 @@ export default async function AnalyticsPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>iXP Interest</CardTitle>
+            <CardTitle>iXP Interest (current)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {totalIxp === 0 ? (
@@ -334,11 +345,11 @@ export default async function AnalyticsPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Audit Results</CardTitle>
+            <CardTitle>Audit Results — {formatPeriod(period)}</CardTitle>
           </CardHeader>
           <CardContent>
             {auditDecided === 0 ? (
-              <p className="text-sm text-muted-foreground">No audit results decided yet.</p>
+              <p className="text-sm text-muted-foreground">No audit results decided for {formatPeriod(period)}.</p>
             ) : (
               <StatusPieChart
                 data={[
@@ -352,11 +363,11 @@ export default async function AnalyticsPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Engagement Attendance Distribution</CardTitle>
+            <CardTitle>Engagement Attendance Distribution — {formatPeriod(period)}</CardTitle>
           </CardHeader>
           <CardContent>
             {totalAttendance === 0 ? (
-              <p className="text-sm text-muted-foreground">No attendance recorded yet.</p>
+              <p className="text-sm text-muted-foreground">No attendance recorded for {formatPeriod(period)}.</p>
             ) : (
               <StatusPieChart
                 data={Object.entries(MEETING_ATTENDANCE_LABELS).map(([key, label]) => ({
