@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
 import { type AuditModuleKey } from "@/lib/audit-modules";
 import { shiftPeriod } from "@/lib/period";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export { AUDIT_MODULE_KEYS, AUDIT_MODULE_LABELS, AUDIT_MODULE_LINKS } from "@/lib/audit-modules";
 export type { AuditModuleKey } from "@/lib/audit-modules";
@@ -10,6 +11,34 @@ export type { AuditModuleKey } from "@/lib/audit-modules";
 type SB = SupabaseClient<Database>;
 
 const normalizeEngagementType = (t: string) => t.trim().toLowerCase();
+
+// Names of the Team Leader's active Junior Managers (their "GB") who haven't
+// picked a PDP Tribe slot yet. A withdrawn enrollment doesn't count as a pick.
+// Reads enrollments with the service-role client: a Senior Manager's own
+// access only covers subcategories they lead, so it can't see what their
+// Junior Managers picked elsewhere. Scoped strictly to this team's members.
+export async function getGbWithoutPdpSlot(supabase: SB, teamLeaderId: string): Promise<string[]> {
+  const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", teamLeaderId).maybeSingle();
+  if (!team) return [];
+  const { data: members } = await supabase
+    .from("team_members")
+    .select("id, full_name")
+    .eq("team_id", team.id)
+    .eq("is_active", true)
+    .order("full_name");
+  if (!members || members.length === 0) return [];
+
+  const { data: enrollments } = await createAdminClient()
+    .from("pdp_enrollments")
+    .select("team_member_id")
+    .in(
+      "team_member_id",
+      members.map((m) => m.id),
+    )
+    .neq("status", "withdrawn");
+  const picked = new Set((enrollments ?? []).map((e) => e.team_member_id));
+  return members.filter((m) => !picked.has(m.id)).map((m) => m.full_name);
+}
 
 // Which of the compulsory engagement types the Team Leader's team hasn't
 // logged a meeting of during the cycle's month. Types are compared
@@ -179,6 +208,10 @@ export async function isModuleComplete(
         .gte("gcp_date", period);
       return (count ?? 0) > 0;
     }
+    case "pdp_tribes": {
+      // Every active Junior Manager under the Team Leader must hold a slot.
+      return (await getGbWithoutPdpSlot(supabase, teamLeaderId)).length === 0;
+    }
     case "rnr": {
       // "Marked" = the Team Leader has awarded R&R points to at least one of
       // their Junior Managers for this month. Rejected awards don't count —
@@ -310,6 +343,17 @@ export async function getModuleLastUpdated(
               q.eq("submitted_by", teamLeaderId).eq("is_active", true).gte("gcp_date", period),
             ),
           ] as const;
+        case "pdp_tribes": {
+          if (memberIds.length === 0) return [key, null] as const;
+          const { data } = await createAdminClient()
+            .from("pdp_enrollments")
+            .select("claimed_at")
+            .in("team_member_id", memberIds)
+            .neq("status", "withdrawn")
+            .order("claimed_at", { ascending: false })
+            .limit(1);
+          return [key, data?.[0]?.claimed_at ?? null] as const;
+        }
         case "rnr":
           if (memberIds.length === 0) return [key, null] as const;
           return [

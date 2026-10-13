@@ -18,7 +18,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { submitAuditSubmission } from "@/lib/actions/audit-submission";
-import { AUDIT_MODULE_LABELS, AUDIT_MODULE_LINKS, type AuditModuleKey } from "@/lib/audit-modules";
+import {
+  AUDIT_MODULE_LABELS,
+  AUDIT_MODULE_LINKS,
+  AUDIT_MODULES_WITHOUT_FILL_IN_LINK,
+  type AuditModuleKey,
+} from "@/lib/audit-modules";
 import { AuditResources } from "./audit-resources";
 import { FileLink } from "@/components/shared/file-link";
 import { uploadAuditFile, getAuditFileUrl } from "@/lib/storage";
@@ -49,6 +54,7 @@ export function AuditSubmissionView({
   requirements,
   completion,
   missingEngagementTypes,
+  gbWithoutPdpSlot,
   questions,
   resources,
   exemptions,
@@ -73,6 +79,8 @@ export function AuditSubmissionView({
   // Compulsory engagement types (set on the Engagement requirement) this
   // Team Leader hasn't logged a meeting of yet this cycle.
   missingEngagementTypes: string[];
+  // Junior Managers (GB) under this Team Leader with no PDP Tribe slot yet.
+  gbWithoutPdpSlot: string[];
   questions: Tables<"audit_questions">[];
   resources: Tables<"audit_cycle_resources">[];
   exemptions: Tables<"audit_exemptions">[];
@@ -264,7 +272,7 @@ export function AuditSubmissionView({
                       {AUDIT_MODULE_LABELS[key]}
                       {exempt && <Badge variant="secondary">Relaxed</Badge>}
                     </span>
-                    {!exempt && !completion[key] && (
+                    {!exempt && !completion[key] && !AUDIT_MODULES_WITHOUT_FILL_IN_LINK.includes(key) && (
                       <Link href={AUDIT_MODULE_LINKS[key]} className="text-primary hover:underline">
                         Go fill it in
                       </Link>
@@ -272,6 +280,11 @@ export function AuditSubmissionView({
                   </div>
                   {instructionsByModule.get(key) && (
                     <p className="text-muted-foreground pl-6 text-xs">{instructionsByModule.get(key)}</p>
+                  )}
+                  {key === "pdp_tribes" && !exempt && gbWithoutPdpSlot.length > 0 && (
+                    <p className="text-destructive pl-6 text-xs">
+                      Your GB {gbWithoutPdpSlot.join(", ")} have not picked PDP Slot yet
+                    </p>
                   )}
                   {key === "engagement" && requiredEngagementTypes.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pl-6 pt-1">

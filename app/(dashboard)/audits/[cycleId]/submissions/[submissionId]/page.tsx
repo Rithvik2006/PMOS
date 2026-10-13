@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   getModuleCompletionMap,
   getMissingEngagementTypes,
+  getGbWithoutPdpSlot,
   getModuleLastUpdated,
   getModuleMemberTimestamps,
   MEMBER_TIMESTAMP_MODULE_KEYS,
@@ -95,9 +96,12 @@ export default async function AuditSubmissionReviewPage({
   );
   const requiredEngagementTypes =
     (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
-  const [completion, missingEngagementTypes, lastUpdated, memberTimestampEntries] = await Promise.all([
+  const [completion, missingEngagementTypes, gbWithoutPdpSlot, lastUpdated, memberTimestampEntries] = await Promise.all([
     getModuleCompletionMap(supabase, moduleKeys, submission.team_leader_id, cycle.period, requiredEngagementTypes),
     getMissingEngagementTypes(supabase, submission.team_leader_id, cycle.period, requiredEngagementTypes),
+    moduleKeys.includes("pdp_tribes")
+      ? getGbWithoutPdpSlot(supabase, submission.team_leader_id)
+      : Promise.resolve([] as string[]),
     getModuleLastUpdated(supabase, moduleKeys, submission.team_leader_id, cycle.period),
     Promise.all(
       memberTimestampKeys.map(
@@ -162,6 +166,11 @@ export default async function AuditSubmissionReviewPage({
                 </div>
                 {instructionsByModule.get(key) && (
                   <p className="text-muted-foreground pl-6 text-xs">{instructionsByModule.get(key)}</p>
+                )}
+                {key === "pdp_tribes" && !exempt && gbWithoutPdpSlot.length > 0 && (
+                  <p className="text-destructive pl-6 text-xs">
+                    GB {gbWithoutPdpSlot.join(", ")} have not picked PDP Slot yet
+                  </p>
                 )}
                 {key === "engagement" && requiredEngagementTypes.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 pl-6">

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
-import { getModuleCompletionMap, getMissingEngagementTypes } from "@/lib/audit-completion";
+import { getModuleCompletionMap, getMissingEngagementTypes, getGbWithoutPdpSlot } from "@/lib/audit-completion";
 import { hasCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
 import type { Json } from "@/lib/types/database.types";
 
@@ -122,9 +122,13 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
     const missingTypes = incompleteModules.includes("engagement")
       ? await getMissingEngagementTypes(supabase, actor.id, cycle.period, requiredEngagementTypes)
       : [];
+    const gbWithoutSlot = incompleteModules.includes("pdp_tribes")
+      ? await getGbWithoutPdpSlot(supabase, actor.id)
+      : [];
     throw new Error(
       `Complete these modules before submitting: ${incompleteModules.join(", ")}` +
-        (missingTypes.length > 0 ? `. Engagements still to log: ${missingTypes.join(", ")}` : ""),
+        (missingTypes.length > 0 ? `. Engagements still to log: ${missingTypes.join(", ")}` : "") +
+        (gbWithoutSlot.length > 0 ? `. Your GB ${gbWithoutSlot.join(", ")} have not picked PDP Slot yet` : ""),
     );
   }
 

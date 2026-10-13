@@ -26,6 +26,7 @@ export const AUDIT_MODULE_KEYS = [
   "engagement",
   "gcp",
   "rnr",
+  "pdp_tribes",
 ] as const;
 
 export type AuditModuleKey = (typeof AUDIT_MODULE_KEYS)[number];
@@ -44,6 +45,7 @@ export const AUDIT_MODULE_LABELS: Record<AuditModuleKey, string> = {
   engagement: "Engagement",
   gcp: "Good Case Practices",
   rnr: "RnR (Rewards & Recognition)",
+  pdp_tribes: "PDP Tribes",
 };
 
 export const AUDIT_MODULE_LINKS: Record<AuditModuleKey, string> = {
@@ -60,4 +62,9 @@ export const AUDIT_MODULE_LINKS: Record<AuditModuleKey, string> = {
   engagement: "/engagement",
   gcp: "/gcp",
   rnr: "/rewards/console",
+  // Junior Managers pick their own slot, so a Team Leader has nothing to fill
+  // in here — the checklist shows which of their GB still need to instead.
+  pdp_tribes: "/pdp-tribes/console",
 };
+
+export const AUDIT_MODULES_WITHOUT_FILL_IN_LINK: readonly AuditModuleKey[] = ["pdp_tribes"];
