@@ -25,6 +25,7 @@ export const AUDIT_MODULE_KEYS = [
   "performance",
   "engagement",
   "gcp",
+  "rnr",
 ] as const;
 
 export type AuditModuleKey = (typeof AUDIT_MODULE_KEYS)[number];
@@ -42,6 +43,7 @@ export const AUDIT_MODULE_LABELS: Record<AuditModuleKey, string> = {
   performance: "Performance",
   engagement: "Engagement",
   gcp: "Good Case Practices",
+  rnr: "RnR (Rewards & Recognition)",
 };
 
 export const AUDIT_MODULE_LINKS: Record<AuditModuleKey, string> = {
@@ -57,4 +59,5 @@ export const AUDIT_MODULE_LINKS: Record<AuditModuleKey, string> = {
   performance: "/performance",
   engagement: "/engagement",
   gcp: "/gcp",
+  rnr: "/rewards/console",
 };

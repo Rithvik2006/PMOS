@@ -179,6 +179,20 @@ export async function isModuleComplete(
         .gte("gcp_date", period);
       return (count ?? 0) > 0;
     }
+    case "rnr": {
+      // "Marked" = the Team Leader has awarded R&R points to at least one of
+      // their Junior Managers for this month. Rejected awards don't count —
+      // they have to be redone — while pending ones do (approval is the org
+      // managers' step, not the Team Leader's).
+      if (memberIds.length === 0) return false;
+      const { count } = await supabase
+        .from("reward_entries")
+        .select("id", { count: "exact", head: true })
+        .in("team_member_id", memberIds)
+        .eq("period", period)
+        .in("status", ["pending", "approved"]);
+      return (count ?? 0) > 0;
+    }
   }
 }
 
@@ -294,6 +308,14 @@ export async function getModuleLastUpdated(
             key,
             await latest("gcp_entries", (q) =>
               q.eq("submitted_by", teamLeaderId).eq("is_active", true).gte("gcp_date", period),
+            ),
+          ] as const;
+        case "rnr":
+          if (memberIds.length === 0) return [key, null] as const;
+          return [
+            key,
+            await latest("reward_entries", (q) =>
+              q.in("team_member_id", memberIds).eq("period", period).in("status", ["pending", "approved"]),
             ),
           ] as const;
       }
