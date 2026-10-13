@@ -42,6 +42,46 @@ export async function createAuditCycle(values: unknown) {
   return data;
 }
 
+// Edits a cycle's name, period, description and submission window. Allowed in
+// any status; the deadline and window take effect for everyone immediately
+// (a Team Leader's personal deadline extension still overrides it).
+export async function updateAuditCycle(id: string, values: unknown) {
+  const actor = await requireRole(...CYCLE_MANAGER_ROLES);
+  const parsed = parseOrThrow(auditCycleFormSchema, values);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("audit_cycles").select("*").eq("id", id).single();
+  if (!before) throw new Error("Audit cycle not found");
+
+  const { data, error } = await supabase
+    .from("audit_cycles")
+    .update({
+      name: parsed.name,
+      period: parsed.period,
+      description: parsed.description,
+      start_date: parsed.start_date,
+      submission_deadline: parsed.submission_deadline,
+    })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "audit_cycles",
+    recordId: id,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+
+  revalidatePath("/audits");
+  revalidatePath(`/audits/${id}`);
+  return data;
+}
+
 export async function setAuditCycleStatus(id: string, status: "draft" | "active" | "closed") {
   const actor = await requireRole(...CYCLE_MANAGER_ROLES);
 

@@ -25,9 +25,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { auditCycleFormSchema, type AuditCycleFormValues } from "@/lib/validation/audit";
-import { createAuditCycle } from "@/lib/actions/audit";
+import { createAuditCycle, updateAuditCycle } from "@/lib/actions/audit";
 import { currentPeriod } from "@/lib/period";
 import { istInputToISOString, isoToISTInputValue } from "@/lib/date";
+import type { Tables } from "@/lib/types/database.types";
 
 export function CreateAuditCycleDialog() {
   const [open, setOpen] = useState(false);
@@ -139,6 +140,122 @@ export function CreateAuditCycleDialog() {
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Creating..." : "Create"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function EditAuditCycleDialog({ cycle }: { cycle: Tables<"audit_cycles"> }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const form = useForm<AuditCycleFormValues>({
+    resolver: zodResolver(auditCycleFormSchema),
+    defaultValues: {
+      name: cycle.name,
+      period: cycle.period,
+      description: cycle.description ?? "",
+      start_date: isoToISTInputValue(cycle.start_date),
+      submission_deadline: isoToISTInputValue(cycle.submission_deadline),
+    },
+  });
+
+  async function onSubmit(values: AuditCycleFormValues) {
+    try {
+      await updateAuditCycle(cycle.id, {
+        ...values,
+        description: values.description || null,
+        start_date: istInputToISOString(values.start_date),
+        submission_deadline: istInputToISOString(values.submission_deadline),
+      });
+      toast.success("Audit cycle updated");
+      setOpen(false);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to update audit cycle");
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="outline" />}>Edit</DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Edit audit cycle</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="period"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Period (month)</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description</FormLabel>
+                  <FormControl>
+                    <Textarea {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="start_date"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Start date &amp; time (IST)</FormLabel>
+                  <FormControl>
+                    <Input type="datetime-local" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="submission_deadline"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Submission deadline (IST)</FormLabel>
+                  <FormControl>
+                    <Input type="datetime-local" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <DialogFooter>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? "Saving..." : "Save changes"}
               </Button>
             </DialogFooter>
           </form>
