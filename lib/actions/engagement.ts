@@ -6,10 +6,30 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/auth/guards";
 import type { CurrentUser } from "@/lib/auth/session";
 import { logActivity } from "@/lib/activity-log";
-import { engagementMeetingFormSchema, ENGAGEMENT_OVERRIDE_ROLES } from "@/lib/validation/engagement";
+import {
+  engagementMeetingFormSchema,
+  ENGAGEMENT_OVERRIDE_ROLES,
+  SYNERGY_MEET_TYPE,
+} from "@/lib/validation/engagement";
 import { parseOrThrow } from "@/lib/validation/parse";
 
 const ENGAGEMENT_BUCKET = "engagement-files";
+
+// The team a Synergy Meet was held with, or null for every other type. It
+// has to be a real team other than the meeting's own. Checked with the
+// service-role client since a Senior Manager can't read other teams.
+async function resolveSynergyTeamId(
+  parsed: { engagement_type?: string; synergy_team_id?: string },
+  ownTeamId: string,
+): Promise<string | null> {
+  if (parsed.engagement_type !== SYNERGY_MEET_TYPE) return null;
+  const id = parsed.synergy_team_id;
+  if (!id) throw new Error("Select the team this Synergy Meet was with");
+  if (id === ownTeamId) throw new Error("A Synergy Meet has to be with a different team");
+  const { data } = await createAdminClient().from("teams").select("id").eq("id", id).maybeSingle();
+  if (!data) throw new Error("That team no longer exists");
+  return id;
+}
 
 // Senior Manager records an engagement meeting for their own team; an
 // Administrator/PM Manager/LCP/Vice President can record one on a Team
@@ -39,10 +59,13 @@ export async function createEngagementMeeting(values: unknown) {
     .eq("team_id", teamId)
     .eq("is_active", true);
 
+  const synergyTeamId = await resolveSynergyTeamId(parsed, teamId);
+
   const { data: meeting, error } = await supabase
     .from("engagement_meetings")
     .insert({
       team_id: teamId,
+      synergy_team_id: synergyTeamId,
       meeting_date: parsed.meeting_date,
       meeting_time: parsed.meeting_time || null,
       engagement_type: parsed.engagement_type || null,
@@ -116,7 +139,9 @@ export async function updateEngagementAttendanceStatus(
   const supabase = await createClient();
   const { data: before } = await supabase
     .from("engagement_attendance")
-    .select("*, engagement_meetings!inner(team_id, teams!inner(team_leader_id))")
+    // The explicit FK hint matters: meetings now reference teams twice
+    // (team_id and synergy_team_id), so a bare `teams` embed is ambiguous.
+    .select("*, engagement_meetings!inner(team_id, teams!engagement_meetings_team_id_fkey!inner(team_leader_id))")
     .eq("id", attendanceId)
     .single();
   if (!before) throw new Error("Attendance record not found");
@@ -200,9 +225,12 @@ export async function updateEngagementMeeting(
 
   const isOverride = await authorizeEngagementMeetingActor(actor, team.team_leader_id, overrideReason);
 
+  const synergyTeamId = await resolveSynergyTeamId(parsed, before.team_id);
+
   const { data: updated, error } = await supabase
     .from("engagement_meetings")
     .update({
+      synergy_team_id: synergyTeamId,
       meeting_date: parsed.meeting_date,
       meeting_time: parsed.meeting_time || null,
       engagement_type: parsed.engagement_type || null,

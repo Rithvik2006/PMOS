@@ -35,6 +35,7 @@ import {
   engagementMeetingFormSchema,
   type EngagementMeetingFormValues,
   ENGAGEMENT_TYPES,
+  SYNERGY_MEET_TYPE,
   MEETING_ATTENDANCE_STATUSES,
   MEETING_ATTENDANCE_LABELS,
 } from "@/lib/validation/engagement";
@@ -54,6 +55,7 @@ const CUSTOM_TYPE_SENTINEL = "__custom__";
 // (never undefined) so it's controlled from render one onward.
 const TYPE_UNSET_SENTINEL = "__unset_type__";
 const MEMBER_UNSET_SENTINEL = "__unset_member__";
+const TEAM_UNSET_SENTINEL = "__unset_team__";
 
 function FileField({
   label,
@@ -98,6 +100,7 @@ function FileField({
 export function AddMeetingDialog({
   teamId,
   members,
+  synergyTeams = [],
   meeting,
   existingScreenshots,
   existingAttendance,
@@ -106,6 +109,9 @@ export function AddMeetingDialog({
 }: {
   teamId: string;
   members: { id: string; full_name: string }[];
+  // Teams a Synergy Meet can be held with, as "Team Leader · Team Name ·
+  // Department" (this team is filtered out here).
+  synergyTeams?: { id: string; label: string }[];
   // When provided, the dialog edits this meeting instead of creating a new
   // one — same form, different submit target.
   meeting?: Tables<"engagement_meetings">;
@@ -147,6 +153,7 @@ export function AddMeetingDialog({
           ),
           o2o_member_id:
             meeting.engagement_type === "O2O" ? (existingAttendance?.[0]?.team_member_id ?? "") : "",
+          synergy_team_id: meeting.synergy_team_id ?? "",
         }
       : {
           team_id: teamId,
@@ -161,9 +168,12 @@ export function AddMeetingDialog({
           screenshot_paths: [],
           attendance: Object.fromEntries(members.map((m) => [m.id, "present" as const])),
           o2o_member_id: "",
+          synergy_team_id: "",
         },
   });
   const isO2O = form.watch("engagement_type") === "O2O";
+  const isSynergy = form.watch("engagement_type") === SYNERGY_MEET_TYPE;
+  const otherTeams = synergyTeams.filter((t) => t.id !== teamId);
 
   async function handleScreenshotFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -331,6 +341,39 @@ export function AddMeetingDialog({
                         {members.map((m) => (
                           <SelectItem key={m.id} value={m.id}>
                             {m.full_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            {isSynergy && (
+              <FormField
+                control={form.control}
+                name="synergy_team_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Which team was the Synergy Meet with?</FormLabel>
+                    <Select
+                      value={field.value || TEAM_UNSET_SENTINEL}
+                      onValueChange={(v) => field.onChange(v === TEAM_UNSET_SENTINEL ? "" : v)}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select a team">
+                            {(value: string | null) =>
+                              otherTeams.find((t) => t.id === value)?.label ?? "Select a team"
+                            }
+                          </SelectValue>
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {otherTeams.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            {t.label}
                           </SelectItem>
                         ))}
                       </SelectContent>

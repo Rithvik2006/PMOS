@@ -29,6 +29,7 @@ import {
 import { MemberWeekCard } from "@/app/(dashboard)/performance/member-week-card";
 import { WeekNav } from "@/components/shared/week-nav";
 import { AddMeetingDialog } from "@/app/(dashboard)/engagement/add-meeting-dialog";
+import { getSynergyTeamOptions } from "@/lib/synergy-teams";
 import { DeleteMeetingButton } from "@/app/(dashboard)/engagement/delete-meeting-button";
 import { AttendanceStatusOverride } from "./attendance-status-select";
 import { MEETING_ATTENDANCE_LABELS, MEETING_ATTENDANCE_BADGE_VARIANT } from "@/lib/validation/engagement";
@@ -206,6 +207,9 @@ export default async function TeamTrackerDetailPage({
   // view-only below, so the numbers keep following the member.
   const periodStart = period;
   const periodEnd = shiftPeriod(period, 1);
+  // For the Synergy Meet "which team" picker and to label past ones.
+  const synergyTeams = await getSynergyTeamOptions();
+  const synergyLabelById = new Map(synergyTeams.map((t) => [t.id, t.label]));
   const [{ data: ownMeetings }, { data: inheritedAttendance }] = await Promise.all([
     supabase.from("engagement_meetings").select("*").eq("team_id", teamId),
     memberIds.length > 0
@@ -443,7 +447,11 @@ export default async function TeamTrackerDetailPage({
           <CardTitle>Engagement — {formatPeriod(period)}</CardTitle>
           <div className="flex items-center gap-2">
             <PeriodNav teamId={teamId} period={period} />
-            <AddMeetingDialog teamId={teamId} members={(members ?? []).map((m) => ({ id: m.id, full_name: m.full_name }))} />
+            <AddMeetingDialog
+              teamId={teamId}
+              members={(members ?? []).map((m) => ({ id: m.id, full_name: m.full_name }))}
+              synergyTeams={synergyTeams}
+            />
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -473,6 +481,7 @@ export default async function TeamTrackerDetailPage({
                           <AddMeetingDialog
                             teamId={teamId}
                             members={(members ?? []).map((m) => ({ id: m.id, full_name: m.full_name }))}
+                            synergyTeams={synergyTeams}
                             meeting={meeting}
                             existingScreenshots={meetingScreenshots}
                             existingAttendance={meetingAttendance}
@@ -488,6 +497,12 @@ export default async function TeamTrackerDetailPage({
                       )}
                     </div>
                   </div>
+                  {meeting.synergy_team_id && (
+                    <p>
+                      <span className="font-medium">Synergy meet with: </span>
+                      {synergyLabelById.get(meeting.synergy_team_id) ?? "A team that's no longer active"}
+                    </p>
+                  )}
                   {meeting.agenda && (
                     <p>
                       <span className="font-medium">Agenda: </span>

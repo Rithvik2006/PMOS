@@ -16,6 +16,7 @@ import { FileLink } from "@/components/shared/file-link";
 import { PeriodNav } from "@/components/shared/period-nav";
 import { parsePeriod, formatPeriod, shiftPeriod } from "@/lib/period";
 import { AddMeetingDialog } from "./add-meeting-dialog";
+import { getSynergyTeamOptions } from "@/lib/synergy-teams";
 import { DeleteMeetingButton } from "./delete-meeting-button";
 import { MEETING_ATTENDANCE_LABELS, MEETING_ATTENDANCE_BADGE_VARIANT } from "@/lib/validation/engagement";
 
@@ -53,6 +54,9 @@ export default async function EngagementPage({
     : { data: [] };
 
   const memberIds = (members ?? []).map((m) => m.id);
+  // For the Synergy Meet "which team" picker and to label past ones.
+  const synergyTeams = await getSynergyTeamOptions();
+  const synergyLabelById = new Map(synergyTeams.map((t) => [t.id, t.label]));
 
   // Meetings this team logged directly, plus any a current member's
   // attendance history still points at from a team they were moved out of
@@ -157,7 +161,7 @@ export default async function EngagementPage({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <PeriodNav basePath="/engagement" period={period} />
-          {team && <AddMeetingDialog teamId={team.id} members={members ?? []} />}
+          {team && <AddMeetingDialog teamId={team.id} members={members ?? []} synergyTeams={synergyTeams} />}
         </div>
       </div>
 
@@ -227,6 +231,7 @@ export default async function EngagementPage({
                         <AddMeetingDialog
                           teamId={team.id}
                           members={members ?? []}
+                          synergyTeams={synergyTeams}
                           meeting={meeting}
                           existingScreenshots={meetingScreenshots}
                           existingAttendance={meetingAttendance}
@@ -242,6 +247,12 @@ export default async function EngagementPage({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
+                  {meeting.synergy_team_id && (
+                    <p>
+                      <span className="font-medium">Synergy meet with: </span>
+                      {synergyLabelById.get(meeting.synergy_team_id) ?? "A team that's no longer active"}
+                    </p>
+                  )}
                   {meeting.agenda && (
                     <p>
                       <span className="font-medium">Agenda: </span>
