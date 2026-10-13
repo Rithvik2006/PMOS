@@ -8,6 +8,7 @@ import {
   auditCycleFormSchema,
   auditRequirementFormSchema,
   auditRequirementInstructionsSchema,
+  auditRequirementEngagementTypesSchema,
   auditQuestionFormSchema,
   updateAuditQuestionFormSchema,
 } from "@/lib/validation/audit";
@@ -159,6 +160,41 @@ export async function updateAuditRequirementInstructions(values: unknown) {
   const { data, error } = await supabase
     .from("audit_requirements")
     .update({ instructions: parsed.instructions || null })
+    .eq("id", parsed.id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "audit_requirements",
+    recordId: parsed.id,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+
+  revalidatePath(`/audits/${parsed.audit_cycle_id}`);
+  return data;
+}
+
+// Sets which engagement types a Team Leader must have logged this cycle for
+// the Engagement requirement to count as complete (empty = any engagement).
+export async function updateAuditRequirementEngagementTypes(values: unknown) {
+  const actor = await requireRole(...CYCLE_MANAGER_ROLES);
+  const parsed = parseOrThrow(auditRequirementEngagementTypesSchema, values);
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("audit_requirements").select("*").eq("id", parsed.id).single();
+  if (!before) throw new Error("Requirement not found");
+  if (before.module_key !== "engagement") {
+    throw new Error("Required engagement types only apply to the Engagement requirement");
+  }
+
+  const { data, error } = await supabase
+    .from("audit_requirements")
+    .update({ required_engagement_types: [...new Set(parsed.types)] })
     .eq("id", parsed.id)
     .select()
     .single();

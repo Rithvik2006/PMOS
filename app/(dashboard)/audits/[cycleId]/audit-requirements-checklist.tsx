@@ -6,9 +6,11 @@ import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { AUDIT_MODULE_KEYS, AUDIT_MODULE_LABELS, type AuditModuleKey } from "@/lib/audit-modules";
+import { ENGAGEMENT_TYPES } from "@/lib/validation/engagement";
 import {
   addAuditRequirement,
   removeAuditRequirement,
+  updateAuditRequirementEngagementTypes,
   updateAuditRequirementInstructions,
 } from "@/lib/actions/audit";
 import type { Tables } from "@/lib/types/database.types";
@@ -57,6 +59,80 @@ function InstructionsField({
         disabled={isSaving}
         className="text-xs"
       />
+    </div>
+  );
+}
+
+// Which engagement types a Team Leader must have logged this cycle for the
+// Engagement requirement to count (none picked = any engagement counts).
+// Each toggle saves straight away.
+function EngagementTypesField({
+  cycleId,
+  requirement,
+  canManage,
+}: {
+  cycleId: string;
+  requirement: Tables<"audit_requirements">;
+  canManage: boolean;
+}) {
+  const router = useRouter();
+  const saved = requirement.required_engagement_types ?? [];
+  const [selected, setSelected] = useState<string[]>(saved);
+  const [isSaving, setIsSaving] = useState(false);
+
+  async function toggle(type: (typeof ENGAGEMENT_TYPES)[number]) {
+    const next = selected.includes(type) ? selected.filter((t) => t !== type) : [...selected, type];
+    const previous = selected;
+    setSelected(next);
+    setIsSaving(true);
+    try {
+      await updateAuditRequirementEngagementTypes({
+        id: requirement.id,
+        audit_cycle_id: cycleId,
+        types: next,
+      });
+      router.refresh();
+    } catch (e) {
+      setSelected(previous);
+      toast.error(e instanceof Error ? e.message : "Failed to save engagement types");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  if (!canManage) {
+    return saved.length > 0 ? (
+      <p className="text-muted-foreground pl-6 text-xs">Compulsory engagements: {saved.join(", ")}</p>
+    ) : null;
+  }
+
+  return (
+    <div className="space-y-1.5 pl-6">
+      <p className="text-muted-foreground text-xs">
+        Compulsory engagement types — each one picked must be logged at least once in the cycle&apos;s month. Leave
+        empty to accept any engagement.
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {ENGAGEMENT_TYPES.map((type) => {
+          const on = selected.includes(type);
+          return (
+            <button
+              key={type}
+              type="button"
+              disabled={isSaving}
+              aria-pressed={on}
+              onClick={() => toggle(type)}
+              className={
+                on
+                  ? "bg-primary text-primary-foreground rounded-md border border-transparent px-2 py-0.5 text-xs"
+                  : "hover:bg-accent text-muted-foreground rounded-md border px-2 py-0.5 text-xs"
+              }
+            >
+              {type}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -112,6 +188,9 @@ export function AuditRequirementsChecklist({
             </label>
             {requirement && (
               <InstructionsField cycleId={cycleId} requirement={requirement} canManage={canManage} />
+            )}
+            {requirement && key === "engagement" && (
+              <EngagementTypesField cycleId={cycleId} requirement={requirement} canManage={canManage} />
             )}
           </div>
         );

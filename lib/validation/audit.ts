@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AUDIT_MODULE_KEYS } from "@/lib/audit-modules";
+import { ENGAGEMENT_TYPES } from "@/lib/validation/engagement";
 
 export const auditCycleFormSchema = z.object({
   name: z.string().trim().min(2, "Name is required").max(150),
@@ -28,6 +29,16 @@ export const auditRequirementInstructionsSchema = z.object({
 });
 
 export type AuditRequirementInstructionsValues = z.infer<typeof auditRequirementInstructionsSchema>;
+
+// Engagement types a Team Leader must have logged at least once in the cycle's
+// period for the Engagement module to count as complete.
+export const auditRequirementEngagementTypesSchema = z.object({
+  id: z.string().uuid(),
+  audit_cycle_id: z.string().uuid(),
+  types: z.array(z.enum(ENGAGEMENT_TYPES)).max(ENGAGEMENT_TYPES.length),
+});
+
+export type AuditRequirementEngagementTypesValues = z.infer<typeof auditRequirementEngagementTypesSchema>;
 
 export const auditResourceFormSchema = z.object({
   audit_cycle_id: z.string().uuid(),

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   getModuleCompletionMap,
+  getMissingEngagementTypes,
   getModuleLastUpdated,
   getModuleMemberTimestamps,
   MEMBER_TIMESTAMP_MODULE_KEYS,
@@ -92,8 +93,11 @@ export default async function AuditSubmissionReviewPage({
   const memberTimestampKeys = moduleKeys.filter((k): k is MemberTimestampModuleKey =>
     (MEMBER_TIMESTAMP_MODULE_KEYS as readonly string[]).includes(k),
   );
-  const [completion, lastUpdated, memberTimestampEntries] = await Promise.all([
-    getModuleCompletionMap(supabase, moduleKeys, submission.team_leader_id, cycle.period),
+  const requiredEngagementTypes =
+    (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
+  const [completion, missingEngagementTypes, lastUpdated, memberTimestampEntries] = await Promise.all([
+    getModuleCompletionMap(supabase, moduleKeys, submission.team_leader_id, cycle.period, requiredEngagementTypes),
+    getMissingEngagementTypes(supabase, submission.team_leader_id, cycle.period, requiredEngagementTypes),
     getModuleLastUpdated(supabase, moduleKeys, submission.team_leader_id, cycle.period),
     Promise.all(
       memberTimestampKeys.map(
@@ -158,6 +162,19 @@ export default async function AuditSubmissionReviewPage({
                 </div>
                 {instructionsByModule.get(key) && (
                   <p className="text-muted-foreground pl-6 text-xs">{instructionsByModule.get(key)}</p>
+                )}
+                {key === "engagement" && requiredEngagementTypes.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 pl-6">
+                    <span className="text-muted-foreground text-xs">Compulsory engagements:</span>
+                    {requiredEngagementTypes.map((t) => {
+                      const missing = missingEngagementTypes.includes(t);
+                      return (
+                        <Badge key={t} variant={exempt ? "secondary" : missing ? "destructive" : "success"}>
+                          {exempt ? t : `${missing ? "✗" : "✓"} ${t}`}
+                        </Badge>
+                      );
+                    })}
+                  </div>
                 )}
                 {members && members.length > 0 && (
                   <div className="mt-1 mb-2 space-y-1 rounded-md border p-3">

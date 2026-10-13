@@ -25,7 +25,7 @@ import { BulkReleaseButtons } from "./bulk-release-buttons";
 import { FailNoSubmissionDialog } from "./fail-no-submission-dialog";
 import { ExemptionDialog } from "./exemption-dialog";
 import { ExtendDeadlineDialog } from "./extend-deadline-dialog";
-import { getModuleCompletionMap } from "@/lib/audit-completion";
+import { getModuleCompletionMap, getMissingEngagementTypes } from "@/lib/audit-completion";
 import { resultBadgeVariant } from "@/lib/status-colors";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import { formatIST } from "@/lib/date";
@@ -143,8 +143,11 @@ export default async function AuditCycleConfigurePage({
     const myExemptions = exemptionsByTeamLeader.get(user.id) ?? [];
     const isCycleRelaxed = hasCycleExemption(myExemptions);
     const relaxedReason = myExemptions.find(isCycleExemption)?.reason || "No reason given";
-    const [completion, { data: submission }] = await Promise.all([
-      getModuleCompletionMap(supabase, moduleKeys, user.id, cycle.period),
+    const requiredEngagementTypes =
+      (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
+    const [completion, missingEngagementTypes, { data: submission }] = await Promise.all([
+      getModuleCompletionMap(supabase, moduleKeys, user.id, cycle.period, requiredEngagementTypes),
+      getMissingEngagementTypes(supabase, user.id, cycle.period, requiredEngagementTypes),
       supabase
         .from("audit_submissions")
         .select("*, current_version:audit_submission_versions!fk_audit_submissions_current_version(answers)")
@@ -188,6 +191,7 @@ export default async function AuditCycleConfigurePage({
         moduleKeys={moduleKeys}
         requirements={requirements ?? []}
         completion={completion}
+        missingEngagementTypes={missingEngagementTypes}
         questions={questions ?? []}
         resources={resources ?? []}
         exemptions={myExemptions}

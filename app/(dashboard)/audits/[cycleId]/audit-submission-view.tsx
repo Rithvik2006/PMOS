@@ -48,6 +48,7 @@ export function AuditSubmissionView({
   moduleKeys,
   requirements,
   completion,
+  missingEngagementTypes,
   questions,
   resources,
   exemptions,
@@ -69,6 +70,9 @@ export function AuditSubmissionView({
   moduleKeys: AuditModuleKey[];
   requirements: Tables<"audit_requirements">[];
   completion: Record<string, boolean>;
+  // Compulsory engagement types (set on the Engagement requirement) this
+  // Team Leader hasn't logged a meeting of yet this cycle.
+  missingEngagementTypes: string[];
   questions: Tables<"audit_questions">[];
   resources: Tables<"audit_cycle_resources">[];
   exemptions: Tables<"audit_exemptions">[];
@@ -90,6 +94,7 @@ export function AuditSubmissionView({
   } | null;
 }) {
   const instructionsByModule = new Map(requirements.map((r) => [r.module_key, r.instructions]));
+  const requiredEngagementTypes = requirements.find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
   const exemptModuleKeys = new Set(
     exemptions.map((e) => e.module_key).filter((k): k is string => !!k),
   );
@@ -267,6 +272,19 @@ export function AuditSubmissionView({
                   </div>
                   {instructionsByModule.get(key) && (
                     <p className="text-muted-foreground pl-6 text-xs">{instructionsByModule.get(key)}</p>
+                  )}
+                  {key === "engagement" && requiredEngagementTypes.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pl-6 pt-1">
+                      <span className="text-muted-foreground text-xs">Compulsory engagements:</span>
+                      {requiredEngagementTypes.map((t) => {
+                        const missing = missingEngagementTypes.includes(t);
+                        return (
+                          <Badge key={t} variant={exempt ? "secondary" : missing ? "destructive" : "success"}>
+                            {exempt ? t : `${missing ? "✗" : "✓"} ${t}`}
+                          </Badge>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               );

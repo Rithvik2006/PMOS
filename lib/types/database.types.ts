@@ -843,6 +843,7 @@ export type Database = {
           id: string
           instructions: string | null
           module_key: string
+          required_engagement_types: string[]
           updated_at: string
           updated_by: string | null
         }
@@ -853,6 +854,7 @@ export type Database = {
           id?: string
           instructions?: string | null
           module_key: string
+          required_engagement_types?: string[]
           updated_at?: string
           updated_by?: string | null
         }
@@ -863,6 +865,7 @@ export type Database = {
           id?: string
           instructions?: string | null
           module_key?: string
+          required_engagement_types?: string[]
           updated_at?: string
           updated_by?: string | null
         }

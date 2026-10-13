@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
-import { getModuleCompletionMap } from "@/lib/audit-completion";
+import { getModuleCompletionMap, getMissingEngagementTypes } from "@/lib/audit-completion";
 import { hasCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
 import type { Json } from "@/lib/types/database.types";
 
@@ -101,7 +101,7 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
   }
 
   const [{ data: requirements }, { data: questions }, { data: exemptions }] = await Promise.all([
-    supabase.from("audit_requirements").select("module_key").eq("audit_cycle_id", cycleId),
+    supabase.from("audit_requirements").select("module_key, required_engagement_types").eq("audit_cycle_id", cycleId),
     supabase.from("audit_questions").select("*").eq("audit_cycle_id", cycleId),
     supabase
       .from("audit_exemptions")
@@ -114,10 +114,18 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
   const exemptQuestionIds = new Set((exemptions ?? []).map((e) => e.question_id).filter((id): id is string => !!id));
 
   const moduleKeys = (requirements ?? []).map((r) => r.module_key as AuditModuleKey);
-  const completion = await getModuleCompletionMap(supabase, moduleKeys, actor.id, cycle.period);
+  const requiredEngagementTypes =
+    (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
+  const completion = await getModuleCompletionMap(supabase, moduleKeys, actor.id, cycle.period, requiredEngagementTypes);
   const incompleteModules = moduleKeys.filter((key) => !completion[key] && !exemptModuleKeys.has(key));
   if (incompleteModules.length > 0) {
-    throw new Error(`Complete these modules before submitting: ${incompleteModules.join(", ")}`);
+    const missingTypes = incompleteModules.includes("engagement")
+      ? await getMissingEngagementTypes(supabase, actor.id, cycle.period, requiredEngagementTypes)
+      : [];
+    throw new Error(
+      `Complete these modules before submitting: ${incompleteModules.join(", ")}` +
+        (missingTypes.length > 0 ? `. Engagements still to log: ${missingTypes.join(", ")}` : ""),
+    );
   }
 
   const missingAnswers = (questions ?? []).filter((q) => {

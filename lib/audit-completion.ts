@@ -2,20 +2,49 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
 import { type AuditModuleKey } from "@/lib/audit-modules";
+import { shiftPeriod } from "@/lib/period";
 
 export { AUDIT_MODULE_KEYS, AUDIT_MODULE_LABELS, AUDIT_MODULE_LINKS } from "@/lib/audit-modules";
 export type { AuditModuleKey } from "@/lib/audit-modules";
 
 type SB = SupabaseClient<Database>;
 
+const normalizeEngagementType = (t: string) => t.trim().toLowerCase();
+
+// Which of the compulsory engagement types the Team Leader's team hasn't
+// logged a meeting of during the cycle's month. Types are compared
+// case-insensitively since an engagement's type can also be free text.
+export async function getMissingEngagementTypes(
+  supabase: SB,
+  teamLeaderId: string,
+  period: string,
+  requiredTypes: string[],
+): Promise<string[]> {
+  if (requiredTypes.length === 0) return [];
+  const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", teamLeaderId).maybeSingle();
+  if (!team) return requiredTypes;
+
+  const { data: meetings } = await supabase
+    .from("engagement_meetings")
+    .select("engagement_type")
+    .eq("team_id", team.id)
+    .gte("meeting_date", period)
+    .lt("meeting_date", shiftPeriod(period, 1));
+  const logged = new Set((meetings ?? []).map((m) => normalizeEngagementType(m.engagement_type ?? "")));
+  return requiredTypes.filter((t) => !logged.has(normalizeEngagementType(t)));
+}
+
 // Checks whether a Team Leader has filled in a given module for the audit
 // cycle's period, by reading straight from that module's own table — the
-// audit never copies module data into itself.
+// audit never copies module data into itself. `requiredEngagementTypes`
+// only matters for the engagement module: when set, each listed type must
+// have been logged too, not just any meeting.
 export async function isModuleComplete(
   supabase: SB,
   moduleKey: AuditModuleKey,
   teamLeaderId: string,
   period: string,
+  requiredEngagementTypes: string[] = [],
 ): Promise<boolean> {
   const { data: team } = await supabase
     .from("teams")
@@ -137,7 +166,9 @@ export async function isModuleComplete(
         .select("id", { count: "exact", head: true })
         .eq("team_id", team.id)
         .gte("meeting_date", period);
-      return (count ?? 0) > 0;
+      if ((count ?? 0) === 0) return false;
+      const missing = await getMissingEngagementTypes(supabase, teamLeaderId, period, requiredEngagementTypes);
+      return missing.length === 0;
     }
     case "gcp": {
       const { count } = await supabase
@@ -156,9 +187,13 @@ export async function getModuleCompletionMap(
   moduleKeys: AuditModuleKey[],
   teamLeaderId: string,
   period: string,
+  requiredEngagementTypes: string[] = [],
 ): Promise<Record<string, boolean>> {
   const entries = await Promise.all(
-    moduleKeys.map(async (key) => [key, await isModuleComplete(supabase, key, teamLeaderId, period)] as const),
+    moduleKeys.map(
+      async (key) =>
+        [key, await isModuleComplete(supabase, key, teamLeaderId, period, requiredEngagementTypes)] as const,
+    ),
   );
   return Object.fromEntries(entries);
 }
