@@ -68,6 +68,7 @@ function orgManagerSections(includeMyTasks: boolean): NavSection[] {
     ]),
     PERSONAL_DEVELOPMENT_SECTION,
     section("Insights", [
+      { label: "Weekly Reports", href: "/weekly-reports" },
       { label: "Analytics", href: "/analytics" },
       { label: "Membership Growth", href: "/membership-growth" },
       { label: "Activity Log", href: "/activity-log" },
@@ -113,7 +114,8 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
         section("Insights", [
-          { label: "Analytics", href: "/analytics" },
+          { label: "Weekly Reports", href: "/weekly-reports" },
+      { label: "Analytics", href: "/analytics" },
           { label: "Activity Log", href: "/activity-log" },
         ]),
         ACCOUNT_SECTION,
@@ -144,7 +146,8 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
         section("Insights", [
-          { label: "Analytics", href: "/analytics" },
+          { label: "Weekly Reports", href: "/weekly-reports" },
+      { label: "Analytics", href: "/analytics" },
           { label: "Activity Log", href: "/activity-log" },
         ]),
         ACCOUNT_SECTION,

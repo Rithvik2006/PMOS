@@ -42,6 +42,10 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
     default:
       "Assign each Senior Manager (and PM Manager, under People Management) to the Vice President they report to. The org chart at the top shows the current VP → SM/PM Manager → Junior Manager structure.",
   },
+  "/weekly-reports": {
+    default:
+      "Week-by-week report for every team: tasks assigned and completed, target vs achieved, engagements and reward points, with a six-week trend, department comparison and a list of teams that need attention. Filter by department or Team Leader, and click a team to see each Junior Manager.",
+  },
   "/team-tracker": {
     default:
       "Org-wide, read-only view into every team's PDP, performance, and engagement — drill into a department, then a team, to see individual Junior Managers.",
