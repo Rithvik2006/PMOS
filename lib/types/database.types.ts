@@ -2665,6 +2665,7 @@ export type Database = {
           status: string
           subcategory_id: string
           team_member_id: string
+          whatsapp_group_joined: boolean
           withdrawn_at: string | null
         }
         Insert: {
@@ -2678,6 +2679,7 @@ export type Database = {
           status?: string
           subcategory_id: string
           team_member_id: string
+          whatsapp_group_joined?: boolean
           withdrawn_at?: string | null
         }
         Update: {
@@ -2691,6 +2693,7 @@ export type Database = {
           status?: string
           subcategory_id?: string
           team_member_id?: string
+          whatsapp_group_joined?: boolean
           withdrawn_at?: string | null
         }
         Relationships: [

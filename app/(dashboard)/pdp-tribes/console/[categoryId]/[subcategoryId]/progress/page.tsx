@@ -13,10 +13,11 @@ import {
 } from "@/components/ui/table";
 import { BackLink } from "@/components/shared/back-link";
 import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
-import { getEnrolledMemberNames } from "@/lib/pdp-tribes/member-names";
+import { getEnrolledMemberContacts } from "@/lib/pdp-tribes/member-names";
 import { IssueCertificateButton } from "./issue-certificate-button";
 import { TaskReviewButtons } from "./task-review-buttons";
 import { UnassignEnrollmentButton } from "./unassign-enrollment-button";
+import { WhatsappJoinedCheckbox } from "./whatsapp-joined-checkbox";
 
 const TASK_STATUS_VARIANT: Record<string, "success" | "warning" | "outline" | "destructive"> = {
   submitted: "warning",
@@ -78,11 +79,12 @@ export default async function PdpSubcategoryProgressPage({
     .eq("subcategory_id", subcategoryId)
     .order("claimed_at");
 
-  // Names via the service role: a tribe responsible's own RLS only covers
-  // JMs on their team, but anyone in the tribe can be enrolled.
-  const memberNames = await getEnrolledMemberNames((enrollments ?? []).map((e) => e.team_member_id));
+  // Name/phone via the service role: a tribe responsible's own RLS only
+  // covers JMs on their team, but anyone in the tribe can be enrolled.
+  const memberContacts = await getEnrolledMemberContacts((enrollments ?? []).map((e) => e.team_member_id));
   const teamMemberIdByEnrollment = new Map((enrollments ?? []).map((e) => [e.id, e.team_member_id]));
-  const nameForEnrollment = (enrollmentId: string) => memberNames.get(teamMemberIdByEnrollment.get(enrollmentId) ?? "");
+  const nameForEnrollment = (enrollmentId: string) =>
+    memberContacts.get(teamMemberIdByEnrollment.get(enrollmentId) ?? "")?.full_name;
 
   const enrollmentIds = (enrollments ?? []).map((e) => e.id);
   const [{ data: checkins }, { data: quizAttempts }, { data: tasks }, { data: taskSubmissions }] = await Promise.all([
@@ -179,6 +181,8 @@ export default async function PdpSubcategoryProgressPage({
               <TableHeader>
                 <TableRow>
                   <TableHead>Junior Manager</TableHead>
+                  <TableHead>Phone</TableHead>
+                  <TableHead>In WhatsApp group</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Check-ins</TableHead>
                   <TableHead>Latest quiz attempt</TableHead>
@@ -193,9 +197,26 @@ export default async function PdpSubcategoryProgressPage({
                   const checkinCount = checkinsByEnrollment.get(e.id)?.length ?? 0;
                   const assignedTaskCount = assignedTaskIdsFor(e.team_member_id).length;
                   const approvedTaskCount = approvedTaskCountByEnrollment.get(e.id) ?? 0;
+                  const contact = memberContacts.get(e.team_member_id);
                   return (
                     <TableRow key={e.id}>
-                      <TableCell className="font-medium">{memberNames.get(e.team_member_id) ?? "—"}</TableCell>
+                      <TableCell className="font-medium">{contact?.full_name ?? "—"}</TableCell>
+                      <TableCell>
+                        {contact?.phone ? (
+                          <a href={`tel:${contact.phone}`} className="text-primary whitespace-nowrap hover:underline">
+                            {contact.phone}
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <WhatsappJoinedCheckbox
+                          enrollmentId={e.id}
+                          initialJoined={e.whatsapp_group_joined}
+                          jmName={contact?.full_name ?? "This Junior Manager"}
+                        />
+                      </TableCell>
                       <TableCell>
                         <Badge variant={STATUS_VARIANT[e.status]}>{STATUS_LABEL[e.status] ?? e.status}</Badge>
                       </TableCell>
@@ -220,7 +241,7 @@ export default async function PdpSubcategoryProgressPage({
                       {canManage && (
                         <TableCell className="text-right">
                           {e.status !== "withdrawn" && (
-                            <UnassignEnrollmentButton enrollmentId={e.id} jmName={memberNames.get(e.team_member_id) ?? "this Junior Manager"} />
+                            <UnassignEnrollmentButton enrollmentId={e.id} jmName={contact?.full_name ?? "this Junior Manager"} />
                           )}
                         </TableCell>
                       )}

@@ -862,6 +862,37 @@ export async function unassignPdpEnrollment(enrollmentId: string) {
   return data;
 }
 
+// Tribe responsible's own tracking tick: has this JM joined (or been added
+// to) the tribe's WhatsApp group.
+export async function setPdpEnrollmentWhatsappJoined(enrollmentId: string, joined: boolean) {
+  const actor = await requireUser();
+  if (typeof joined !== "boolean") throw new Error("Invalid value");
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("pdp_enrollments").select("*").eq("id", enrollmentId).single();
+  if (!before) throw new Error("Enrollment not found");
+  await assertTribeWriteAccess(actor, before.subcategory_id);
+
+  const { data, error } = await supabase
+    .from("pdp_enrollments")
+    .update({ whatsapp_group_joined: joined })
+    .eq("id", enrollmentId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "pdp_enrollments",
+    recordId: enrollmentId,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+  revalidatePath(`/pdp-tribes/console`);
+  return data;
+}
+
 export async function submitPdpCheckin(enrollmentId: string, answersInput: unknown) {
   const actor = await requireRole("junior_manager");
   const teamMemberId = requireOwnTeamMemberId(actor);
