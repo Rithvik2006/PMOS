@@ -149,6 +149,15 @@ export const applicationAudienceFormSchema = z
 
 export type ApplicationAudienceFormValues = z.infer<typeof applicationAudienceFormSchema>;
 
+// Senior Managers / Vice Presidents an application's responses are shared
+// with (read-only). Replaces the whole list on every save.
+export const applicationResponseViewersFormSchema = z.object({
+  application_id: z.string().uuid(),
+  user_ids: z.array(z.string().uuid()).max(500),
+});
+
+export type ApplicationResponseViewersFormValues = z.infer<typeof applicationResponseViewersFormSchema>;
+
 // Submitted answers, keyed by question id. Value shape depends on type:
 // short_answer/long_answer/dropdown/single_choice/date -> string,
 // multiple_select -> string[], rating -> number, file_upload -> string[] (paths).

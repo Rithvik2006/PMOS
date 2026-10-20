@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApplicationSettingsForm } from "./settings-form";
 import { AudienceForm } from "./audience-form";
+import { HeaderImageForm } from "./header-image-form";
+import { ResponseViewersForm } from "./response-viewers-form";
 
 export default async function ApplicationSettingsPage({
   params,
@@ -23,7 +25,14 @@ export default async function ApplicationSettingsPage({
   const { data: application } = await supabase.from("applications").select("*").eq("id", applicationId).single();
   if (!application) notFound();
 
-  const [{ data: departments }, { data: seniorManagers }, { data: juniorManagers }, { data: audienceMembers }] =
+  const [
+    { data: departments },
+    { data: seniorManagers },
+    { data: juniorManagers },
+    { data: audienceMembers },
+    { data: viewerCandidates },
+    { data: responseViewers },
+  ] =
     await Promise.all([
       supabase.from("departments").select("id, name").eq("is_active", true).order("name"),
       supabase
@@ -38,6 +47,13 @@ export default async function ApplicationSettingsPage({
         .eq("is_active", true)
         .order("full_name"),
       supabase.from("application_audience_members").select("team_member_id, user_id").eq("application_id", applicationId),
+      supabase
+        .from("users")
+        .select("id, full_name, role, department:departments!users_department_id_fkey(name)")
+        .in("role", ["senior_manager", "vice_president"])
+        .eq("is_active", true)
+        .order("full_name"),
+      supabase.from("application_response_viewers").select("user_id").eq("application_id", applicationId),
     ]);
 
   const people = [
@@ -81,6 +97,8 @@ export default async function ApplicationSettingsPage({
         </CardContent>
       </Card>
 
+      <HeaderImageForm applicationId={applicationId} initialUrl={application.header_image_url} />
+
       <AudienceForm
         applicationId={applicationId}
         departments={departments ?? []}
@@ -88,6 +106,17 @@ export default async function ApplicationSettingsPage({
         initialAudienceType={application.audience_type}
         initialDepartmentId={application.audience_department_id}
         initialSelectedKeys={initialSelectedKeys}
+      />
+
+      <ResponseViewersForm
+        applicationId={applicationId}
+        candidates={(viewerCandidates ?? []).map((u) => ({
+          id: u.id,
+          full_name: u.full_name,
+          role: u.role as "senior_manager" | "vice_president",
+          department_name: u.department?.name ?? null,
+        }))}
+        initialSelectedIds={(responseViewers ?? []).map((v) => v.user_id)}
       />
     </div>
   );

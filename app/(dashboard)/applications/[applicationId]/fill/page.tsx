@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { isInApplicationAudience } from "@/lib/applications/access";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApplicationResources } from "../../application-resources";
@@ -21,6 +22,8 @@ export default async function ApplicationFillPage({
   if (user.role !== "senior_manager" && user.role !== "junior_manager") redirect("/applications");
 
   const { applicationId } = await params;
+  // Shared responses make a form readable, not fillable.
+  if (!(await isInApplicationAudience(applicationId))) notFound();
   const supabase = await createClient();
 
   const { data: applicationRow } = await supabase.from("applications").select("*").eq("id", applicationId).single();
@@ -70,6 +73,10 @@ export default async function ApplicationFillPage({
             Back to Applications
           </Button>
         </div>
+        {application.header_image_url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={application.header_image_url} alt="" className="aspect-[4/1] w-full rounded-lg border object-cover" />
+        )}
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{application.title}</h1>
           {application.description && <p className="text-muted-foreground">{application.description}</p>}

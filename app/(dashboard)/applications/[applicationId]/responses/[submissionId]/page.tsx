@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { isOrgManager } from "@/lib/auth/guards";
+import { canViewApplicationResponses, getSubmitterNames } from "@/lib/applications/access";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { QuestionRenderer } from "../../../question-renderer";
@@ -16,17 +16,16 @@ export default async function ResponseDetailPage({
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!isOrgManager(user)) redirect("/applications");
-
   const { applicationId, submissionId } = await params;
+  if (!(await canViewApplicationResponses(user, applicationId))) redirect("/applications");
+
   const supabase = await createClient();
 
   const { data: submission } = await supabase
     .from("application_submissions")
-    .select(
-      "*, team_member:team_members(full_name), user:users!application_submissions_user_id_fkey(full_name)",
-    )
+    .select("*")
     .eq("id", submissionId)
+    .eq("application_id", applicationId)
     .single();
   if (!submission) notFound();
 
@@ -48,7 +47,7 @@ export default async function ResponseDetailPage({
     questionsBySection.set(q.section_id, [...(questionsBySection.get(q.section_id) ?? []), q]);
   }
   const answers = submission.answers as Record<string, unknown>;
-  const subjectName = submission.team_member?.full_name ?? submission.user?.full_name ?? "—";
+  const subjectName = (await getSubmitterNames([submission]))(submission);
 
   return (
     <div className="max-w-2xl space-y-6">

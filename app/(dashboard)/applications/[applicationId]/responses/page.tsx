@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { isOrgManager } from "@/lib/auth/guards";
+import { canViewApplicationResponses, getSubmitterNames } from "@/lib/applications/access";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -30,9 +30,9 @@ export default async function ApplicationResponsesPage({
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!isOrgManager(user)) redirect("/applications");
-
   const { applicationId } = await params;
+  if (!(await canViewApplicationResponses(user, applicationId))) redirect("/applications");
+
   const { question: filterQuestionId, value: filterValue } = await searchParams;
   const supabase = await createClient();
 
@@ -47,11 +47,11 @@ export default async function ApplicationResponsesPage({
 
   const { data: submissions } = await supabase
     .from("application_submissions")
-    .select(
-      "*, team_member:team_members(full_name), user:users!application_submissions_user_id_fkey(full_name)",
-    )
+    .select("*")
     .eq("application_id", applicationId)
     .order("submitted_at", { ascending: false });
+
+  const nameOf = await getSubmitterNames(submissions ?? []);
 
   const filteredSubmissions = (submissions ?? []).filter((s) => {
     if (!filterQuestionId) return true;
@@ -90,6 +90,11 @@ export default async function ApplicationResponsesPage({
           Back to Applications
         </Button>
       </div>
+
+      {application.header_image_url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={application.header_image_url} alt="" className="aspect-[4/1] w-full rounded-lg border object-cover" />
+      )}
 
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{application.title}</h1>
@@ -143,7 +148,7 @@ export default async function ApplicationResponsesPage({
               <TableBody>
                 {filteredSubmissions.map((s) => (
                   <TableRow key={s.id}>
-                    <TableCell className="font-medium">{s.team_member?.full_name ?? s.user?.full_name ?? "—"}</TableCell>
+                    <TableCell className="font-medium">{nameOf(s)}</TableCell>
                     <TableCell>{s.team_member_id ? "Junior Manager" : "Senior Manager"}</TableCell>
                     <TableCell>{s.attempt_number}</TableCell>
                     <TableCell>{formatIST(s.submitted_at)}</TableCell>

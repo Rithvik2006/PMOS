@@ -26,6 +26,8 @@ import {
   getApplicationResourceUploadUrl,
   getApplicationReadUrl,
   deleteApplicationFile as deleteApplicationFileAction,
+  getApplicationHeaderUploadUrl,
+  deleteApplicationHeaderFile as deleteApplicationHeaderFileAction,
   getPdpResourceUploadUrl,
   getPdpResourceReadUrl,
   deletePdpResourceFile as deletePdpResourceFileAction,
@@ -270,6 +272,20 @@ export async function getApplicationFileUrl(
 
 export async function removeApplicationFile(path: string) {
   await deleteApplicationFileAction(path);
+}
+
+export async function uploadApplicationHeaderFile(applicationId: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
+  const key = `${applicationId}/${crypto.randomUUID()}.${extOf(file)}`;
+  const { url, publicUrl } = await getApplicationHeaderUploadUrl(key, file.type || "application/octet-stream");
+  await putDirect(url, file);
+  return publicUrl;
+}
+
+export async function removeApplicationHeaderFile(previousUrl: string) {
+  const key = keyFromPublicUrl(previousUrl, "application-headers");
+  if (!key) return;
+  await deleteApplicationHeaderFileAction(key);
 }
 
 export async function uploadPdpResourceFile(subcategoryId: string, file: File): Promise<string> {

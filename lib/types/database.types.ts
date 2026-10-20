@@ -235,6 +235,49 @@ export type Database = {
           },
         ]
       }
+      application_response_viewers: {
+        Row: {
+          application_id: string
+          created_at: string
+          created_by: string | null
+          user_id: string
+        }
+        Insert: {
+          application_id: string
+          created_at?: string
+          created_by?: string | null
+          user_id: string
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          created_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_response_viewers_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_response_viewers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_response_viewers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       application_sections: {
         Row: {
           application_id: string
@@ -338,6 +381,7 @@ export type Database = {
           created_by: string | null
           description: string | null
           end_at: string
+          header_image_url: string | null
           id: string
           is_published: boolean
           max_submissions_per_person: number | null
@@ -355,6 +399,7 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           end_at: string
+          header_image_url?: string | null
           id?: string
           is_published?: boolean
           max_submissions_per_person?: number | null
@@ -372,6 +417,7 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           end_at?: string
+          header_image_url?: string | null
           id?: string
           is_published?: boolean
           max_submissions_per_person?: number | null
@@ -4836,6 +4882,10 @@ export type Database = {
       export_cascade_related: {
         Args: { p_id: string; p_table: string }
         Returns: Json
+      }
+      my_application_audience_ids: {
+        Args: never
+        Returns: string[]
       }
     }
     Enums: {

@@ -11,6 +11,7 @@ import {
   updateApplicationQuestionFormSchema,
   applicationResourceFormSchema,
   applicationAudienceFormSchema,
+  applicationResponseViewersFormSchema,
   AUDIENCE_TYPES_WITH_DEPARTMENT,
   applicationAnswersSchema,
   QUESTION_TYPES_WITH_BRANCHING,
@@ -20,6 +21,8 @@ import {
 } from "@/lib/validation/applications";
 import type { Tables, Json } from "@/lib/types/database.types";
 import { parseOrThrow } from "@/lib/validation/parse";
+import { r2PublicUrl } from "@/lib/r2-client";
+import { isInApplicationAudience } from "@/lib/applications/access";
 
 export async function createApplication(values: unknown) {
   const actor = await requireOrgManager();
@@ -146,6 +149,95 @@ export async function updateApplicationAudience(applicationId: string, values: u
 
   revalidatePath(`/applications/${applicationId}/settings`);
   revalidatePath("/applications");
+  return data;
+}
+
+// Who (besides org managers) can read every response to this application —
+// only active Senior Managers and Vice Presidents. Same replace-the-set
+// approach as the audience list.
+export async function updateApplicationResponseViewers(applicationId: string, values: unknown) {
+  const actor = await requireOrgManager();
+  const parsed = parseOrThrow(applicationResponseViewersFormSchema, values);
+  if (parsed.application_id !== applicationId) throw new Error("Application mismatch");
+  const userIds = [...new Set(parsed.user_ids)];
+
+  const supabase = await createClient();
+  const { data: before } = await supabase
+    .from("application_response_viewers")
+    .select("user_id")
+    .eq("application_id", applicationId);
+
+  if (userIds.length > 0) {
+    const { data: eligible, error: eligibleError } = await supabase
+      .from("users")
+      .select("id")
+      .in("id", userIds)
+      .in("role", ["senior_manager", "vice_president"])
+      .eq("is_active", true);
+    if (eligibleError) throw new Error(eligibleError.message);
+    if ((eligible ?? []).length !== userIds.length) {
+      throw new Error("Responses can only be shared with active Senior Managers and Vice Presidents.");
+    }
+  }
+
+  const { error: deleteError } = await supabase
+    .from("application_response_viewers")
+    .delete()
+    .eq("application_id", applicationId);
+  if (deleteError) throw new Error(deleteError.message);
+
+  if (userIds.length > 0) {
+    const { error: insertError } = await supabase
+      .from("application_response_viewers")
+      .insert(userIds.map((user_id) => ({ application_id: applicationId, user_id })));
+    if (insertError) throw new Error(insertError.message);
+  }
+
+  await logActivity({
+    actor,
+    module: "applications",
+    recordId: applicationId,
+    action: "update",
+    previousValue: { response_viewers: (before ?? []).map((v) => v.user_id) },
+    newValue: { response_viewers: userIds },
+  });
+
+  revalidatePath(`/applications/${applicationId}/settings`);
+  revalidatePath("/applications");
+}
+
+// Google-Forms-style banner. The URL must be one issued for this
+// application (see getApplicationHeaderUploadUrl), never an arbitrary link.
+export async function updateApplicationHeaderImage(applicationId: string, headerImageUrl: string | null) {
+  const actor = await requireOrgManager();
+  if (headerImageUrl !== null && !headerImageUrl.startsWith(r2PublicUrl(`application-headers/${applicationId}/`))) {
+    throw new Error("Invalid header image.");
+  }
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("applications").select("*").eq("id", applicationId).single();
+  if (!before) throw new Error("Application not found");
+
+  const { data, error } = await supabase
+    .from("applications")
+    .update({ header_image_url: headerImageUrl })
+    .eq("id", applicationId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "applications",
+    recordId: applicationId,
+    action: "update",
+    previousValue: before,
+    newValue: data,
+  });
+
+  revalidatePath(`/applications/${applicationId}/settings`);
+  revalidatePath(`/applications/${applicationId}/fill`);
+  revalidatePath(`/applications/${applicationId}/responses`);
   return data;
 }
 
@@ -453,6 +545,7 @@ export async function submitApplication(applicationId: string, answersInput: unk
   const { data: application } = await supabase.from("applications").select("*").eq("id", applicationId).single();
   if (!application) throw new Error("Application not found");
   if (!application.is_published) throw new Error("This application isn't open yet.");
+  if (!(await isInApplicationAudience(applicationId))) throw new Error("This application isn't open to you.");
 
   const now = Date.now();
   if (now < new Date(application.start_at).getTime()) throw new Error("This application hasn't opened yet.");

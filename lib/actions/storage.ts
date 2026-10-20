@@ -1,6 +1,6 @@
 "use server";
 
-import { requireUser, UnauthorizedError } from "@/lib/auth/guards";
+import { isOrgManager, requireUser, UnauthorizedError } from "@/lib/auth/guards";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   r2UploadUrl,
@@ -320,6 +320,24 @@ export async function deleteApplicationFile(key: string) {
   const actor = await requireUser();
   if (!isBroadOrgManager(actor)) throw new UnauthorizedError();
   await r2DeleteObject(R2_PRIVATE_BUCKET, `application-files/${key}`);
+}
+
+// ---------- application header images (public — shown as the banner on
+// the form, like a Google Forms header; only org managers can set one) ----------
+
+export async function getApplicationHeaderUploadUrl(key: string, contentType: string) {
+  const actor = await requireUser();
+  if (!isOrgManager(actor)) throw new UnauthorizedError();
+  if (!contentType.startsWith("image/")) throw new Error("Header must be an image.");
+  const fullKey = `application-headers/${key}`;
+  const url = await r2UploadUrl(R2_PUBLIC_BUCKET, fullKey, contentType);
+  return { url, publicUrl: r2PublicUrl(fullKey) };
+}
+
+export async function deleteApplicationHeaderFile(key: string) {
+  const actor = await requireUser();
+  if (!isOrgManager(actor)) throw new UnauthorizedError();
+  await r2DeleteObject(R2_PUBLIC_BUCKET, `application-headers/${key}`);
 }
 
 // ---------- pdp-tribe resources (private) ----------
