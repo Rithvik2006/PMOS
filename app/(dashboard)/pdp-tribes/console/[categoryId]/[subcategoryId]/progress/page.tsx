@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import { BackLink } from "@/components/shared/back-link";
 import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
+import { getEnrolledMemberNames } from "@/lib/pdp-tribes/member-names";
 import { IssueCertificateButton } from "./issue-certificate-button";
 import { TaskReviewButtons } from "./task-review-buttons";
 import { UnassignEnrollmentButton } from "./unassign-enrollment-button";
@@ -73,9 +74,15 @@ export default async function PdpSubcategoryProgressPage({
 
   const { data: enrollments } = await supabase
     .from("pdp_enrollments")
-    .select("*, team_member:team_members(full_name)")
+    .select("*")
     .eq("subcategory_id", subcategoryId)
     .order("claimed_at");
+
+  // Names via the service role: a tribe responsible's own RLS only covers
+  // JMs on their team, but anyone in the tribe can be enrolled.
+  const memberNames = await getEnrolledMemberNames((enrollments ?? []).map((e) => e.team_member_id));
+  const teamMemberIdByEnrollment = new Map((enrollments ?? []).map((e) => [e.id, e.team_member_id]));
+  const nameForEnrollment = (enrollmentId: string) => memberNames.get(teamMemberIdByEnrollment.get(enrollmentId) ?? "");
 
   const enrollmentIds = (enrollments ?? []).map((e) => e.id);
   const [{ data: checkins }, { data: quizAttempts }, { data: tasks }, { data: taskSubmissions }] = await Promise.all([
@@ -102,7 +109,7 @@ export default async function PdpSubcategoryProgressPage({
       ? supabase
           .from("pdp_task_submissions")
           .select(
-            "id, task_id, enrollment_id, status, note, submitted_at, task:pdp_tasks(title), enrollment:pdp_enrollments(team_member:team_members(full_name))",
+            "id, task_id, enrollment_id, status, note, submitted_at, task:pdp_tasks(title)",
           )
           .in("enrollment_id", enrollmentIds)
           .order("submitted_at", { ascending: false })
@@ -115,7 +122,6 @@ export default async function PdpSubcategoryProgressPage({
             note: string | null;
             submitted_at: string;
             task: { title: string } | null;
-            enrollment: { team_member: { full_name: string } | null } | null;
           }[],
         }),
   ]);
@@ -189,7 +195,7 @@ export default async function PdpSubcategoryProgressPage({
                   const approvedTaskCount = approvedTaskCountByEnrollment.get(e.id) ?? 0;
                   return (
                     <TableRow key={e.id}>
-                      <TableCell className="font-medium">{e.team_member?.full_name ?? "—"}</TableCell>
+                      <TableCell className="font-medium">{memberNames.get(e.team_member_id) ?? "—"}</TableCell>
                       <TableCell>
                         <Badge variant={STATUS_VARIANT[e.status]}>{STATUS_LABEL[e.status] ?? e.status}</Badge>
                       </TableCell>
@@ -214,7 +220,7 @@ export default async function PdpSubcategoryProgressPage({
                       {canManage && (
                         <TableCell className="text-right">
                           {e.status !== "withdrawn" && (
-                            <UnassignEnrollmentButton enrollmentId={e.id} jmName={e.team_member?.full_name ?? "this Junior Manager"} />
+                            <UnassignEnrollmentButton enrollmentId={e.id} jmName={memberNames.get(e.team_member_id) ?? "this Junior Manager"} />
                           )}
                         </TableCell>
                       )}
@@ -248,7 +254,7 @@ export default async function PdpSubcategoryProgressPage({
               <TableBody>
                 {taskSubmissions.map((s) => (
                   <TableRow key={s.id}>
-                    <TableCell className="font-medium">{s.enrollment?.team_member?.full_name ?? "—"}</TableCell>
+                    <TableCell className="font-medium">{nameForEnrollment(s.enrollment_id) ?? "—"}</TableCell>
                     <TableCell>{s.task?.title ?? "—"}</TableCell>
                     <TableCell className="max-w-xs truncate">{s.note ?? "—"}</TableCell>
                     <TableCell>

@@ -16,6 +16,7 @@ import { BackLink } from "@/components/shared/back-link";
 import { FileLink } from "@/components/shared/file-link";
 import { getPdpResourceFileUrl } from "@/lib/storage";
 import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
+import { getEnrolledMemberNames } from "@/lib/pdp-tribes/member-names";
 import { AddResourceDialog, DeleteResourceButton } from "./resource-dialogs";
 import { AddCheckinQuestionDialog, EditCheckinQuestionDialog, DeleteCheckinQuestionButton } from "./checkin-question-dialogs";
 import { AddQuizQuestionDialog, EditQuizQuestionDialog, DeleteQuizQuestionButton } from "./quiz-question-dialogs";
@@ -78,14 +79,17 @@ export default async function PdpSubcategoryBuildPage({
         .order("task_order"),
       supabase
         .from("pdp_enrollments")
-        .select("team_member_id, team_member:team_members(full_name)")
+        .select("team_member_id")
         .eq("subcategory_id", subcategoryId)
         .neq("status", "withdrawn"),
     ]);
 
+  // Names via the service role: a tribe responsible's own RLS only covers
+  // JMs on their team, but anyone in the tribe can be enrolled.
+  const memberNames = await getEnrolledMemberNames((enrollments ?? []).map((e) => e.team_member_id));
   const members = (enrollments ?? [])
-    .filter((e) => e.team_member)
-    .map((e) => ({ team_member_id: e.team_member_id, full_name: e.team_member!.full_name }));
+    .filter((e) => memberNames.has(e.team_member_id))
+    .map((e) => ({ team_member_id: e.team_member_id, full_name: memberNames.get(e.team_member_id)! }));
 
   return (
     <div className="space-y-6">
