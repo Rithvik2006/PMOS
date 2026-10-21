@@ -117,6 +117,10 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   "/activity-log": {
     default: "A read-only audit trail of who changed what, and when, across the system.",
   },
+  "/gb-meetings": {
+    default:
+      "Department GB Meetings. Create a meeting for a department, mark which Junior Managers attended, record each person's answers to the standing GBM questions (ratings, Yes/No or text, each with remarks), then click Give report for a full report, with names or anonymous (teams shown in both), downloadable as PDF or CSV. Edit questions changes the question set for future meetings only. Only Administrators, LCP, PM Managers and the People Management VP can see this.",
+  },
   "/game": {
     default:
       "A quick break: the AIESEC Runner game (the same one TEA shows when you're offline). Jump the luggage and passports, duck under planes, and beat your high score.",

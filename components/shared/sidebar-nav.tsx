@@ -39,6 +39,7 @@ import {
   Eye,
   Tent,
   Medal,
+  Presentation,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { cn } from "@/lib/utils";
@@ -117,6 +118,7 @@ const ICONS: Record<string, NavIcon> = {
   "/pdp-tribes": Tent,
   "/pdp-tribes/console": Tent,
   "/team-points": Medal,
+  "/gb-meetings": Presentation,
 };
 
 export function SidebarNav({ sections }: { sections: NavSection[] }) {

@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.15"
   }
   public: {
     Tables: {
@@ -1466,17 +1466,17 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "engagement_meetings_synergy_team_id_fkey"
-            columns: ["synergy_team_id"]
-            isOneToOne: false
-            referencedRelation: "teams"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "engagement_meetings_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engagement_meetings_synergy_team_id_fkey"
+            columns: ["synergy_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
             referencedColumns: ["id"]
           },
           {
@@ -1652,6 +1652,322 @@ export type Database = {
           {
             foreignKeyName: "file_uploads_uploaded_by_fkey"
             columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_plays: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          game: string
+          id: string
+          play_date: string
+          seconds: number | null
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          game: string
+          id?: string
+          play_date: string
+          seconds?: number | null
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          game?: string
+          id?: string
+          play_date?: string
+          seconds?: number | null
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_plays_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gbm_attendees: {
+        Row: {
+          absence_reason: string | null
+          id: string
+          is_present: boolean
+          meeting_id: string
+          team_id: string | null
+          team_member_id: string
+        }
+        Insert: {
+          absence_reason?: string | null
+          id?: string
+          is_present?: boolean
+          meeting_id: string
+          team_id?: string | null
+          team_member_id: string
+        }
+        Update: {
+          absence_reason?: string | null
+          id?: string
+          is_present?: boolean
+          meeting_id?: string
+          team_id?: string | null
+          team_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbm_attendees_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "gbm_meetings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbm_attendees_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbm_attendees_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gbm_meeting_questions: {
+        Row: {
+          answer_type: Database["public"]["Enums"]["gbm_answer_type"]
+          flag_no: boolean
+          id: string
+          meeting_id: string
+          question_order: number
+          question_text: string
+          section: string
+          source_question_id: string | null
+        }
+        Insert: {
+          answer_type: Database["public"]["Enums"]["gbm_answer_type"]
+          flag_no?: boolean
+          id?: string
+          meeting_id: string
+          question_order: number
+          question_text: string
+          section: string
+          source_question_id?: string | null
+        }
+        Update: {
+          answer_type?: Database["public"]["Enums"]["gbm_answer_type"]
+          flag_no?: boolean
+          id?: string
+          meeting_id?: string
+          question_order?: number
+          question_text?: string
+          section?: string
+          source_question_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbm_meeting_questions_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "gbm_meetings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbm_meeting_questions_source_question_id_fkey"
+            columns: ["source_question_id"]
+            isOneToOne: false
+            referencedRelation: "gbm_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gbm_meetings: {
+        Row: {
+          ai_summary: Json | null
+          ai_summary_generated_at: string | null
+          ai_summary_model: string | null
+          created_at: string
+          created_by: string | null
+          department_id: string
+          finalized_at: string | null
+          held_on: string
+          id: string
+          notes: string | null
+          status: string
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          ai_summary?: Json | null
+          ai_summary_generated_at?: string | null
+          ai_summary_model?: string | null
+          created_at?: string
+          created_by?: string | null
+          department_id: string
+          finalized_at?: string | null
+          held_on: string
+          id?: string
+          notes?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ai_summary?: Json | null
+          ai_summary_generated_at?: string | null
+          ai_summary_model?: string | null
+          created_at?: string
+          created_by?: string | null
+          department_id?: string
+          finalized_at?: string | null
+          held_on?: string
+          id?: string
+          notes?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbm_meetings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbm_meetings_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gbm_questions: {
+        Row: {
+          answer_type: Database["public"]["Enums"]["gbm_answer_type"]
+          created_at: string
+          created_by: string | null
+          flag_no: boolean
+          id: string
+          is_active: boolean
+          question_order: number
+          question_text: string
+          section: string
+          updated_at: string
+        }
+        Insert: {
+          answer_type: Database["public"]["Enums"]["gbm_answer_type"]
+          created_at?: string
+          created_by?: string | null
+          flag_no?: boolean
+          id?: string
+          is_active?: boolean
+          question_order: number
+          question_text: string
+          section: string
+          updated_at?: string
+        }
+        Update: {
+          answer_type?: Database["public"]["Enums"]["gbm_answer_type"]
+          created_at?: string
+          created_by?: string | null
+          flag_no?: boolean
+          id?: string
+          is_active?: boolean
+          question_order?: number
+          question_text?: string
+          section?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbm_questions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gbm_responses: {
+        Row: {
+          attendee_id: string
+          id: string
+          meeting_id: string
+          meeting_question_id: string
+          rating: number | null
+          remarks: string | null
+          text_answer: string | null
+          updated_at: string
+          updated_by: string | null
+          yes_no: boolean | null
+        }
+        Insert: {
+          attendee_id: string
+          id?: string
+          meeting_id: string
+          meeting_question_id: string
+          rating?: number | null
+          remarks?: string | null
+          text_answer?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          yes_no?: boolean | null
+        }
+        Update: {
+          attendee_id?: string
+          id?: string
+          meeting_id?: string
+          meeting_question_id?: string
+          rating?: number | null
+          remarks?: string | null
+          text_answer?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          yes_no?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbm_responses_attendee_id_fkey"
+            columns: ["attendee_id"]
+            isOneToOne: false
+            referencedRelation: "gbm_attendees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbm_responses_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "gbm_meetings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbm_responses_meeting_question_id_fkey"
+            columns: ["meeting_question_id"]
+            isOneToOne: false
+            referencedRelation: "gbm_meeting_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gbm_responses_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -3729,6 +4045,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "reward_entries_metric_parameter_id_fkey"
+            columns: ["metric_parameter_id"]
+            isOneToOne: false
+            referencedRelation: "rnr_metric_parameters"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "reward_entries_reviewed_by_fkey"
             columns: ["reviewed_by"]
             isOneToOne: false
@@ -3995,6 +4318,119 @@ export type Database = {
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sm_point_entries: {
+        Row: {
+          awarded_on: string
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string
+          note: string | null
+          points: number
+          rule_id: string | null
+          team_id: string
+          team_member_id: string
+        }
+        Insert: {
+          awarded_on?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label: string
+          note?: string | null
+          points: number
+          rule_id?: string | null
+          team_id: string
+          team_member_id: string
+        }
+        Update: {
+          awarded_on?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string
+          note?: string | null
+          points?: number
+          rule_id?: string | null
+          team_id?: string
+          team_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sm_point_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_point_entries_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "sm_point_rules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_point_entries_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_point_entries_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sm_point_rules: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          name: string
+          points: number
+          team_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          points: number
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          points?: number
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sm_point_rules_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sm_point_rules_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
             referencedColumns: ["id"]
           },
         ]
@@ -4286,83 +4722,6 @@ export type Database = {
           },
         ]
       }
-      sm_point_entries: {
-        Row: {
-          awarded_on: string
-          created_at: string
-          created_by: string | null
-          id: string
-          label: string
-          note: string | null
-          points: number
-          rule_id: string | null
-          team_id: string
-          team_member_id: string
-        }
-        Insert: {
-          awarded_on?: string
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          label: string
-          note?: string | null
-          points: number
-          rule_id?: string | null
-          team_id: string
-          team_member_id: string
-        }
-        Update: {
-          awarded_on?: string
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          label?: string
-          note?: string | null
-          points?: number
-          rule_id?: string | null
-          team_id?: string
-          team_member_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sm_point_entries_team_member_id_fkey"
-            columns: ["team_member_id"]
-            isOneToOne: false
-            referencedRelation: "team_members"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sm_point_rules: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          id: string
-          is_active: boolean
-          name: string
-          points: number
-          team_id: string
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          is_active?: boolean
-          name: string
-          points: number
-          team_id: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          is_active?: boolean
-          name?: string
-          points?: number
-          team_id?: string
-        }
-        Relationships: []
-      }
       team_members: {
         Row: {
           created_at: string
@@ -4376,10 +4735,12 @@ export type Database = {
           left_at: string | null
           membership_status: Database["public"]["Enums"]["membership_status_enum"]
           phone: string | null
+          separation_type:
+            | Database["public"]["Enums"]["separation_type_enum"]
+            | null
           team_id: string
           updated_at: string
           updated_by: string | null
-          separation_type: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Insert: {
           created_at?: string
@@ -4393,10 +4754,12 @@ export type Database = {
           left_at?: string | null
           membership_status?: Database["public"]["Enums"]["membership_status_enum"]
           phone?: string | null
+          separation_type?:
+            | Database["public"]["Enums"]["separation_type_enum"]
+            | null
           team_id: string
           updated_at?: string
           updated_by?: string | null
-          separation_type?: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Update: {
           created_at?: string
@@ -4410,10 +4773,12 @@ export type Database = {
           left_at?: string | null
           membership_status?: Database["public"]["Enums"]["membership_status_enum"]
           phone?: string | null
+          separation_type?:
+            | Database["public"]["Enums"]["separation_type_enum"]
+            | null
           team_id?: string
           updated_at?: string
           updated_by?: string | null
-          separation_type?: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Relationships: [
           {
@@ -4742,10 +5107,12 @@ export type Database = {
           must_change_password: boolean
           phone: string | null
           role: Database["public"]["Enums"]["user_role"]
+          separation_type:
+            | Database["public"]["Enums"]["separation_type_enum"]
+            | null
           team_member_id: string | null
           updated_at: string
           updated_by: string | null
-          separation_type: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Insert: {
           avatar_url?: string | null
@@ -4761,10 +5128,12 @@ export type Database = {
           must_change_password?: boolean
           phone?: string | null
           role: Database["public"]["Enums"]["user_role"]
+          separation_type?:
+            | Database["public"]["Enums"]["separation_type_enum"]
+            | null
           team_member_id?: string | null
           updated_at?: string
           updated_by?: string | null
-          separation_type?: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Update: {
           avatar_url?: string | null
@@ -4780,10 +5149,12 @@ export type Database = {
           must_change_password?: boolean
           phone?: string | null
           role?: Database["public"]["Enums"]["user_role"]
+          separation_type?:
+            | Database["public"]["Enums"]["separation_type_enum"]
+            | null
           team_member_id?: string | null
           updated_at?: string
           updated_by?: string | null
-          separation_type?: Database["public"]["Enums"]["separation_type_enum"] | null
         }
         Relationships: [
           {
@@ -4886,10 +5257,7 @@ export type Database = {
         Args: { p_id: string; p_table: string }
         Returns: Json
       }
-      my_application_audience_ids: {
-        Args: never
-        Returns: string[]
-      }
+      my_application_audience_ids: { Args: never; Returns: string[] }
     }
     Enums: {
       application_audience_type_enum:
@@ -4926,6 +5294,7 @@ export type Database = {
         | "correction_required"
         | "resubmitted"
       department_category: "front_office" | "back_office" | "people_management"
+      gbm_answer_type: "rating_1_10" | "rating_0_10" | "yes_no" | "text"
       ixp_interest_enum: "yes" | "maybe" | "no"
       ixp_program_enum: "ogv" | "ogt"
       meeting_attendance_status_enum:
@@ -5112,6 +5481,7 @@ export const Constants = {
         "resubmitted",
       ],
       department_category: ["front_office", "back_office", "people_management"],
+      gbm_answer_type: ["rating_1_10", "rating_0_10", "yes_no", "text"],
       ixp_interest_enum: ["yes", "maybe", "no"],
       ixp_program_enum: ["ogv", "ogt"],
       meeting_attendance_status_enum: [
