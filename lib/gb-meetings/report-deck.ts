@@ -2,7 +2,7 @@ import type { GbmMeetingData } from "@/lib/gb-meetings/data";
 import type { GbmReport } from "@/lib/gb-meetings/report";
 import type { GbmAiSummary } from "@/lib/gb-meetings/ai-summary";
 import { npsLabel, questionHeadline } from "@/lib/gb-meetings/report-doc";
-import { fmtNumber, fmtPct } from "@/lib/report-doc/types";
+import { fmtNumber, fmtPct, type ReportBlock } from "@/lib/report-doc/types";
 import { pushBlockSlides, type Deck, type DeckSlide } from "@/lib/report-ppt/deck";
 
 // The GB Meeting report as a presentation: the overall picture one point
@@ -99,51 +99,63 @@ export function buildGbmDeck({
     }
   }
 
-  // ---- Each question ----
+  // ---- Each question: one slide with its chart and every remark ----
   for (const section of report.sections) {
     for (const q of section.questions) {
       const change =
         q.type === "yes_no" ? delta(q.yesPercent, q.previous?.yesPercent, "%") : q.type !== "text" ? delta(q.average, q.previous?.average) : "";
       const caption = `${questionHeadline(q)}${change}`;
+
+      let block: ReportBlock | undefined;
       if ((q.type === "rating_1_10" || q.type === "rating_0_10") && q.answered > 0) {
         const start = q.type === "rating_1_10" ? 1 : 0;
-        pushBlockSlides(slides, { category: section.section, heading: q.text, caption }, {
+        block = {
           type: "columns",
           series: ["Answers"],
           categories: q.distribution.slice(start).map((_, i) => String(i + start)),
           values: [q.distribution.slice(start)],
-        });
+        };
       } else if (q.type === "yes_no" && q.yesCount + q.noCount > 0) {
-        pushBlockSlides(slides, { category: section.section, heading: q.text, caption }, {
+        block = {
           type: "bars",
           series: ["Answers"],
           rows: [
             { label: "Yes", values: [q.yesCount] },
             { label: "No", values: [q.noCount] },
           ],
-          valueLabels: [`${q.yesCount} · ${fmtPct(q.yesPercent)}`, `${q.noCount} · ${fmtPct(q.yesPercent === null ? null : 100 - q.yesPercent)}`],
-        });
+          valueLabels: [
+            `${q.yesCount} · ${fmtPct(q.yesPercent)}`,
+            `${q.noCount} · ${fmtPct(q.yesPercent === null ? null : 100 - q.yesPercent)}`,
+          ],
+        };
       } else if (q.type !== "text") {
-        pushBlockSlides(slides, { category: section.section, heading: q.text }, { type: "text", text: "No answers recorded.", muted: true });
+        block = { type: "text", text: "No answers recorded.", muted: true };
       }
 
-      // What members said: text answers, or remarks on rated questions.
-      const notes = q.entries.filter((e) => (q.type === "text" ? e.text?.trim() : e.remarks?.trim()));
-      if (notes.length > 0) {
-        pushBlockSlides(
-          slides,
-          { category: section.section, heading: q.type === "text" ? q.text : `What members said — ${short(q.text, 80)}` },
-          {
-            type: "list",
-            items: notes.map((e) => {
-              const answer =
-                q.type === "yes_no" && e.yesNo !== null ? ` · ${e.yesNo ? "Yes" : "No"}` : q.type !== "text" && q.type !== "yes_no" && e.rating !== null ? ` · ${e.rating}/10` : "";
-              const text = q.type === "text" ? `${e.text}${e.remarks ? ` (Remark: ${e.remarks})` : ""}` : (e.remarks ?? "");
-              return { label: `${who(e.name, e.team)}${answer}`, text };
-            }),
-          },
-        );
+      // Text answers, or remarks on rated questions — all on this slide.
+      const entries = q.entries.filter((e) => (q.type === "text" ? e.text?.trim() : e.remarks?.trim()));
+      const items = entries.map((e) => {
+        const answer =
+          q.type === "yes_no" && e.yesNo !== null
+            ? ` · ${e.yesNo ? "Yes" : "No"}`
+            : q.type !== "text" && q.type !== "yes_no" && e.rating !== null
+              ? ` · ${e.rating}/10`
+              : "";
+        const text = q.type === "text" ? `${e.text}${e.remarks ? ` (Remark: ${e.remarks})` : ""}` : (e.remarks ?? "");
+        return { label: `${who(e.name, e.team)}${answer}`, text };
+      });
+
+      if (q.type === "text" && items.length === 0) {
+        block = { type: "text", text: "No answers recorded.", muted: true };
       }
+      slides.push({
+        kind: "content",
+        category: section.section,
+        heading: q.text,
+        caption,
+        block,
+        notes: items.length > 0 ? { title: block ? `What members said (${items.length})` : undefined, items } : undefined,
+      });
     }
   }
 

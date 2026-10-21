@@ -9,7 +9,17 @@ export type DeckSlide =
   | { kind: "divider"; title: string; subtitle?: string; detail?: string }
   // Content slide (template's inner design): Samarkan category at the top,
   // a heading line, an optional caption, and one body block.
-  | { kind: "content"; category: string; heading?: string; caption?: string; block?: ReportBlock };
+  | {
+      kind: "content";
+      category: string;
+      heading?: string;
+      caption?: string;
+      block?: ReportBlock;
+      // Remarks shown on the same slide: beside the chart when there is a
+      // block, otherwise across the whole body. Never split across slides —
+      // the text shrinks (and goes to two columns) to fit.
+      notes?: { title?: string; items: { label?: string; text: string }[] };
+    };
 
 export type Deck = {
   fileTitle: string;

@@ -170,9 +170,7 @@ function legend(s: SlideBuilder, series: string[], x: number, y: number) {
   return 500000;
 }
 
-function renderBlock(s: SlideBuilder, block: ReportBlock, top: number) {
-  const x = LEFT;
-  const w = CONTENT_W;
+function renderBlock(s: SlideBuilder, block: ReportBlock, top: number, x = LEFT, w = CONTENT_W) {
   const h = BODY_BOTTOM - top;
 
   switch (block.type) {
@@ -218,7 +216,7 @@ function renderBlock(s: SlideBuilder, block: ReportBlock, top: number) {
       const rowH = Math.min(1150000, (BODY_BOTTOM - areaTop) / rowsN);
       const longestLabel = Math.max(...block.rows.map((r) => r.label.length));
       const labelW = w * (longestLabel > 40 ? 0.42 : longestLabel > 24 ? 0.36 : 0.3);
-      const valueW = 3000000;
+      const valueW = Math.min(3000000, w * 0.24);
       const barX = x + labelW + 200000;
       const barW = w - labelW - valueW - 400000;
       const max = block.max ?? Math.max(1, ...block.rows.flatMap((r) => r.values.map((v) => v ?? 0)));
@@ -318,6 +316,64 @@ function categoryBox(s: SlideBuilder, text: string) {
   s.text(LEFT, 1273819, 13000000, 1324600, [{ runs: [{ text, font: "title", size, color: COLOR.red }] }], "b");
 }
 
+type SlideNotes = NonNullable<Extract<DeckSlide, { kind: "content" }>["notes"]>;
+
+// All remarks for one slide: each remark is one paragraph with its label
+// inline ("Name · Team · 5/10: remark"); picks the largest font and 1 or 2
+// columns at which every remark fits, so none are split onto another slide.
+function renderNotes(s: SlideBuilder, notes: SlideNotes, x: number, top: number, w: number, allowTwoColumns: boolean) {
+  let y = top;
+  if (notes.title) {
+    s.text(x, y, w, 420000, [{ runs: [{ text: notes.title, font: "body", size: 20, color: COLOR.maroon, bold: true }] }]);
+    y += 480000;
+  }
+  const h = BODY_BOTTOM - y;
+  if (notes.items.length === 0) return;
+  const gap = 70000;
+  const colGap = 350000;
+  const textOf = (item: { label?: string; text: string }) => (item.label ? `${item.label}: ${item.text}` : item.text);
+  const itemHeight = (item: { label?: string; text: string }, size: number, colW: number) =>
+    lines(textOf(item), (colW - 220000) / PT, size, 0.56) * size * 1.25 * PT + gap;
+  const columnCounts = allowTwoColumns ? [1, 2] : [1];
+  const sizes = [32, 28, 26, 24, 22, 20, 18, 16, 15, 14, 13, 12, 11, 10, 9];
+  // Largest size first; at equal size prefer a single column.
+  const candidates = sizes.flatMap((size) => columnCounts.map((cols) => ({ cols, size })));
+  const fits =
+    candidates.find(({ cols, size }) => {
+      const colW = (w - colGap * (cols - 1)) / cols;
+      let col = 0;
+      let used = 0;
+      for (const item of notes.items) {
+        const ih = itemHeight(item, size, colW);
+        if (used + ih > h) {
+          col += 1;
+          used = 0;
+          if (col >= cols) return false;
+        }
+        used += ih;
+      }
+      return true;
+    }) ?? { cols: columnCounts[columnCounts.length - 1], size: 9 };
+
+  const colW = (w - colGap * (fits.cols - 1)) / fits.cols;
+  let col = 0;
+  let cy = y;
+  for (const item of notes.items) {
+    const ih = itemHeight(item, fits.size, colW);
+    if (cy + ih > BODY_BOTTOM && col < fits.cols - 1) {
+      col += 1;
+      cy = y;
+    }
+    const cx = x + col * (colW + colGap);
+    s.shape({ x: cx, y: cy + 15000, w: 40000, h: Math.max(80000, ih - gap - 10000), fill: COLOR.red });
+    const runs: Run[] = [];
+    if (item.label) runs.push({ text: `${item.label}: `, font: "body", size: fits.size, color: COLOR.maroon });
+    runs.push({ text: item.text.replace(/\n+/g, " "), font: "body", size: fits.size, color: COLOR.ink });
+    s.text(cx + 160000, cy, colW - 160000, ih - gap + 30000, [{ runs }]);
+    cy += ih;
+  }
+}
+
 function contentSlide(slide: Extract<DeckSlide, { kind: "content" }>, frame: string) {
   const s = new SlideBuilder();
   categoryBox(s, slide.category);
@@ -335,7 +391,23 @@ function contentSlide(slide: Extract<DeckSlide, { kind: "content" }>, frame: str
     s.text(LEFT, y, CONTENT_W, h, [{ runs: [{ text: slide.caption, font: "body", size: 22, color: COLOR.muted }] }]);
     y += h + 60000;
   }
-  if (slide.block) renderBlock(s, slide.block, y + 220000);
+  const bodyTop = y + 220000;
+  if (slide.notes && slide.notes.items.length > 0) {
+    if (slide.block) {
+      // Chart on the left, every remark on the right; the more remarks,
+      // the more room they get.
+      const remarkChars = slide.notes.items.reduce((sum, i) => sum + i.text.length + (i.label?.length ?? 0), 0);
+      const chartW = CONTENT_W * (remarkChars > 900 ? 0.38 : remarkChars > 450 ? 0.46 : 0.55);
+      renderBlock(s, slide.block, bodyTop, LEFT, chartW);
+      const notesX = LEFT + chartW + 450000;
+      s.shape({ x: notesX - 230000, y: bodyTop, w: 12700, h: BODY_BOTTOM - bodyTop, fill: COLOR.cardLine });
+      renderNotes(s, slide.notes, notesX, bodyTop, LEFT + CONTENT_W - notesX, remarkChars > 450);
+    } else {
+      renderNotes(s, slide.notes, LEFT, bodyTop, CONTENT_W, true);
+    }
+  } else if (slide.block) {
+    renderBlock(s, slide.block, bodyTop);
+  }
   return s.xml(frame);
 }
 
