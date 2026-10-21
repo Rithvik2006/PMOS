@@ -32,6 +32,7 @@ const PERSONAL_DEVELOPMENT_SECTION = section("Personal Development", PHASE2_ORG_
 const ACCOUNT_SECTION = section("Account", [
   { label: "Help", href: "/help" },
   { label: "Profile", href: "/profile" },
+  { label: "AIESEC Runner", href: "/game" },
 ]);
 
 // Shared by pm_manager and the VP of People Management — they have the

@@ -117,6 +117,10 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   "/activity-log": {
     default: "A read-only audit trail of who changed what, and when, across the system.",
   },
+  "/game": {
+    default:
+      "A quick break: the AIESEC Runner game (the same one TEA shows when you're offline). Jump the luggage and passports, duck under planes, and beat your high score.",
+  },
   "/profile": {
     default:
       "Your own account: profile picture, personal details, and password. Everyone lands here to manage their own info regardless of role.",

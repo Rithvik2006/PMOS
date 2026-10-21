@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { RippleEffect } from "@/components/shared/ripple-effect";
 import { NavigationProgress } from "@/components/shared/navigation-progress";
+import { OfflineGameOverlay } from "@/components/shared/offline-game";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
           <RippleEffect />
           <Toaster />
+          <OfflineGameOverlay />
         </ThemeProvider>
       </body>
     </html>

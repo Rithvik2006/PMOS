@@ -32,8 +32,15 @@ import {
   MessagesSquare,
   BookUser,
   Circle,
-  type LucideIcon,
+  Newspaper,
+  CalendarRange,
+  Briefcase,
+  ChartLine,
+  Eye,
+  Tent,
+  Medal,
 } from "lucide-react";
+import type { ComponentType } from "react";
 import { cn } from "@/lib/utils";
 import type { NavSection } from "@/lib/nav-config";
 
@@ -42,7 +49,30 @@ import type { NavSection } from "@/lib/nav-config";
 // component/function, which can't cross the server->client prop boundary
 // getNavItems() output takes from the server layout down to this client
 // component).
-const ICONS: Record<string, LucideIcon> = {
+type NavIcon = ComponentType<{ className?: string }>;
+
+// The walking person from the AIESEC logo, as a mask over currentColor so
+// it picks up the link's muted/active colour like the lucide icons do.
+function AiesecWalkerIcon({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("inline-block bg-current", className)}
+      style={{
+        maskImage: "url(/aiesec-walker-icon.png)",
+        WebkitMaskImage: "url(/aiesec-walker-icon.png)",
+        maskSize: "contain",
+        WebkitMaskSize: "contain",
+        maskRepeat: "no-repeat",
+        WebkitMaskRepeat: "no-repeat",
+        maskPosition: "center",
+        WebkitMaskPosition: "center",
+      }}
+    />
+  );
+}
+
+const ICONS: Record<string, NavIcon> = {
   "/dashboard": Home,
   "/calendar": Calendar,
   "/organization/departments": Building2,
@@ -77,6 +107,16 @@ const ICONS: Record<string, LucideIcon> = {
   "/performance": TrendingUp,
   "/engagement": MessagesSquare,
   "/directory": BookUser,
+  "/newsletters/console": Newspaper,
+  "/newsletters/submit": Newspaper,
+  "/game": AiesecWalkerIcon,
+  "/weekly-reports": CalendarRange,
+  "/applications": Briefcase,
+  "/membership-growth": ChartLine,
+  "/organization/pages": Eye,
+  "/pdp-tribes": Tent,
+  "/pdp-tribes/console": Tent,
+  "/team-points": Medal,
 };
 
 export function SidebarNav({ sections }: { sections: NavSection[] }) {
