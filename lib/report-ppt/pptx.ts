@@ -6,11 +6,12 @@ import { columnScaleMax, type ReportBlock } from "@/lib/report-doc/types";
 import { tableColumnWeights, type Deck, type DeckSlide } from "@/lib/report-ppt/deck";
 
 // Renders a Deck into the Roohafza GB template (lib/report-ppt/template.pptx).
-// The template's top/bottom border tiles, the Roohafza logo and the
-// "THE PEOPLE BEHIND PEOPLE" tagline are copied byte-for-byte from its two
-// sample slides onto every generated slide; only the text and content
-// areas are generated. Fonts are the three the template embeds: Samarkan
-// (titles), Tex Gyre Termes Bold (headings, numbers), Lexend Deca (body).
+// The template's top/bottom border tiles and the Roohafza logo (whose image
+// includes the "THE PEOPLE BEHIND PEOPLE" tagline) are copied byte-for-byte
+// from its two sample slides onto every generated slide; only the text and
+// content areas are generated. Fonts: Samarkan (titles) and Tex Gyre Termes
+// Bold (headings, numbers), both embedded in the template, and Lexend Deca
+// (body), which must be installed where the deck is presented.
 
 const TEMPLATE_PATH = path.join(process.cwd(), "lib", "report-ppt", "template.pptx");
 
@@ -445,8 +446,9 @@ export async function renderDeckPptx(deck: Deck): Promise<Uint8Array> {
   const innerXml = await zip.file("ppt/slides/slide2.xml")!.async("string");
   const slideRels = await zip.file("ppt/slides/_rels/slide2.xml.rels")!.async("string");
   const borders = ["Freeform 2", "Freeform 3", "Freeform 4", "Freeform 5", "Freeform 6", "Freeform 7"];
-  const coverFrame = pickShapes(coverXml, [...borders, "Freeform 10", "TextBox 11"]);
-  const innerFrame = pickShapes(innerXml, [...borders, "Freeform 9", "TextBox 10"]);
+  // Logo shapes (the tagline is part of the logo image).
+  const coverFrame = pickShapes(coverXml, [...borders, "Freeform 10"]);
+  const innerFrame = pickShapes(innerXml, [...borders, "Freeform 9"]);
 
   const xmls = [
     coverSlide(deck.cover, coverFrame),
