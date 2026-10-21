@@ -1,6 +1,7 @@
 import { getLeaderboard, getStandingsPublic } from "@/lib/rewards-public-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { currentPeriod, formatPeriod, shiftPeriod } from "@/lib/period";
+import { aiesecQuarterOf, shiftAiesecQuarter, type AiesecQuarter } from "@/lib/aiesec-quarter";
 import { NavSelect } from "../_components/nav-select";
 import { NavTabs } from "../_components/nav-tabs";
 import { RecognitionsView } from "./recognitions-view";
@@ -23,19 +24,17 @@ function monthOptions(count: number): string[] {
   return months;
 }
 
-function quarterAnchors(count: number): string[] {
-  const anchors: string[] = [];
-  let period = currentPeriod();
-  for (let i = 0; i < count; i++) {
-    anchors.push(period);
-    period = shiftPeriod(period, -3);
-  }
-  return anchors;
+// The current AIESEC quarter and the ones before it (Q3 = Aug–Oct, etc.).
+function recentQuarters(count: number): AiesecQuarter[] {
+  const current = aiesecQuarterOf(new Date());
+  return Array.from({ length: count }, (_, i) => shiftAiesecQuarter(current, -i));
 }
 
-// A "quarter" is a 3-month rolling window ending at its anchor month.
-function periodsForQuarter(anchor: string): string[] {
-  return [anchor, shiftPeriod(anchor, -1), shiftPeriod(anchor, -2)];
+// A quarter's ?period= value is its first month (YYYY-MM-01). Any month —
+// including old links that used a rolling "quarter ending" month — maps to
+// the AIESEC quarter containing it.
+function quarterForPeriod(period: string): AiesecQuarter {
+  return aiesecQuarterOf(new Date(`${period}T00:00:00`));
 }
 
 export default async function RewardsRecognitionsPage({
@@ -58,12 +57,20 @@ export default async function RewardsRecognitionsPage({
   const { granularity: rawGranularity, period: rawPeriod, department: departmentFilter } = await searchParams;
   const granularity: Granularity = rawGranularity === "quarter" ? "quarter" : "month";
   const isOverall = !rawPeriod || rawPeriod === "overall";
-  const anchor = !isOverall ? rawPeriod! : currentPeriod();
+  const validPeriod = /^\d{4}-\d{2}-01$/.test(rawPeriod ?? "");
+  const anchor =
+    !isOverall && validPeriod
+      ? granularity === "quarter"
+        ? quarterForPeriod(rawPeriod!).start
+        : rawPeriod!
+      : granularity === "quarter"
+        ? aiesecQuarterOf(new Date()).start
+        : currentPeriod();
 
   const admin = createAdminClient();
   const { data: departments } = await admin.from("departments").select("id, name").eq("is_active", true).order("name");
 
-  const periods = isOverall ? undefined : granularity === "month" ? [anchor] : periodsForQuarter(anchor);
+  const periods = isOverall ? undefined : granularity === "month" ? [anchor] : quarterForPeriod(anchor).months;
   const { members: allMembers } = await getLeaderboard(periods);
   const selectedDepartment = (departments ?? []).find((d) => d.id === departmentFilter);
   const members = selectedDepartment ? allMembers.filter((m) => m.department_name === selectedDepartment.name) : allMembers;
@@ -91,7 +98,7 @@ export default async function RewardsRecognitionsPage({
     { value: "overall", label: "Overall (all time)", href: buildHref({ period: "overall" }) },
     ...(granularity === "month"
       ? monthOptions(6).map((m) => ({ value: m, label: formatPeriod(m), href: buildHref({ period: m }) }))
-      : quarterAnchors(4).map((a) => ({ value: a, label: `Quarter ending ${formatPeriod(a)}`, href: buildHref({ period: a }) }))),
+      : recentQuarters(4).map((q) => ({ value: q.start, label: q.label, href: buildHref({ period: q.start }) }))),
   ];
   const departmentOptions = [
     { value: "all", label: "All departments", href: buildHref({ department: "all" }) },

@@ -1,9 +1,10 @@
 import { mondayOf } from "@/lib/week";
+import { aiesecQuarterFromKey, aiesecQuarterOf, shiftAiesecQuarter } from "@/lib/aiesec-quarter";
 
 // Week / month / quarter reporting periods. Weeks are Monday-start and a
 // week belongs to the month or quarter containing its Monday (same rule as
 // weeksInMonth), so weekly data is never split or double counted.
-// Quarters are calendar quarters (Q1 = Jan–Mar).
+// Quarters are AIESEC quarters (Q1 = Feb–Apr ... Q3 = Aug–Oct, Q4 = Nov–Jan).
 
 export const REPORT_PERIOD_KINDS = ["week", "month", "quarter"] as const;
 export type ReportPeriodKind = (typeof REPORT_PERIOD_KINDS)[number];
@@ -54,7 +55,7 @@ function monthsBetween(start: string, end: string) {
 export function currentPeriodKey(kind: ReportPeriodKind, today = new Date()): string {
   if (kind === "week") return ymd(mondayOf(today));
   if (kind === "month") return `${today.getFullYear()}-${pad(today.getMonth() + 1)}`;
-  return `${today.getFullYear()}-Q${Math.floor(today.getMonth() / 3) + 1}`;
+  return aiesecQuarterOf(today).key;
 }
 
 export function buildReportPeriod(kindParam: string | undefined, keyParam: string | undefined): ReportPeriod {
@@ -82,14 +83,16 @@ export function buildReportPeriod(kindParam: string | undefined, keyParam: strin
     return { kind, key, start, end, label, weeks: mondaysBetween(start, end), months: [start] };
   }
 
-  if (!/^\d{4}-Q[1-4]$/.test(key)) key = currentPeriodKey("quarter");
-  const [year, q] = [Number(key.slice(0, 4)), Number(key.slice(6))];
-  const start = `${year}-${pad((q - 1) * 3 + 1)}-01`;
-  const endDate = new Date(year, q * 3, 1);
-  const end = ymd(endDate);
-  const first = parseDate(start).toLocaleDateString("en-IN", { month: "short" });
-  const last = new Date(year, q * 3 - 1, 1).toLocaleDateString("en-IN", { month: "short" });
-  return { kind, key, start, end, label: `Q${q} ${year} (${first} – ${last})`, weeks: mondaysBetween(start, end), months: monthsBetween(start, end) };
+  const quarter = aiesecQuarterFromKey(key) ?? aiesecQuarterOf(new Date());
+  return {
+    kind,
+    key: quarter.key,
+    start: quarter.start,
+    end: quarter.end,
+    label: quarter.label,
+    weeks: mondaysBetween(quarter.start, quarter.end),
+    months: quarter.months,
+  };
 }
 
 export function shiftReportPeriod(period: ReportPeriod, delta: number): string {
@@ -99,10 +102,8 @@ export function shiftReportPeriod(period: ReportPeriod, delta: number): string {
     d.setMonth(d.getMonth() + delta);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   }
-  const year = Number(period.key.slice(0, 4));
-  const q = Number(period.key.slice(6));
-  const index = year * 4 + (q - 1) + delta;
-  return `${Math.floor(index / 4)}-Q${(index % 4) + 1}`;
+  const quarter = aiesecQuarterFromKey(period.key) ?? aiesecQuarterOf(new Date());
+  return shiftAiesecQuarter(quarter, delta).key;
 }
 
 export function shortWeekLabel(monday: string) {
