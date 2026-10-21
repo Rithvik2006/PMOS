@@ -40,6 +40,7 @@ import {
   Tent,
   Medal,
   Presentation,
+  FileChartColumn,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { cn } from "@/lib/utils";
@@ -119,6 +120,7 @@ const ICONS: Record<string, NavIcon> = {
   "/pdp-tribes/console": Tent,
   "/team-points": Medal,
   "/gb-meetings": Presentation,
+  "/department-reports": FileChartColumn,
 };
 
 export function SidebarNav({ sections }: { sections: NavSection[] }) {

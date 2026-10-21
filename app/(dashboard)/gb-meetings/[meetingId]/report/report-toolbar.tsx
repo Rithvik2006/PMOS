@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Download, Printer } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { downloadCsv } from "@/lib/csv-export";
@@ -57,8 +57,13 @@ export function ReportToolbar({
         ))}
       </div>
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" onClick={() => window.print()}>
-          <Printer className="size-4" />
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={<a href={`/gb-meetings/${meetingId}/report/pdf${anonymous ? "?view=anonymous" : ""}`} download />}
+        >
+          <FileText className="size-4" />
           Download PDF
         </Button>
         <Button variant="outline" size="sm" onClick={handleCsv}>

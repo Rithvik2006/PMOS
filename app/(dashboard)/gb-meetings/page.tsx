@@ -11,6 +11,7 @@ import { NewGbMeetingDialog } from "./meeting-dialogs";
 import { DepartmentFilter } from "./department-filter";
 import { formatGbmDate } from "./format";
 import { AiSummaryToggle } from "./ai-summary-toggle";
+import { DeleteGbMeetingButton } from "./delete-meeting-button";
 import { isGbAiSummaryEnabled } from "@/lib/gb-meetings/data";
 
 export default async function GbMeetingsPage({ searchParams }: { searchParams: Promise<{ department?: string }> }) {
@@ -99,6 +100,11 @@ export default async function GbMeetingsPage({ searchParams }: { searchParams: P
                               Continue
                             </Button>
                           )}
+                          <DeleteGbMeetingButton
+                            iconOnly
+                            meetingId={m.id}
+                            label={`${m.title || "GB Meeting"} — ${m.department?.name ?? ""}, ${formatGbmDate(m.held_on)}`}
+                          />
                         </div>
                       </TableCell>
                     </TableRow>

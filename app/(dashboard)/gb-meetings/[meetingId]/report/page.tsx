@@ -14,6 +14,7 @@ import { gbmAiSummarySchema, hasSomethingToSummarise } from "@/lib/gb-meetings/a
 // Generating the AI summary (a server action on this page) can take up to a minute.
 export const maxDuration = 120;
 import { formatGbmDate } from "../../format";
+import { npsLabel, questionHeadline as headline } from "@/lib/gb-meetings/report-doc";
 
 function Delta({ now, before, suffix = "" }: { now: number | null; before: number | null | undefined; suffix?: string }) {
   if (now === null || before === null || before === undefined) return null;
@@ -43,19 +44,6 @@ function Distribution({ q }: { q: QuestionStats }) {
       ))}
     </div>
   );
-}
-
-function npsLabel(text: string, index: number) {
-  if (/leadership/i.test(text)) return "LPS (leadership)";
-  if (/friend/i.test(text)) return "NPS (friend)";
-  return `NPS-style score ${index + 1}`;
-}
-
-function headline(q: QuestionStats) {
-  if (q.type === "yes_no") return q.yesPercent === null ? "No answers" : `${q.yesPercent}% Yes (${q.yesCount} yes · ${q.noCount} no)`;
-  if (q.type === "text") return `${q.answered} answer(s)`;
-  if (q.average === null) return "No answers";
-  return `Average ${q.average}/10 · lowest ${q.min} · highest ${q.max}`;
 }
 
 export default async function GbMeetingReportPage({

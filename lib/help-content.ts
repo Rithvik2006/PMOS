@@ -117,6 +117,10 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   "/activity-log": {
     default: "A read-only audit trail of who changed what, and when, across the system.",
   },
+  "/department-reports": {
+    default:
+      "A full report for one department over a week, month or calendar quarter: HR size (JMs, SMs, VPs, joiners and leavers), tasks assigned to and completed by JMs and SMs, targets (TVA) achieved, every performance parameter totalled (e.g. oGV approvals), engagements and attendance, rewards given, and a per-team breakdown. Download PDF gives the same report as a document with its charts.",
+  },
   "/gb-meetings": {
     default:
       "Department GB Meetings. Create a meeting for a department, mark which Junior Managers attended, record each person's answers to the standing GBM questions (ratings, Yes/No or text, each with remarks), then click Give report for a full report, with names or anonymous (teams shown in both), downloadable as PDF or CSV. Edit questions changes the question set for future meetings only. Only Administrators, LCP, PM Managers and the People Management VP can see this.",

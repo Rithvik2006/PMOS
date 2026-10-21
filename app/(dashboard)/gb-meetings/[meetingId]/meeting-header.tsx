@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { formatGbmDate } from "../format";
 import { EditGbMeetingDialog } from "../meeting-dialogs";
 import { MeetingStatusActions } from "./meeting-status-actions";
+import { DeleteGbMeetingButton } from "../delete-meeting-button";
 import type { GbmMeetingData } from "@/lib/gb-meetings/data";
 
 const STEPS = [
@@ -38,6 +39,11 @@ export function MeetingHeader({
         <div className="flex flex-wrap gap-2">
           <EditGbMeetingDialog meetingId={meeting.id} heldOn={meeting.held_on} title={meeting.title} notes={meeting.notes} />
           <MeetingStatusActions meetingId={meeting.id} finalized={finalized} />
+          <DeleteGbMeetingButton
+            meetingId={meeting.id}
+            label={`${meeting.title || "GB Meeting"} — ${data.departmentName}, ${formatGbmDate(meeting.held_on)}`}
+            redirectTo="/gb-meetings"
+          />
         </div>
       </div>
       <nav className="flex gap-1 border-b">
