@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The PowerPoint downloads read the Roohafza template from disk at runtime.
+  outputFileTracingIncludes: {
+    "/department-reports/ppt": ["./lib/report-ppt/template.pptx"],
+    "/gb-meetings/**/ppt": ["./lib/report-ppt/template.pptx"],
+  },
 };
 
 export default nextConfig;

@@ -387,7 +387,7 @@ export async function renderReportPdf(report: ReportDoc): Promise<Uint8Array> {
 }
 
 export function pdfResponse(bytes: Uint8Array, filename: string) {
-  const safeName = filename.replace(/[^\w\- .()]/g, "_");
+  const safeName = filename.replace(/[–—]/g, "-").replace(/[^\w\- .()]/g, "_");
   return new Response(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/pdf",

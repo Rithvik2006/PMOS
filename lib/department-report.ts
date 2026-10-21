@@ -21,6 +21,8 @@ export type TeamRow = {
   perfAchieved: number;
   engagements: number;
   rewardPoints: number;
+  // This team's performance-parameter totals, by parameter.
+  parameters: ParameterRow[];
 };
 
 export type ParameterRow = { name: string; target: number; achieved: number; entries: number };
@@ -237,6 +239,7 @@ export async function getDepartmentReport(
       perfAchieved: 0,
       engagements: 0,
       rewardPoints: 0,
+      parameters: [],
     });
   }
   for (const m of activeJms) {
@@ -288,6 +291,14 @@ export async function getDepartmentReport(
     if (team) {
       team.perfTarget += Number(r.target ?? 0);
       team.perfAchieved += Number(r.achieved ?? 0);
+      const existing = team.parameters.find((p) => p.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        existing.target += Number(r.target ?? 0);
+        existing.achieved += Number(r.achieved ?? 0);
+        existing.entries += 1;
+      } else {
+        team.parameters.push({ name, target: Number(r.target ?? 0), achieved: Number(r.achieved ?? 0), entries: 1 });
+      }
     }
     const b = bucket.get(bucketOf(r.week_start_date));
     if (b) {

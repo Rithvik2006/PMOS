@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Download, FileText } from "lucide-react";
+import { Download, FileText, Presentation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { downloadCsv } from "@/lib/csv-export";
@@ -65,6 +65,15 @@ export function ReportToolbar({
         >
           <FileText className="size-4" />
           Download PDF
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={<a href={`/gb-meetings/${meetingId}/report/ppt${anonymous ? "?view=anonymous" : ""}`} download />}
+        >
+          <Presentation className="size-4" />
+          Download PPT
         </Button>
         <Button variant="outline" size="sm" onClick={handleCsv}>
           <Download className="size-4" />

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Presentation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -87,16 +87,16 @@ export function ReportFilters({
       </div>
 
       {departmentId && (
-        <Button
-          className="ml-auto"
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={<a href={href({}, "/department-reports/pdf")} download />}
-        >
-          <Download className="size-4" />
-          Download PDF
-        </Button>
+        <div className="ml-auto flex gap-2">
+          <Button variant="outline" size="sm" nativeButton={false} render={<a href={href({}, "/department-reports/pdf")} download />}>
+            <Download className="size-4" />
+            Download PDF
+          </Button>
+          <Button variant="outline" size="sm" nativeButton={false} render={<a href={href({}, "/department-reports/ppt")} download />}>
+            <Presentation className="size-4" />
+            Download PPT
+          </Button>
+        </div>
       )}
     </div>
   );
