@@ -1859,6 +1859,35 @@ export type Database = {
           },
         ]
       }
+      gbm_settings: {
+        Row: {
+          ai_summary_enabled: boolean
+          id: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          ai_summary_enabled?: boolean
+          id?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          ai_summary_enabled?: boolean
+          id?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gbm_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gbm_questions: {
         Row: {
           answer_type: Database["public"]["Enums"]["gbm_answer_type"]

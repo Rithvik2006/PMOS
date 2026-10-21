@@ -10,6 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { NewGbMeetingDialog } from "./meeting-dialogs";
 import { DepartmentFilter } from "./department-filter";
 import { formatGbmDate } from "./format";
+import { AiSummaryToggle } from "./ai-summary-toggle";
+import { isGbAiSummaryEnabled } from "@/lib/gb-meetings/data";
 
 export default async function GbMeetingsPage({ searchParams }: { searchParams: Promise<{ department?: string }> }) {
   const user = await getCurrentUser();
@@ -26,9 +28,10 @@ export default async function GbMeetingsPage({ searchParams }: { searchParams: P
     .order("created_at", { ascending: false });
   if (department) meetingsQuery = meetingsQuery.eq("department_id", department);
 
-  const [{ data: meetings }, { data: departments }] = await Promise.all([
+  const [{ data: meetings }, { data: departments }, aiSummaryEnabled] = await Promise.all([
     meetingsQuery,
     supabase.from("departments").select("id, name").eq("is_active", true).order("name"),
+    isGbAiSummaryEnabled(),
   ]);
 
   return (
@@ -48,7 +51,10 @@ export default async function GbMeetingsPage({ searchParams }: { searchParams: P
         </div>
       </div>
 
-      <DepartmentFilter departments={departments ?? []} current={department ?? null} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <DepartmentFilter departments={departments ?? []} current={department ?? null} />
+        <AiSummaryToggle enabled={aiSummaryEnabled} />
+      </div>
 
       <Card>
         <CardContent className="p-0">

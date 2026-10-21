@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireOrgManager } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { parseOrThrow } from "@/lib/validation/parse";
-import { loadGbMeeting } from "@/lib/gb-meetings/data";
+import { isGbAiSummaryEnabled, loadGbMeeting } from "@/lib/gb-meetings/data";
 import { buildGbmReport } from "@/lib/gb-meetings/report";
 import { generateGbmAiSummary, GbmSummaryError, GBM_SUMMARY_MODEL, hasSomethingToSummarise } from "@/lib/gb-meetings/ai-summary";
 import type { Json } from "@/lib/types/database.types";
@@ -415,6 +415,7 @@ export async function deleteGbQuestion(id: string) {
 // rest of GB Meetings.
 export async function generateGbAiSummary(meetingId: string) {
   const actor = await requireOrgManager();
+  if (!(await isGbAiSummaryEnabled())) throw new Error("AI summaries are turned off in GB Meetings settings.");
   const data = await loadGbMeeting(meetingId);
   if (!data) throw new Error("Meeting not found");
 
@@ -452,4 +453,22 @@ export async function generateGbAiSummary(meetingId: string) {
     newValue: { model: GBM_SUMMARY_MODEL },
   });
   revalidatePath(`/gb-meetings/${meetingId}/report`);
+}
+
+export async function setGbAiSummaryEnabled(enabled: boolean) {
+  const actor = await requireOrgManager();
+  if (typeof enabled !== "boolean") throw new Error("Invalid value");
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("gbm_settings").select("*").eq("id", 1).single();
+  const { data, error } = await supabase
+    .from("gbm_settings")
+    .update({ ai_summary_enabled: enabled, updated_by: actor.id, updated_at: new Date().toISOString() })
+    .eq("id", 1)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "gbm_settings", action: "update", previousValue: before, newValue: data });
+  revalidatePath("/gb-meetings", "layout");
+  return data;
 }

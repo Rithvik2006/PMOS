@@ -78,3 +78,12 @@ export async function loadPreviousGbMeeting(meeting: Tables<"gbm_meetings">): Pr
   );
   return previous ? loadGbMeeting(previous.id) : null;
 }
+
+// Whether the AI summary of remarks is switched on (GB Meetings settings).
+// Treated as off if the settings row can't be read, so nothing is sent to
+// the AI service unless it's explicitly on.
+export async function isGbAiSummaryEnabled(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("gbm_settings").select("ai_summary_enabled").eq("id", 1).maybeSingle();
+  return data?.ai_summary_enabled ?? false;
+}

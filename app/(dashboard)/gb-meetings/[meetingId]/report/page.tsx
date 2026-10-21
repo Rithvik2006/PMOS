@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isOrgManager } from "@/lib/auth/guards";
-import { loadGbMeeting, loadPreviousGbMeeting } from "@/lib/gb-meetings/data";
+import { isGbAiSummaryEnabled, loadGbMeeting, loadPreviousGbMeeting } from "@/lib/gb-meetings/data";
 import { buildGbmReport, type QuestionStats } from "@/lib/gb-meetings/report";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -75,7 +75,7 @@ export default async function GbMeetingReportPage({
 
   const data = await loadGbMeeting(meetingId);
   if (!data) notFound();
-  const previous = await loadPreviousGbMeeting(data.meeting);
+  const [previous, aiSummaryEnabled] = await Promise.all([loadPreviousGbMeeting(data.meeting), isGbAiSummaryEnabled()]);
   const report = buildGbmReport(data, previous);
 
   const ratingQuestions = report.questions.filter((q) => q.type !== "text");
@@ -165,13 +165,15 @@ export default async function GbMeetingReportPage({
         ))}
       </div>
 
-      <AiSummaryPanel
-        meetingId={meetingId}
-        summary={storedSummary.success ? storedSummary.data : null}
-        generatedAt={data.meeting.ai_summary_generated_at}
-        stale={summaryStale}
-        hasInput={hasSomethingToSummarise(report)}
-      />
+      {aiSummaryEnabled && (
+        <AiSummaryPanel
+          meetingId={meetingId}
+          summary={storedSummary.success ? storedSummary.data : null}
+          generatedAt={data.meeting.ai_summary_generated_at}
+          stale={summaryStale}
+          hasInput={hasSomethingToSummarise(report)}
+        />
+      )}
 
       {data.meeting.notes && (
         <Card>
