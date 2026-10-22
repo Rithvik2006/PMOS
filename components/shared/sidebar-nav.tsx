@@ -41,6 +41,7 @@ import {
   Medal,
   Presentation,
   FileChartColumn,
+  Grid3x3,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { cn } from "@/lib/utils";
@@ -112,6 +113,7 @@ const ICONS: Record<string, NavIcon> = {
   "/newsletters/console": Newspaper,
   "/newsletters/submit": Newspaper,
   "/game": AiesecWalkerIcon,
+  "/game/aiesecdle": Grid3x3,
   "/weekly-reports": CalendarRange,
   "/applications": Briefcase,
   "/membership-growth": ChartLine,
@@ -125,6 +127,8 @@ const ICONS: Record<string, NavIcon> = {
 
 export function SidebarNav({ sections }: { sections: NavSection[] }) {
   const pathname = usePathname();
+  const allHrefs = sections.flatMap((s) => s.items.map((i) => i.href));
+  const matches = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
   return (
     <nav className="flex flex-col gap-3">
@@ -132,7 +136,10 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
         <div key={sec.title} className="flex flex-col gap-0.5">
           <p className="label-caps px-3 pt-1 pb-0.5 text-[10px] text-muted-foreground/60">{sec.title}</p>
           {sec.items.map((item) => {
-            const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+            // Highlight only the most specific match (/game/aiesecdle, not
+            // also /game).
+            const isActive =
+              matches(item.href) && !allHrefs.some((h) => h.length > item.href.length && h.startsWith(item.href + "/") && matches(h));
             const Icon = ICONS[item.href] ?? Circle;
             return (
               <Link

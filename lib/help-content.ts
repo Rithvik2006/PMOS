@@ -127,7 +127,11 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "/game": {
     default:
-      "A quick break: the AIESEC Runner game (the same one TEA shows when you're offline). Jump the luggage and passports, duck under planes, and beat your high score.",
+      "A quick break: the AIESEC Runner game (the same one TEA shows when you're offline). Jump the luggage and passports, duck under planes, and beat your high score. The leaderboard shows this week's and all-time best scores, My team pits your team's Junior Managers against their Senior Manager, and Teams shows that battle for every team. Turn on \"Hide me from leaderboards\" to keep your scores private.",
+  },
+  "/game/aiesecdle": {
+    default:
+      "A daily word game like Wordle, with AIESEC, travel, global-goals and Bengaluru words. Everyone gets the same word each day (it changes at midnight IST) and has 6 tries; green letters are in the right spot, yellow ones are in the word somewhere else. Leaderboards for today (fewest guesses), this week (points) and streaks (days in a row solved). Share result copies your emoji grid without giving the word away.",
   },
   "/profile": {
     default:

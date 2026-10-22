@@ -241,15 +241,33 @@ function freshState(highScore: number): GameState {
   };
 }
 
-export function AiesecRunnerGame({ active }: { active: boolean }) {
+export function AiesecRunnerGame({
+  active,
+  initialHighScore = 0,
+  onRunStart,
+  onGameOver,
+}: {
+  active: boolean;
+  // e.g. the player's best from the leaderboard, so HI shows on any device.
+  initialHighScore?: number;
+  // Leaderboard hooks (the /game page); the offline screen leaves them out.
+  onRunStart?: () => void;
+  onGameOver?: (score: number) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<GameState | null>(null);
+  const callbacks = useRef({ onRunStart, onGameOver });
+  useEffect(() => {
+    callbacks.current = { onRunStart, onGameOver };
+  }, [onRunStart, onGameOver]);
+  const initialHighScoreRef = useRef(initialHighScore);
 
   const jump = useCallback(() => {
     const s = stateRef.current;
     if (!s) return;
     if (s.status === "ready" || s.status === "over") {
       stateRef.current = { ...freshState(s.highScore), status: "running" };
+      callbacks.current.onRunStart?.();
       return;
     }
     if (s.playerY === 0) s.velocity = JUMP_VELOCITY;
@@ -270,7 +288,7 @@ export function AiesecRunnerGame({ active }: { active: boolean }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    stateRef.current ??= freshState(readHighScore());
+    stateRef.current ??= freshState(Math.max(readHighScore(), initialHighScoreRef.current));
     const sprites = loadWalkerSprites();
 
     const dpr = window.devicePixelRatio || 1;
@@ -348,6 +366,7 @@ export function AiesecRunnerGame({ active }: { active: boolean }) {
           s.highScore = score;
           writeHighScore(score);
         }
+        callbacks.current.onGameOver?.(score);
       }
     }
 

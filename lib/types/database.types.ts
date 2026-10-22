@@ -81,6 +81,79 @@ export type Database = {
           },
         ]
       }
+      aiesecdle_plays: {
+        Row: {
+          created_at: string
+          finished_at: string | null
+          guesses: string[]
+          puzzle_date: string
+          solved: boolean
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          finished_at?: string | null
+          guesses?: string[]
+          puzzle_date: string
+          solved?: boolean
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          finished_at?: string | null
+          guesses?: string[]
+          puzzle_date?: string
+          solved?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aiesecdle_plays_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aiesecdle_puzzles: {
+        Row: {
+          puzzle_date: string
+          word: string
+        }
+        Insert: {
+          puzzle_date: string
+          word: string
+        }
+        Update: {
+          puzzle_date?: string
+          word?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aiesecdle_puzzles_word_fkey"
+            columns: ["word"]
+            isOneToOne: false
+            referencedRelation: "aiesecdle_words"
+            referencedColumns: ["word"]
+          },
+        ]
+      }
+      aiesecdle_words: {
+        Row: {
+          last_used_on: string | null
+          word: string
+        }
+        Insert: {
+          last_used_on?: string | null
+          word: string
+        }
+        Update: {
+          last_used_on?: string | null
+          word?: string
+        }
+        Relationships: []
+      }
       application_audience_members: {
         Row: {
           application_id: string
@@ -1702,6 +1775,32 @@ export type Database = {
             foreignKeyName: "file_uploads_uploaded_by_fkey"
             columns: ["uploaded_by"]
             isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_settings: {
+        Row: {
+          hide_from_leaderboards: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          hide_from_leaderboards?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          hide_from_leaderboards?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_settings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -4030,6 +4129,38 @@ export type Database = {
           },
         ]
       }
+      runner_runs: {
+        Row: {
+          finished_at: string | null
+          id: string
+          score: number | null
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          finished_at?: string | null
+          id?: string
+          score?: number | null
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          finished_at?: string | null
+          id?: string
+          score?: number | null
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "runner_runs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reward_entries: {
         Row: {
           awarded_by: string
@@ -5335,7 +5466,12 @@ export type Database = {
         Args: { p_id: string; p_table: string }
         Returns: Json
       }
+      aiesecdle_word_for: { Args: { p_date: string }; Returns: string }
       my_application_audience_ids: { Args: never; Returns: string[] }
+      runner_bests: {
+        Args: { p_since: string | null }
+        Returns: { achieved_at: string; best: number; user_id: string }[]
+      }
     }
     Enums: {
       application_audience_type_enum:
