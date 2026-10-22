@@ -1,15 +1,25 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FileLink } from "@/components/shared/file-link";
 import { getApplicationFileUrl } from "@/lib/storage";
 import { downloadCsv } from "@/lib/csv-export";
 import { formatIST } from "@/lib/date";
 import { cn } from "@/lib/utils";
+import { setSubmissionOutcome } from "@/lib/actions/applications";
+import {
+  APPLICATION_OUTCOMES,
+  APPLICATION_OUTCOME_COLORS,
+  APPLICATION_OUTCOME_LABELS,
+  selectionStats,
+  type ApplicationOutcome,
+} from "@/lib/applications/outcome";
 import { QuestionRenderer } from "../../question-renderer";
 import type { Tables } from "@/lib/types/database.types";
 
@@ -27,6 +37,9 @@ export type ResponseRow = {
   submittedAt: string;
   updatedAt: string;
   answers: Record<string, unknown>;
+  person: string; // one applicant across attempts
+  outcome: ApplicationOutcome | null; // null = pending
+  outcomeNote: string | null;
 };
 
 const COLORS = ["#4285F4", "#DB4437", "#F4B400", "#0F9D58", "#AB47BC", "#00ACC1", "#FF7043", "#9E9D24", "#5C6BC0", "#F06292"];
@@ -255,27 +268,202 @@ function QuestionSummary({ question, responses }: { question: Question; response
   );
 }
 
+// ---------- Outcomes ----------
+
+function OutcomeBadge({ outcome }: { outcome: ApplicationOutcome | null }) {
+  const key = outcome ?? "pending";
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
+      style={{ borderColor: APPLICATION_OUTCOME_COLORS[key], color: outcome ? APPLICATION_OUTCOME_COLORS[key] : undefined }}
+    >
+      <span className="size-2 rounded-full" style={{ background: APPLICATION_OUTCOME_COLORS[key] }} />
+      {APPLICATION_OUTCOME_LABELS[key]}
+    </span>
+  );
+}
+
+function OutcomeSelect({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: ApplicationOutcome | null;
+  disabled?: boolean;
+  onChange: (v: ApplicationOutcome | null) => void;
+}) {
+  return (
+    <Select
+      value={value ?? "pending"}
+      disabled={disabled}
+      onValueChange={(v) => v && onChange(v === "pending" ? null : (v as ApplicationOutcome))}
+    >
+      <SelectTrigger className="w-40" aria-label="Outcome">
+        <SelectValue>{() => <OutcomeBadge outcome={value} />}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {(["pending", ...APPLICATION_OUTCOMES] as const).map((o) => (
+          <SelectItem key={o} value={o}>
+            {APPLICATION_OUTCOME_LABELS[o]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+type SaveOutcome = (r: ResponseRow, outcome: ApplicationOutcome | null, note: string | null) => void;
+
+function SelectionSummary({
+  responses,
+  canMark,
+  onSave,
+  savingId,
+}: {
+  responses: ResponseRow[];
+  canMark: boolean;
+  onSave: SaveOutcome;
+  savingId: string | null;
+}) {
+  const stats = selectionStats(responses);
+  const rows = [
+    { key: "selected", count: stats.selected },
+    { key: "waitlisted", count: stats.waitlisted },
+    { key: "not_selected", count: stats.notSelected },
+    { key: "withdrew", count: stats.withdrew },
+    { key: "pending", count: stats.pending },
+  ] as const;
+  return (
+    <Card>
+      <CardContent className="space-y-4 p-6">
+        <div>
+          <p className="font-medium">Selection outcome</p>
+          <p className="text-muted-foreground text-xs">
+            What happened after this form · {stats.applicants} applicant{stats.applicants === 1 ? "" : "s"}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p className="text-3xl font-semibold tabular-nums" style={{ color: APPLICATION_OUTCOME_COLORS.selected }}>
+            {stats.selectionRatio === null ? "—" : `${stats.selectionRatio}%`}
+          </p>
+          <p className="text-muted-foreground text-sm">
+            selection ratio · {stats.selected} of {stats.applicants} selected
+          </p>
+        </div>
+        <div className="bg-muted flex h-3 w-full overflow-hidden rounded-full">
+          {rows.map((r) =>
+            r.count > 0 ? (
+              <div
+                key={r.key}
+                title={`${APPLICATION_OUTCOME_LABELS[r.key]}: ${r.count}`}
+                style={{ width: `${(r.count / Math.max(1, stats.applicants)) * 100}%`, background: APPLICATION_OUTCOME_COLORS[r.key] }}
+              />
+            ) : null,
+          )}
+        </div>
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          {rows.map((r) => (
+            <li key={r.key} className="flex items-center gap-2">
+              <span className="size-3 rounded-full" style={{ background: APPLICATION_OUTCOME_COLORS[r.key] }} />
+              {APPLICATION_OUTCOME_LABELS[r.key]}
+              <span className="text-muted-foreground tabular-nums">{r.count}</span>
+            </li>
+          ))}
+        </ul>
+        {canMark && (
+          <details className="rounded-md border">
+            <summary className="hover:bg-muted/50 cursor-pointer px-4 py-2.5 text-sm font-medium">Mark outcomes</summary>
+            <ul className="divide-y border-t">
+              {responses.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm">
+                      {r.name}
+                      {r.attempt > 1 && <span className="text-muted-foreground"> (attempt {r.attempt})</span>}
+                    </p>
+                    <p className="text-muted-foreground text-xs">{r.role}</p>
+                  </div>
+                  <OutcomeSelect value={r.outcome} disabled={savingId === r.id} onChange={(v) => onSave(r, v, r.outcomeNote)} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function OutcomeEditor({
+  response,
+  canMark,
+  onSave,
+  saving,
+}: {
+  response: ResponseRow;
+  canMark: boolean;
+  onSave: SaveOutcome;
+  saving: boolean;
+}) {
+  const [note, setNote] = useState(response.outcomeNote ?? "");
+  if (!canMark) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 pt-2 text-sm">
+        <span className="text-muted-foreground">Outcome:</span>
+        <OutcomeBadge outcome={response.outcome} />
+        {response.outcomeNote && <span className="text-muted-foreground">{response.outcomeNote}</span>}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-3">
+      <span className="text-muted-foreground text-sm">Outcome</span>
+      <OutcomeSelect value={response.outcome} disabled={saving} onChange={(v) => onSave(response, v, note)} />
+      <Input
+        value={note}
+        maxLength={500}
+        placeholder="Note (optional, e.g. role given)"
+        aria-label="Outcome note"
+        className="h-9 min-w-48 flex-1"
+        disabled={saving || response.outcome === null}
+        onChange={(e) => setNote(e.target.value)}
+        onBlur={() => {
+          if (response.outcome && (response.outcomeNote ?? "") !== note.trim()) onSave(response, response.outcome, note);
+        }}
+      />
+    </div>
+  );
+}
+
 // ---------- Question tab ----------
 
-function QuestionBreakdown({ question, responses }: { question: Question; responses: ResponseRow[] }) {
+function QuestionBreakdown({
+  question,
+  responses,
+  formMarked,
+}: {
+  question: Question;
+  responses: ResponseRow[];
+  formMarked: boolean;
+}) {
   const type = question.question_type;
-  const groups = new Map<string, { label: string; people: string[] }>();
-  const add = (label: string, person: string) => {
+  const groups = new Map<string, { label: string; people: ResponseRow[] }>();
+  const add = (label: string, person: ResponseRow) => {
     const key = type === "short_answer" || type === "long_answer" ? label.trim().toLowerCase().replace(/\s+/g, " ") : label;
     const g = groups.get(key) ?? { label, people: [] };
     g.people.push(person);
     groups.set(key, g);
   };
-  const skipped: string[] = [];
+  const skipped: ResponseRow[] = [];
   for (const r of responses) {
     const v = r.answers[question.id];
     if (isEmpty(v)) {
-      skipped.push(r.name);
+      skipped.push(r);
       continue;
     }
-    if (type === "file_upload") add((v as string[]).map((p) => p.split("/").pop() ?? p).join(", "), r.name);
-    else if (Array.isArray(v)) (v as unknown[]).forEach((x) => add(String(x), r.name));
-    else add(type === "date" ? formatDate(String(v)) : String(v), r.name);
+    if (type === "file_upload") add((v as string[]).map((p) => p.split("/").pop() ?? p).join(", "), r);
+    else if (Array.isArray(v)) (v as unknown[]).forEach((x) => add(String(x), r));
+    else add(type === "date" ? formatDate(String(v)) : String(v), r);
   }
   let list = [...groups.values()];
   if (type === "rating") list.sort((a, b) => Number(b.label) - Number(a.label));
@@ -292,28 +480,46 @@ function QuestionBreakdown({ question, responses }: { question: Question; respon
           <CardContent className="text-muted-foreground p-6 text-sm">No one has answered this question yet.</CardContent>
         </Card>
       )}
-      {list.map((g) => (
-        <Card key={g.label}>
-          <CardContent className="space-y-2 p-5">
-            <div className="flex items-start justify-between gap-4">
-              <p className="whitespace-pre-wrap">{type === "rating" ? `${g.label} / ${ratingMax(question)}` : g.label}</p>
-              <span className="text-muted-foreground shrink-0 text-sm">
-                {g.people.length} response{g.people.length === 1 ? "" : "s"}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {g.people.map((p, i) => (
-                <span key={p + i} className="bg-muted rounded-full px-2.5 py-0.5 text-xs">
-                  {p}
-                </span>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+      {list.map((g) => {
+        // Selection ratio among the people who gave this answer, once the
+        // form's outcomes are being marked.
+        const stats = selectionStats(g.people, { requireMarked: false });
+        return (
+          <Card key={g.label}>
+            <CardContent className="space-y-2 p-5">
+              <div className="flex items-start justify-between gap-4">
+                <p className="whitespace-pre-wrap">{type === "rating" ? `${g.label} / ${ratingMax(question)}` : g.label}</p>
+                <div className="shrink-0 text-right text-sm">
+                  <p className="text-muted-foreground">
+                    {g.people.length} response{g.people.length === 1 ? "" : "s"}
+                  </p>
+                  {formMarked && (
+                    <p className="text-xs" style={{ color: stats.selected ? APPLICATION_OUTCOME_COLORS.selected : undefined }}>
+                      {stats.selected} of {stats.applicants} selected
+                      {stats.selectionRatio !== null && ` (${stats.selectionRatio}%)`}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {g.people.map((p, i) => (
+                  <span
+                    key={p.id + i}
+                    title={APPLICATION_OUTCOME_LABELS[p.outcome ?? "pending"]}
+                    className="bg-muted inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs"
+                  >
+                    <span className="size-1.5 rounded-full" style={{ background: APPLICATION_OUTCOME_COLORS[p.outcome ?? "pending"] }} />
+                    {p.name}
+                  </span>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
       {skipped.length > 0 && (
         <p className="text-muted-foreground px-1 text-xs">
-          No answer ({skipped.length}): {skipped.join(", ")}
+          No answer ({skipped.length}): {skipped.map((r) => r.name).join(", ")}
         </p>
       )}
     </div>
@@ -358,8 +564,9 @@ export function ResponsesView({
   applicationTitle,
   sections,
   questions,
-  responses,
+  responses: initialResponses,
   userId,
+  canMarkOutcome,
   initialTab,
   initialResponseId,
 }: {
@@ -369,10 +576,41 @@ export function ResponsesView({
   questions: Question[];
   responses: ResponseRow[];
   userId: string;
+  canMarkOutcome: boolean;
   initialTab: Tab;
   initialResponseId?: string;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
+  // Outcome edits show straight away; the server action persists them.
+  const [overrides, setOverrides] = useState<Record<string, { outcome: ApplicationOutcome | null; note: string | null }>>({});
+  const responses = useMemo(
+    () =>
+      initialResponses.map((r) =>
+        overrides[r.id] ? { ...r, outcome: overrides[r.id].outcome, outcomeNote: overrides[r.id].note } : r,
+      ),
+    [initialResponses, overrides],
+  );
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+  const stats = selectionStats(responses);
+
+  const saveOutcome: SaveOutcome = (r, outcome, note) => {
+    const cleanNote = outcome && note?.trim() ? note.trim() : null;
+    const previous = { outcome: r.outcome, note: r.outcomeNote };
+    setOverrides((o) => ({ ...o, [r.id]: { outcome, note: cleanNote } }));
+    setSavingId(r.id);
+    startTransition(async () => {
+      try {
+        await setSubmissionOutcome(r.id, outcome, cleanNote);
+        toast.success(`${r.name}: ${APPLICATION_OUTCOME_LABELS[outcome ?? "pending"]}`);
+      } catch (e) {
+        setOverrides((o) => ({ ...o, [r.id]: previous }));
+        toast.error(e instanceof Error ? e.message : "Could not save the outcome");
+      } finally {
+        setSavingId(null);
+      }
+    });
+  };
   const [questionIndex, setQuestionIndex] = useState(0);
   const [responseIndex, setResponseIndex] = useState(() =>
     Math.max(0, responses.findIndex((r) => r.id === initialResponseId)),
@@ -388,11 +626,18 @@ export function ResponsesView({
 
   function handleCsv() {
     const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const header = ["Timestamp", "Name", "Role", "Attempt", ...questions.map((q) => q.question_text)];
+    const header = ["Timestamp", "Name", "Role", "Attempt", "Outcome", "Outcome note", ...questions.map((q) => q.question_text)];
     const lines = [header.map(esc).join(",")];
     for (const r of responses) {
       lines.push(
-        [formatIST(r.submittedAt), r.name, r.role, String(r.attempt), ...questions.map((q) => answerText(q, r.answers[q.id]))]
+        [
+          formatIST(r.submittedAt),
+          r.name,
+          r.role,
+          String(r.attempt),
+          APPLICATION_OUTCOME_LABELS[r.outcome ?? "pending"],
+          r.outcomeNote ?? "",
+          ...questions.map((q) => answerText(q, r.answers[q.id]))]
           .map(esc)
           .join(","),
       );
@@ -405,9 +650,24 @@ export function ResponsesView({
       <Card>
         <CardContent className="space-y-4 p-0">
           <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5">
-            <h2 className="text-2xl font-normal tracking-tight">
-              {responses.length} response{responses.length === 1 ? "" : "s"}
-            </h2>
+            <div>
+              <h2 className="text-2xl font-normal tracking-tight">
+                {responses.length} response{responses.length === 1 ? "" : "s"}
+              </h2>
+              {responses.length > 0 && (
+                <p className="text-muted-foreground text-sm">
+                  {stats.marked ? (
+                    <>
+                      {stats.selected} of {stats.applicants} applicant{stats.applicants === 1 ? "" : "s"} selected
+                      {stats.selectionRatio !== null && ` (${stats.selectionRatio}%)`}
+                      {stats.pending > 0 && ` · ${stats.pending} pending`}
+                    </>
+                  ) : (
+                    `${stats.applicants} applicant${stats.applicants === 1 ? "" : "s"} · outcomes not marked yet`
+                  )}
+                </p>
+              )}
+            </div>
             <Button variant="outline" size="sm" onClick={handleCsv} disabled={responses.length === 0}>
               <Download className="size-4" />
               Download CSV
@@ -439,6 +699,7 @@ export function ResponsesView({
         </Card>
       ) : tab === "summary" ? (
         <div className="space-y-4">
+          <SelectionSummary responses={responses} canMark={canMarkOutcome} onSave={saveOutcome} savingId={savingId} />
           {questions.map((q) => (
             <QuestionSummary key={q.id} question={q} responses={responses} />
           ))}
@@ -460,7 +721,7 @@ export function ResponsesView({
                 </SelectContent>
               </Select>
             </Pager>
-            <QuestionBreakdown question={question} responses={responses} />
+            <QuestionBreakdown question={question} responses={responses} formMarked={stats.marked} />
           </div>
         ) : null
       ) : response ? (
@@ -487,6 +748,13 @@ export function ResponsesView({
                 {response.role} · Attempt {response.attempt} · Submitted {formatIST(response.submittedAt)}
                 {response.updatedAt !== response.submittedAt && ` · Edited ${formatIST(response.updatedAt)}`}
               </p>
+              <OutcomeEditor
+                key={response.id}
+                response={response}
+                canMark={canMarkOutcome}
+                onSave={saveOutcome}
+                saving={savingId === response.id}
+              />
             </CardContent>
           </Card>
           {sections.map((s) => {

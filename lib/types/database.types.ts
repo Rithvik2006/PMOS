@@ -316,6 +316,55 @@ export type Database = {
           },
         ]
       }
+      application_submission_outcomes: {
+        Row: {
+          application_id: string
+          decided_at: string
+          decided_by: string | null
+          note: string | null
+          outcome: string
+          submission_id: string
+        }
+        Insert: {
+          application_id: string
+          decided_at?: string
+          decided_by?: string | null
+          note?: string | null
+          outcome: string
+          submission_id: string
+        }
+        Update: {
+          application_id?: string
+          decided_at?: string
+          decided_by?: string | null
+          note?: string | null
+          outcome?: string
+          submission_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_submission_outcomes_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_submission_outcomes_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_submission_outcomes_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: true
+            referencedRelation: "application_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       application_submissions: {
         Row: {
           answers: Json

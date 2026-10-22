@@ -19,6 +19,14 @@ import { computeTeamMetrics } from "@/lib/team-metrics";
 import { DepartmentFilter } from "./department-filter";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import type { Tables } from "@/lib/types/database.types";
+import { loadSelectionRows } from "@/lib/applications/selection";
+import {
+  APPLICATION_OUTCOME_COLORS,
+  APPLICATION_OUTCOME_LABELS,
+  onlyMarkedForms,
+  selectionStats,
+  type SelectionStats,
+} from "@/lib/applications/outcome";
 
 const STATUS_COLORS = {
   success: "var(--success)",
@@ -62,6 +70,62 @@ function RateCard({ title, numerator, denominator }: { title: string; numerator:
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+function SelectionStat({ label, value, color }: { label: string; value: string; color?: string }) {
+  return (
+    <div>
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="text-2xl font-semibold tabular-nums" style={color ? { color } : undefined}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function SelectionTable({
+  firstColumn,
+  rows,
+}: {
+  firstColumn: string;
+  rows: { key: string; label: string; stats: SelectionStats }[];
+}) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{firstColumn}</TableHead>
+          <TableHead className="text-right">Applicants</TableHead>
+          <TableHead className="text-right">Selected</TableHead>
+          <TableHead className="text-right">Pending</TableHead>
+          <TableHead className="w-40">Selection ratio</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r) => (
+          <TableRow key={r.key}>
+            <TableCell className="max-w-56 truncate font-medium" title={r.label}>
+              {r.label}
+            </TableCell>
+            <TableCell className="text-right tabular-nums">{r.stats.applicants}</TableCell>
+            <TableCell className="text-right tabular-nums">{r.stats.selected}</TableCell>
+            <TableCell className="text-right tabular-nums">{r.stats.pending}</TableCell>
+            <TableCell>
+              <div className="flex items-center gap-2">
+                <div className="bg-muted h-2 flex-1 overflow-hidden rounded-full">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${r.stats.selectionRatio ?? 0}%`, background: APPLICATION_OUTCOME_COLORS.selected }}
+                  />
+                </div>
+                <span className="w-10 text-right text-xs tabular-nums">{pct(r.stats.selectionRatio)}</span>
+              </div>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -201,6 +265,53 @@ export default async function AnalyticsPage({
     if (result === "pass") auditPass += 1;
   }
 
+  // ---- Internal Roles selection (all time; RLS limits it to the forms the
+  // viewer can see responses of). Each applicant counts towards their own
+  // department: a JM's team's department, an SM's department.
+  const selectionRows = await loadSelectionRows(supabase);
+  const applicantTeamMemberIds = [...new Set(selectionRows.map((r) => r.teamMemberId).filter((id): id is string => !!id))];
+  const applicantUserIds = [...new Set(selectionRows.map((r) => r.userId).filter((id): id is string => !!id))];
+  const chunks = <T,>(items: T[]) => Array.from({ length: Math.ceil(items.length / 150) }, (_, i) => items.slice(i * 150, i * 150 + 150));
+  const [applicantMembers, applicantUsers, { data: selectionApps }] = await Promise.all([
+    Promise.all(
+      chunks(applicantTeamMemberIds).map((ids) =>
+        supabase.from("team_members").select("id, team:teams!inner(department_id)").in("id", ids),
+      ),
+    ).then((rs) => rs.flatMap((r) => (r.data ?? []) as unknown as { id: string; team: { department_id: string } | null }[])),
+    Promise.all(chunks(applicantUserIds).map((ids) => supabase.from("users").select("id, department_id").in("id", ids))).then((rs) =>
+      rs.flatMap((r) => r.data ?? []),
+    ),
+    selectionRows.length > 0
+      ? supabase.from("applications").select("id, title, start_at").in("id", [...new Set(selectionRows.map((r) => r.applicationId))])
+      : Promise.resolve({ data: [] as { id: string; title: string; start_at: string }[] }),
+  ]);
+  const deptOfMember = new Map(applicantMembers.map((m) => [m.id, m.team?.department_id ?? null]));
+  const deptOfUser = new Map(applicantUsers.map((u) => [u.id, u.department_id]));
+  const applicantDept = (r: (typeof selectionRows)[number]) =>
+    (r.teamMemberId ? deptOfMember.get(r.teamMemberId) : r.userId ? deptOfUser.get(r.userId) : null) ?? null;
+  const scopedSelectionRows = selectedDepartmentId
+    ? selectionRows.filter((r) => applicantDept(r) === selectedDepartmentId)
+    : selectionRows;
+  // Overall and per-department ratios only count forms whose outcomes are
+  // being marked; the per-form table lists every form.
+  const markedSelectionRows = onlyMarkedForms(scopedSelectionRows);
+  const overallSelection = selectionStats(markedSelectionRows);
+  const selectionByForm = (selectionApps ?? [])
+    .map((a) => ({ id: a.id, title: a.title, startAt: a.start_at, stats: selectionStats(scopedSelectionRows.filter((r) => r.applicationId === a.id)) }))
+    .filter((a) => a.stats.applicants > 0)
+    .sort((a, b) => b.startAt.localeCompare(a.startAt));
+  const departmentName = new Map((departments ?? []).map((d) => [d.id, d.name]));
+  const selectionByDepartment = [...new Set(markedSelectionRows.map(applicantDept))]
+    .map((deptId) => ({
+      id: deptId ?? "none",
+      name: deptId ? (departmentName.get(deptId) ?? "—") : "No department",
+      stats: selectionStats(
+        markedSelectionRows.filter((r) => applicantDept(r) === deptId),
+        { requireMarked: false },
+      ),
+    }))
+    .sort((a, b) => (b.stats.selectionRatio ?? -1) - (a.stats.selectionRatio ?? -1) || a.name.localeCompare(b.name));
+
   const departmentGroups = new Map<
     string,
     { name: string; performance: (number | null)[]; efficiency: (number | null)[]; engagement: (number | null)[] }
@@ -308,6 +419,32 @@ export default async function AnalyticsPage({
           )}
         </CardContent>
       </Card>
+
+      {selectionByForm.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Internal Roles — Selection Ratio (all time)</CardTitle>
+            <p className="text-muted-foreground text-xs">
+              Selected ÷ applicants, from the outcomes marked on each form&apos;s responses. Someone who applied more than once counts
+              once; forms with no outcomes marked yet are left out of the overall and department ratios.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              <SelectionStat label="Selection ratio" value={pct(overallSelection.selectionRatio)} color={APPLICATION_OUTCOME_COLORS.selected} />
+              <SelectionStat label="Applicants" value={String(overallSelection.applicants)} />
+              <SelectionStat label={APPLICATION_OUTCOME_LABELS.selected} value={String(overallSelection.selected)} />
+              <SelectionStat label={APPLICATION_OUTCOME_LABELS.waitlisted} value={String(overallSelection.waitlisted)} />
+              <SelectionStat label={APPLICATION_OUTCOME_LABELS.not_selected} value={String(overallSelection.notSelected)} />
+              <SelectionStat label={APPLICATION_OUTCOME_LABELS.pending} value={String(overallSelection.pending)} />
+            </div>
+            <div className="space-y-6">
+              <SelectionTable firstColumn="Form" rows={selectionByForm.map((f) => ({ key: f.id, label: f.title, stats: f.stats }))} />
+              <SelectionTable firstColumn="Department" rows={selectionByDepartment.map((d) => ({ key: d.id, label: d.name, stats: d.stats }))} />
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>

@@ -23,6 +23,7 @@ import type { Tables, Json } from "@/lib/types/database.types";
 import { parseOrThrow } from "@/lib/validation/parse";
 import { r2PublicUrl } from "@/lib/r2-client";
 import { isInApplicationAudience } from "@/lib/applications/access";
+import { isApplicationOutcome } from "@/lib/applications/outcome";
 
 export async function createApplication(values: unknown) {
   const actor = await requireOrgManager();
@@ -666,3 +667,53 @@ export async function updateOwnSubmission(submissionId: string, answersInput: un
 }
 
 export type ApplicationSubmissionRow = Tables<"application_submissions">;
+
+// What happened after this response (selected, not selected, ...). Org
+// managers only; null clears it back to pending.
+export async function setSubmissionOutcome(submissionId: string, outcome: string | null, note?: string | null) {
+  const actor = await requireOrgManager();
+  if (outcome !== null && !isApplicationOutcome(outcome)) throw new Error("Invalid outcome");
+  const cleanNote = note?.trim() ? note.trim().slice(0, 500) : null;
+
+  const supabase = await createClient();
+  const { data: submission } = await supabase
+    .from("application_submissions")
+    .select("id, application_id")
+    .eq("id", submissionId)
+    .single();
+  if (!submission) throw new Error("Response not found");
+
+  const { data: before } = await supabase
+    .from("application_submission_outcomes")
+    .select("*")
+    .eq("submission_id", submissionId)
+    .maybeSingle();
+
+  if (outcome === null) {
+    const { error } = await supabase.from("application_submission_outcomes").delete().eq("submission_id", submissionId);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await supabase.from("application_submission_outcomes").upsert({
+      submission_id: submissionId,
+      application_id: submission.application_id,
+      outcome,
+      note: cleanNote,
+      decided_at: new Date().toISOString(),
+      decided_by: actor.id,
+    });
+    if (error) throw new Error(error.message);
+  }
+
+  await logActivity({
+    actor,
+    module: "applications",
+    recordId: submission.application_id,
+    action: "update",
+    previousValue: { submission_id: submissionId, outcome: before?.outcome ?? null, note: before?.note ?? null },
+    newValue: { submission_id: submissionId, outcome, note: outcome === null ? null : cleanNote },
+  });
+
+  revalidatePath(`/applications/${submission.application_id}/responses`);
+  revalidatePath("/applications");
+  revalidatePath("/analytics");
+}

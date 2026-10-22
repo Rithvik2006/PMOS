@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { canViewApplicationResponses, getSubmitterNames } from "@/lib/applications/access";
+import { isApplicationOutcome, personKey } from "@/lib/applications/outcome";
+import { isOrgManager } from "@/lib/auth/guards";
 import { Button } from "@/components/ui/button";
 import { ResponsesView, type ResponseRow } from "./responses-view";
 
@@ -26,7 +28,7 @@ export default async function ApplicationResponsesPage({
   const { data: application } = await supabase.from("applications").select("*").eq("id", applicationId).single();
   if (!application) notFound();
 
-  const [{ data: sections }, { data: questions }, { data: submissions }] = await Promise.all([
+  const [{ data: sections }, { data: questions }, { data: submissions }, { data: outcomes }] = await Promise.all([
     supabase
       .from("application_sections")
       .select("id, title, description, section_order")
@@ -38,7 +40,9 @@ export default async function ApplicationResponsesPage({
       .select("*")
       .eq("application_id", applicationId)
       .order("submitted_at", { ascending: false }),
+    supabase.from("application_submission_outcomes").select("submission_id, outcome, note").eq("application_id", applicationId),
   ]);
+  const outcomeOf = new Map((outcomes ?? []).map((o) => [o.submission_id, o]));
 
   // Questions in form order: by section, then by position within it.
   const sectionOrder = new Map((sections ?? []).map((s) => [s.id, s.section_order]));
@@ -55,6 +59,9 @@ export default async function ApplicationResponsesPage({
     submittedAt: s.submitted_at,
     updatedAt: s.updated_at,
     answers: (s.answers ?? {}) as Record<string, unknown>,
+    person: personKey(s),
+    outcome: isApplicationOutcome(outcomeOf.get(s.id)?.outcome) ? (outcomeOf.get(s.id)!.outcome as ResponseRow["outcome"]) : null,
+    outcomeNote: outcomeOf.get(s.id)?.note ?? null,
   }));
 
   const initialTab = tab === "question" || tab === "individual" ? tab : "summary";
@@ -82,6 +89,7 @@ export default async function ApplicationResponsesPage({
         questions={orderedQuestions}
         responses={responses}
         userId={user.id}
+        canMarkOutcome={isOrgManager(user)}
         initialTab={initialTab}
         initialResponseId={response}
       />

@@ -183,6 +183,50 @@ export function buildDepartmentReportDoc(data: DepartmentReportData, period: Rep
     rows: data.teams.filter((t) => t.rewardPoints > 0).map((t) => ({ label: t.label, values: [t.rewardPoints] })),
   });
 
+  // ---- Internal Roles ----
+  const roles = data.internalRoles;
+  b.push({ type: "heading", text: "Internal Roles" });
+  b.push({
+    type: "text",
+    muted: true,
+    text: "Junior and Senior Managers from this department who applied for internal roles in this period, and what happened after (marked on each form's responses).",
+  });
+  b.push({
+    type: "stats",
+    items: [
+      { label: "Selection ratio", value: fmtPct(roles.overall.selectionRatio), sub: `${roles.overall.selected} of ${roles.overall.applicants} selected` },
+      { label: "Applicants", value: fmtNumber(roles.overall.applicants) },
+      { label: "Waitlisted / Not selected", value: `${roles.overall.waitlisted} / ${roles.overall.notSelected}` },
+      { label: "Pending", value: fmtNumber(roles.overall.pending), sub: roles.overall.withdrew ? `${roles.overall.withdrew} withdrew` : undefined },
+    ],
+  });
+  if (roles.byForm.length > 0) {
+    b.push({
+      type: "bars",
+      title: "Selection ratio by form",
+      series: ["Selected %"],
+      max: 100,
+      suffix: "%",
+      rows: roles.byForm.map((f) => ({ label: f.title, values: [f.stats.selectionRatio ?? 0] })),
+      valueLabels: roles.byForm.map((f) => `${f.stats.selected}/${f.stats.applicants} · ${fmtPct(f.stats.selectionRatio)}`),
+    });
+  }
+  b.push({
+    type: "table",
+    columns: ["Form", "Applicants", "Selected", "Waitlisted", "Not selected", "Pending", "Selection ratio"],
+    numeric: [1, 2, 3, 4, 5, 6],
+    rows: roles.byForm.map((f) => [
+      f.title,
+      fmtNumber(f.stats.applicants),
+      fmtNumber(f.stats.selected),
+      fmtNumber(f.stats.waitlisted),
+      fmtNumber(f.stats.notSelected),
+      fmtNumber(f.stats.pending),
+      fmtPct(f.stats.selectionRatio),
+    ]),
+    empty: "No one from this department applied for an internal role in this period.",
+  });
+
   // ---- Team breakdown ----
   b.push({ type: "heading", text: "Team breakdown" });
   b.push({

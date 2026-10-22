@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
 import type { ReportPeriod } from "@/lib/report-period";
 import { mondayOf } from "@/lib/week";
+import { onlyMarkedForms, personKey, selectionStats, type SelectionStats } from "@/lib/applications/outcome";
 
 // Everything the Department Report needs for one department and one
 // period, loaded in a handful of parallel queries and aggregated in memory.
@@ -50,6 +51,9 @@ export type DepartmentReportData = {
   rewards: { approvedEntries: number; approvedPoints: number; pending: number; rejected: number };
   strikes: number;
   gbms: { count: number; present: number; invited: number };
+  // Internal Roles: this department's JMs/SMs who applied during the period,
+  // and what happened (selection ratio).
+  internalRoles: { overall: SelectionStats; byForm: { title: string; stats: SelectionStats }[] };
   teams: TeamRow[];
   // Trend buckets: one per week (week/month view) or per month (quarter view).
   trend: {
@@ -207,6 +211,48 @@ export async function getDepartmentReport(
       .gte("held_on", period.start)
       .lt("held_on", period.end),
   ]);
+
+  // ---- Internal Roles applications from this department ----
+  const roleSubmissions = [
+    ...(await inChunks(memberIds, (ids) =>
+      supabase
+        .from("application_submissions")
+        .select("id, application_id, user_id, team_member_id")
+        .in("team_member_id", ids)
+        .gte("submitted_at", createdFrom)
+        .lt("submitted_at", createdTo),
+    )),
+    ...(await inChunks(smIds, (ids) =>
+      supabase
+        .from("application_submissions")
+        .select("id, application_id, user_id, team_member_id")
+        .in("user_id", ids)
+        .gte("submitted_at", createdFrom)
+        .lt("submitted_at", createdTo),
+    )),
+  ];
+  const [roleOutcomes, roleApps] = await Promise.all([
+    inChunks(
+      roleSubmissions.map((s) => s.id),
+      (ids) => supabase.from("application_submission_outcomes").select("submission_id, outcome").in("submission_id", ids),
+    ),
+    inChunks([...new Set(roleSubmissions.map((s) => s.application_id))], (ids) =>
+      supabase.from("applications").select("id, title").in("id", ids),
+    ),
+  ]);
+  const roleOutcomeOf = new Map(roleOutcomes.map((o) => [o.submission_id, o.outcome]));
+  const roleRows = roleSubmissions.map((s) => ({
+    applicationId: s.application_id,
+    person: personKey(s),
+    outcome: roleOutcomeOf.get(s.id) ?? null,
+  }));
+  const internalRoles = {
+    // Forms nobody has marked outcomes on yet don't count towards the ratio.
+    overall: selectionStats(onlyMarkedForms(roleRows)),
+    byForm: roleApps
+      .map((a) => ({ title: a.title, stats: selectionStats(roleRows.filter((r) => r.applicationId === a.id)) }))
+      .sort((a, b) => b.stats.applicants - a.stats.applicants || a.title.localeCompare(b.title)),
+  };
 
   const attendance = await inChunks(
     meetings.map((m) => m.id),
@@ -388,6 +434,7 @@ export async function getDepartmentReport(
     rewards,
     strikes: memberStrikes.length + smStrikes.length,
     gbms,
+    internalRoles,
     teams: [...teams.values()]
       .filter((t) => t.activeJms > 0 || t.tasksAssigned > 0 || t.engagements > 0 || t.perfTarget > 0 || t.perfAchieved > 0)
       .sort((a, b) => a.label.localeCompare(b.label)),

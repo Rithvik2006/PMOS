@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreateApplicationDialog } from "./application-dialogs";
 import { formatIST } from "@/lib/date";
+import { loadSelectionRows } from "@/lib/applications/selection";
+import { selectionStats } from "@/lib/applications/outcome";
 
 function ResponsesButton({ applicationId }: { applicationId: string }) {
   return (
@@ -34,6 +36,8 @@ export default async function ApplicationsPage() {
       .from("applications")
       .select("*")
       .order("created_at", { ascending: false });
+    const selectionRows = await loadSelectionRows(supabase);
+    const statsOf = (applicationId: string) => selectionStats(selectionRows.filter((r) => r.applicationId === applicationId));
 
     return (
       <div className="space-y-6">
@@ -51,7 +55,9 @@ export default async function ApplicationsPage() {
           </Card>
         ) : (
           <div className="space-y-3">
-            {applications.map((a) => (
+            {applications.map((a) => {
+              const stats = statsOf(a.id);
+              return (
               <Card key={a.id}>
                 <CardContent className="flex items-center justify-between gap-4 p-4">
                   <div>
@@ -59,6 +65,19 @@ export default async function ApplicationsPage() {
                     <p className="text-muted-foreground text-sm">
                       {formatIST(a.start_at)} — {formatIST(a.end_at)}
                     </p>
+                    {stats.applicants > 0 && (
+                      <p className="text-muted-foreground text-xs">
+                        {stats.applicants} applicant{stats.applicants === 1 ? "" : "s"} ·{" "}
+                        {stats.marked ? (
+                          <>
+                            {stats.selected} selected ({stats.selectionRatio}%)
+                            {stats.pending > 0 && ` · ${stats.pending} pending`}
+                          </>
+                        ) : (
+                          "outcomes not marked yet"
+                        )}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant={a.is_published ? "success" : "outline"}>
@@ -76,7 +95,8 @@ export default async function ApplicationsPage() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
