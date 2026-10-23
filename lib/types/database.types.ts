@@ -5468,6 +5468,15 @@ export type Database = {
       }
       aiesecdle_word_for: { Args: { p_date: string }; Returns: string }
       my_application_audience_ids: { Args: never; Returns: string[] }
+      my_application_outcomes: {
+        Args: never
+        Returns: {
+          application_id: string
+          decided_at: string
+          outcome: string
+          submission_id: string
+        }[]
+      }
       runner_bests: {
         Args: { p_since: string | null }
         Returns: { achieved_at: string; best: number; user_id: string }[]

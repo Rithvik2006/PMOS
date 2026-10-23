@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreateApplicationDialog } from "./application-dialogs";
 import { formatIST } from "@/lib/date";
 import { loadSelectionRows } from "@/lib/applications/selection";
-import { selectionStats } from "@/lib/applications/outcome";
+import { APPLICATION_OUTCOME_COLORS, APPLICATION_OUTCOME_LABELS, isApplicationOutcome, selectionStats } from "@/lib/applications/outcome";
 
 function ResponsesButton({ applicationId }: { applicationId: string }) {
   return (
@@ -172,12 +172,23 @@ export default async function ApplicationsPage() {
   const appIds = (applications ?? []).map((a) => a.id);
   const submissionsQuery = supabase
     .from("application_submissions")
-    .select("application_id, attempt_number, updated_at")
+    .select("id, application_id, attempt_number, updated_at")
     .in("application_id", appIds.length > 0 ? appIds : ["00000000-0000-0000-0000-000000000000"]);
-  const { data: mySubmissions } =
+  const [{ data: mySubmissions }, { data: myOutcomes }] = await Promise.all([
     user.role === "junior_manager"
-      ? await submissionsQuery.eq("team_member_id", user.team_member_id ?? "")
-      : await submissionsQuery.eq("user_id", user.id);
+      ? submissionsQuery.eq("team_member_id", user.team_member_id ?? "")
+      : submissionsQuery.eq("user_id", user.id),
+    supabase.rpc("my_application_outcomes"),
+  ]);
+  // The outcome the org team marked on your response(s); with several
+  // attempts, the most recently decided one.
+  const outcomeByApp = new Map<string, { outcome: string; decidedAt: string }>();
+  for (const o of myOutcomes ?? []) {
+    const prev = outcomeByApp.get(o.application_id);
+    if (isApplicationOutcome(o.outcome) && (!prev || o.decided_at > prev.decidedAt)) {
+      outcomeByApp.set(o.application_id, { outcome: o.outcome, decidedAt: o.decided_at });
+    }
+  }
 
   const submissionCountByApp = new Map<string, number>();
   const lastUpdatedByApp = new Map<string, string>();
@@ -221,6 +232,24 @@ export default async function ApplicationsPage() {
                   <p className="text-muted-foreground text-sm">
                     {count === 0 ? "You haven't submitted yet." : `You've submitted ${count} time(s).`}
                   </p>
+                  {(() => {
+                    const result = outcomeByApp.get(a.id);
+                    if (!result || !isApplicationOutcome(result.outcome)) return null;
+                    const color = APPLICATION_OUTCOME_COLORS[result.outcome];
+                    return (
+                      <div
+                        className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm"
+                        style={{ borderColor: color, background: `color-mix(in srgb, ${color} 10%, transparent)` }}
+                      >
+                        <span className="font-medium">Outcome:</span>
+                        <span className="font-semibold" style={{ color }}>
+                          {APPLICATION_OUTCOME_LABELS[result.outcome]}
+                          {result.outcome === "selected" && " 🎉"}
+                        </span>
+                        <span className="text-muted-foreground text-xs">· {formatIST(result.decidedAt)}</span>
+                      </div>
+                    );
+                  })()}
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" nativeButton={false} render={<Link href={`/applications/${a.id}/fill`} />}>
                       {count === 0 ? "Fill out" : "View / edit your response"}

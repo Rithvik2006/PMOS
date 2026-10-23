@@ -23,7 +23,9 @@ import type { Tables, Json } from "@/lib/types/database.types";
 import { parseOrThrow } from "@/lib/validation/parse";
 import { r2PublicUrl } from "@/lib/r2-client";
 import { isInApplicationAudience } from "@/lib/applications/access";
-import { isApplicationOutcome } from "@/lib/applications/outcome";
+import { APPLICATION_OUTCOME_LABELS, isApplicationOutcome } from "@/lib/applications/outcome";
+import { createNotification } from "@/lib/notifications";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function createApplication(values: unknown) {
   const actor = await requireOrgManager();
@@ -669,7 +671,9 @@ export async function updateOwnSubmission(submissionId: string, answersInput: un
 export type ApplicationSubmissionRow = Tables<"application_submissions">;
 
 // What happened after this response (selected, not selected, ...). Org
-// managers only; null clears it back to pending.
+// managers only; null clears it back to pending. The applicant sees the
+// outcome (never the note) on their Internal Roles page and gets an in-app
+// notification whenever it changes.
 export async function setSubmissionOutcome(submissionId: string, outcome: string | null, note?: string | null) {
   const actor = await requireOrgManager();
   if (outcome !== null && !isApplicationOutcome(outcome)) throw new Error("Invalid outcome");
@@ -678,7 +682,7 @@ export async function setSubmissionOutcome(submissionId: string, outcome: string
   const supabase = await createClient();
   const { data: submission } = await supabase
     .from("application_submissions")
-    .select("id, application_id")
+    .select("id, application_id, user_id, team_member_id, application:applications(title)")
     .eq("id", submissionId)
     .single();
   if (!submission) throw new Error("Response not found");
@@ -713,7 +717,38 @@ export async function setSubmissionOutcome(submissionId: string, outcome: string
     newValue: { submission_id: submissionId, outcome, note: outcome === null ? null : cleanNote },
   });
 
+  if (outcome !== null && outcome !== before?.outcome) {
+    await notifyApplicant(submission, outcome);
+  }
+
   revalidatePath(`/applications/${submission.application_id}/responses`);
   revalidatePath("/applications");
   revalidatePath("/analytics");
+}
+
+async function notifyApplicant(
+  submission: { user_id: string | null; team_member_id: string | null; application: { title: string } | null },
+  outcome: string,
+) {
+  // A Junior Manager's response is filed under their team-member record;
+  // they get the notification only if they have a TEA login.
+  let recipient = submission.user_id;
+  if (!recipient && submission.team_member_id) {
+    const { data } = await createAdminClient()
+      .from("users")
+      .select("id")
+      .eq("team_member_id", submission.team_member_id)
+      .eq("is_active", true)
+      .maybeSingle();
+    recipient = data?.id ?? null;
+  }
+  if (!recipient) return;
+  const label = APPLICATION_OUTCOME_LABELS[outcome as keyof typeof APPLICATION_OUTCOME_LABELS] ?? outcome;
+  const title = submission.application?.title ?? "your application";
+  await createNotification({
+    recipientUserId: recipient,
+    title: outcome === "selected" ? `🎉 You've been selected — ${title}` : `Update on your application — ${title}`,
+    body: `Outcome: ${label}`,
+    linkUrl: "/applications",
+  });
 }
