@@ -154,8 +154,8 @@ function EventFormFields({
               }}
             >
               <FormControl>
-                <SelectTrigger className="w-full">
-                  <SelectValue>
+                <SelectTrigger className="w-full min-w-0">
+                  <SelectValue className="min-w-0 truncate">
                     {(value: EventMode | null) => (value ? EVENT_MODE_LABELS[value] : "Select")}
                   </SelectValue>
                 </SelectTrigger>
@@ -202,8 +202,8 @@ function EventFormFields({
               }}
             >
               <FormControl>
-                <SelectTrigger className="w-full">
-                  <SelectValue>
+                <SelectTrigger className="w-full min-w-0">
+                  <SelectValue className="min-w-0 truncate">
                     {(value: EventVisibility | null) => (value ? EVENT_VISIBILITY_LABELS[value] : "Select")}
                   </SelectValue>
                 </SelectTrigger>
@@ -237,8 +237,8 @@ function EventFormFields({
                   }}
                 >
                   <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue>
+                    <SelectTrigger className="w-full min-w-0">
+                      <SelectValue className="min-w-0 truncate">
                         {(value: string | null) =>
                           tribes.find((t) => `${t.kind}:${t.id}` === value)?.title ?? "Choose a category or subcategory"
                         }
@@ -278,8 +278,8 @@ function EventFormFields({
               }}
             >
               <FormControl>
-                <SelectTrigger className="w-full">
-                  <SelectValue>
+                <SelectTrigger className="w-full min-w-0">
+                  <SelectValue className="min-w-0 truncate">
                     {(value: string | null) =>
                       REMINDER_OPTIONS.find((o) => o.value === value)?.label ?? "No reminder"
                     }
@@ -384,7 +384,7 @@ export function AddEventDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button />}>{triggerLabel}</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add calendar event</DialogTitle>
         </DialogHeader>
@@ -465,7 +465,7 @@ export function EditEventDialog({
       }}
     >
       <DialogTrigger render={<Button variant="outline" size="sm" />}>Edit</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit calendar event</DialogTitle>
         </DialogHeader>
