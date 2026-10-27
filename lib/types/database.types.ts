@@ -1327,6 +1327,7 @@ export type Database = {
           id: string
           location_detail: string | null
           mode: string
+          pdp_subcategory_id: string | null
           remind_before_minutes: number | null
           title: string
           updated_at: string
@@ -1343,6 +1344,7 @@ export type Database = {
           id?: string
           location_detail?: string | null
           mode: string
+          pdp_subcategory_id?: string | null
           remind_before_minutes?: number | null
           title: string
           updated_at?: string
@@ -1359,6 +1361,7 @@ export type Database = {
           id?: string
           location_detail?: string | null
           mode?: string
+          pdp_subcategory_id?: string | null
           remind_before_minutes?: number | null
           title?: string
           updated_at?: string
@@ -3371,6 +3374,48 @@ export type Database = {
             columns: ["subcategory_id"]
             isOneToOne: false
             referencedRelation: "pdp_subcategories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_session_attendance: {
+        Row: {
+          calendar_event_id: string
+          marked_by: string | null
+          remarks: string | null
+          status: string
+          team_member_id: string
+          updated_at: string
+        }
+        Insert: {
+          calendar_event_id: string
+          marked_by?: string | null
+          remarks?: string | null
+          status: string
+          team_member_id: string
+          updated_at?: string
+        }
+        Update: {
+          calendar_event_id?: string
+          marked_by?: string | null
+          remarks?: string | null
+          status?: string
+          team_member_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_session_attendance_calendar_event_id_fkey"
+            columns: ["calendar_event_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_session_attendance_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
         ]

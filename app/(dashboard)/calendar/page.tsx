@@ -16,6 +16,7 @@ import {
   gridRange,
 } from "@/lib/calendar-grid";
 import type { EventMode, EventVisibility } from "@/lib/validation/calendar";
+import { getSchedulableTribes } from "@/lib/pdp-tribes/access";
 
 export default async function CalendarPage({
   searchParams,
@@ -55,9 +56,23 @@ export default async function CalendarPage({
       : { data: [] as { id: string; full_name: string }[] };
   const creatorNameById = new Map((creators ?? []).map((c) => [c.id, c.full_name]));
 
+  // PDP tribe sessions: which tribes this person can schedule for (and so
+  // manage sessions of), and each session's tribe name.
+  const tribes = await getSchedulableTribes(admin, user);
+  const schedulableTribeIds = new Set(tribes.map((t) => t.id));
+  const tribeIds = [...new Set((events ?? []).map((e) => e.pdp_subcategory_id).filter((id): id is string => !!id))];
+  const { data: tribeRows } =
+    tribeIds.length > 0
+      ? await admin.from("pdp_subcategories").select("id, title").in("id", tribeIds)
+      : { data: [] as { id: string; title: string }[] };
+  const tribeTitleById = new Map((tribeRows ?? []).map((t) => [t.id, t.title]));
+
   const eventsByDate: Record<string, CalendarEventLite[]> = {};
   for (const e of events ?? []) {
-    const canManage = e.created_by === user.id || isOrgManager(user);
+    const canManage =
+      e.created_by === user.id ||
+      isOrgManager(user) ||
+      (!!e.pdp_subcategory_id && schedulableTribeIds.has(e.pdp_subcategory_id));
     const list = eventsByDate[e.event_date] ?? [];
     list.push({
       id: e.id,
@@ -68,6 +83,8 @@ export default async function CalendarPage({
       event_date: e.event_date,
       event_time: e.event_time,
       visibility: e.visibility as EventVisibility,
+      pdpSubcategoryId: e.pdp_subcategory_id,
+      tribeTitle: e.pdp_subcategory_id ? (tribeTitleById.get(e.pdp_subcategory_id) ?? null) : null,
       creatorName: e.created_by ? (creatorNameById.get(e.created_by) ?? null) : null,
       formLink: e.form_link,
       remindBeforeMinutes: e.remind_before_minutes,
@@ -104,7 +121,7 @@ export default async function CalendarPage({
         </div>
       </div>
 
-      <MonthCalendar weeks={weeks} eventsByDate={eventsByDate} todayStr={todayStr} role={user.role} />
+      <MonthCalendar weeks={weeks} eventsByDate={eventsByDate} todayStr={todayStr} role={user.role} tribes={tribes} />
     </div>
   );
 }

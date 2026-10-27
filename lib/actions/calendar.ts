@@ -6,7 +6,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
-import { calendarEventFormSchema, SM_EVENT_VISIBILITIES } from "@/lib/validation/calendar";
+import { calendarEventFormSchema, SM_EVENT_VISIBILITIES, type CalendarEventFormValues } from "@/lib/validation/calendar";
+import { getEffectiveTribeLeaderIds, getSchedulableTribes } from "@/lib/pdp-tribes/access";
+import type { CurrentUser } from "@/lib/auth/session";
 import { parseOrThrow } from "@/lib/validation/parse";
 
 const EVENT_CREATOR_ROLES: readonly string[] = [
@@ -17,16 +19,47 @@ const EVENT_CREATOR_ROLES: readonly string[] = [
   "senior_manager",
 ];
 
+// A PDP tribe session can only be scheduled by a PDP manager or one of that
+// tribe's responsibles (RLS enforces the same); other visibilities keep the
+// old rule that Senior Managers only share with themselves or their team.
+async function assertVisibilityAllowed(actor: CurrentUser, parsed: CalendarEventFormValues) {
+  if (parsed.visibility === "pdp_tribe") {
+    const tribes = await getSchedulableTribes(createAdminClient(), actor);
+    if (!tribes.some((t) => t.id === parsed.pdp_subcategory_id)) {
+      throw new Error("You can only schedule sessions for tribes you're responsible for.");
+    }
+    return;
+  }
+  if (actor.role === "senior_manager" && !SM_EVENT_VISIBILITIES.includes(parsed.visibility)) {
+    throw new Error("Senior Managers can only share events with themselves or their own team.");
+  }
+}
+
+// Everyone in a tribe: its enrolled Junior Managers (those with a login) and
+// its responsibles.
+async function tribeAudienceUserIds(subcategoryId: string): Promise<string[]> {
+  const admin = createAdminClient();
+  const [{ data: enrollments }, { data: sub }] = await Promise.all([
+    admin.from("pdp_enrollments").select("team_member_id").eq("subcategory_id", subcategoryId).neq("status", "withdrawn"),
+    admin.from("pdp_subcategories").select("category_id").eq("id", subcategoryId).maybeSingle(),
+  ]);
+  const memberIds = (enrollments ?? []).map((e) => e.team_member_id);
+  const [{ data: jmUsers }, leaderIds] = await Promise.all([
+    memberIds.length > 0
+      ? admin.from("users").select("id").in("team_member_id", memberIds).eq("is_active", true)
+      : Promise.resolve({ data: [] as { id: string }[] }),
+    getEffectiveTribeLeaderIds(admin, subcategoryId, sub?.category_id),
+  ]);
+  return [...new Set([...(jmUsers ?? []).map((u) => u.id), ...leaderIds])];
+}
+
 export async function createCalendarEvent(values: unknown) {
   const actor = await requireUser();
   if (!EVENT_CREATOR_ROLES.includes(actor.role)) {
     throw new Error("You don't have permission to add calendar events.");
   }
   const parsed = parseOrThrow(calendarEventFormSchema, values);
-
-  if (actor.role === "senior_manager" && !SM_EVENT_VISIBILITIES.includes(parsed.visibility)) {
-    throw new Error("Senior Managers can only share events with themselves or their own team.");
-  }
+  await assertVisibilityAllowed(actor, parsed);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -39,6 +72,7 @@ export async function createCalendarEvent(values: unknown) {
       event_date: parsed.event_date,
       event_time: parsed.event_time || null,
       visibility: parsed.visibility,
+      pdp_subcategory_id: parsed.visibility === "pdp_tribe" ? parsed.pdp_subcategory_id || null : null,
       remind_before_minutes: parsed.remind_before_minutes,
       form_link: parsed.form_link || null,
     })
@@ -46,6 +80,21 @@ export async function createCalendarEvent(values: unknown) {
     .single();
 
   if (error) throw new Error(error.message);
+
+  // Let the tribe know there's a new session to RSVP to.
+  if (data.pdp_subcategory_id) {
+    const recipients = (await tribeAudienceUserIds(data.pdp_subcategory_id)).filter((id) => id !== actor.id);
+    await Promise.all(
+      recipients.map((id) =>
+        createNotification({
+          recipientUserId: id,
+          title: `New PDP tribe session: ${data.title}`,
+          body: `${data.event_date}${data.event_time ? ` at ${data.event_time}` : ""} — RSVP in the calendar`,
+          linkUrl: `/calendar/${data.id}/rsvp`,
+        }),
+      ),
+    );
+  }
 
   if (parsed.questions && parsed.questions.length > 0) {
     const { error: questionsError } = await supabase.from("event_questions").insert(
@@ -73,10 +122,7 @@ export async function createCalendarEvent(values: unknown) {
 export async function updateCalendarEvent(id: string, values: unknown) {
   const actor = await requireUser();
   const parsed = parseOrThrow(calendarEventFormSchema, values);
-
-  if (actor.role === "senior_manager" && !SM_EVENT_VISIBILITIES.includes(parsed.visibility)) {
-    throw new Error("Senior Managers can only share events with themselves or their own team.");
-  }
+  await assertVisibilityAllowed(actor, parsed);
 
   const supabase = await createClient();
   const { data: before } = await supabase.from("calendar_events").select("*").eq("id", id).single();
@@ -92,6 +138,7 @@ export async function updateCalendarEvent(id: string, values: unknown) {
       event_date: parsed.event_date,
       event_time: parsed.event_time || null,
       visibility: parsed.visibility,
+      pdp_subcategory_id: parsed.visibility === "pdp_tribe" ? parsed.pdp_subcategory_id || null : null,
       remind_before_minutes: parsed.remind_before_minutes,
       form_link: parsed.form_link || null,
     })
@@ -148,7 +195,10 @@ export async function sendCalendarEventReminder(id: string) {
   const admin = createAdminClient();
   let recipientsQuery = admin.from("users").select("id").eq("is_active", true).neq("id", actor.id);
 
-  if (event.visibility === "only_me") {
+  if (event.visibility === "pdp_tribe" && event.pdp_subcategory_id) {
+    const ids = (await tribeAudienceUserIds(event.pdp_subcategory_id)).filter((uid) => uid !== actor.id);
+    recipientsQuery = recipientsQuery.in("id", ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"]);
+  } else if (event.visibility === "only_me") {
     recipientsQuery = recipientsQuery.eq("id", event.created_by ?? actor.id);
   } else if (event.visibility === "leadership") {
     recipientsQuery = recipientsQuery.in("role", ["administrator", "pm_manager", "lcp", "vice_president"]);
@@ -165,7 +215,7 @@ export async function sendCalendarEventReminder(id: string) {
         recipientUserId: r.id,
         title: `Reminder: ${event.title}`,
         body: `${event.event_date}${event.event_time ? ` at ${event.event_time}` : ""}`,
-        linkUrl: "/calendar",
+        linkUrl: event.visibility === "pdp_tribe" ? `/calendar/${event.id}/rsvp` : "/calendar",
       }),
     ),
   );

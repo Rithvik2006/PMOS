@@ -25,6 +25,7 @@ import { isOrgManager } from "@/lib/auth/guards";
 import type { Tables } from "@/lib/types/database.types";
 import { computePercentage, type UnifiedRecord } from "./attendance-helpers";
 import { AttendanceSubjectRow } from "./attendance-subject-row";
+import { RecordedEvents, type RecordedEvent } from "./recorded-events";
 
 // Read-only reference materials (agenda picture / MoM / screenshots) that
 // Admin/LCP/PM Manager/VP attached when recording the event — shown to the
@@ -307,6 +308,36 @@ export default async function AttendancePage({
   const departmentOptions = isOrgWide ? (allDepartments ?? []) : user.departments.map((d) => ({ id: d.id, name: d.name }));
 
   const allRecords = [...recordsByMember.values(), ...recordsBySm.values()].flat();
+
+  // Org managers can reopen any event recorded through Record Attendance
+  // and correct it. One event = every attendance row with the same name and
+  // date, within whatever the department filter shows.
+  const recordedEvents: RecordedEvent[] = [];
+  if (isOrgWide) {
+    const memberById = new Map((members ?? []).map((m) => [m.id, m]));
+    const smNameById = new Map(smSubjects.map((s) => [s.id, s.full_name]));
+    const byKey = new Map<string, RecordedEvent>();
+    for (const r of [...(jmRecords ?? []), ...(smRecords ?? [])]) {
+      const member = r.team_member_id ? memberById.get(r.team_member_id) : undefined;
+      const name = member?.full_name ?? (r.user_id ? smNameById.get(r.user_id) : undefined);
+      if (!name) continue;
+      const key = `${r.event_date}|${r.event_name}`;
+      const event = byKey.get(key) ?? { key, eventName: r.event_name, eventDate: r.event_date, people: [] };
+      event.people.push({
+        id: r.id,
+        name,
+        group: member ? `${teamById.get(member.team_id)?.team_leader?.full_name ?? "—"}'s team` : "Senior Managers",
+        status: r.status as RecordedEvent["people"][number]["status"],
+        remarks: r.remarks,
+      });
+      byKey.set(key, event);
+    }
+    for (const e of byKey.values()) {
+      e.people.sort((a, b) => (a.group === "Senior Managers" ? -1 : 0) - (b.group === "Senior Managers" ? -1 : 0) || a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+      recordedEvents.push(e);
+    }
+    recordedEvents.sort((a, b) => b.eventDate.localeCompare(a.eventDate) || a.eventName.localeCompare(b.eventName));
+  }
   const statusCounts = new Map<string, number>();
   for (const r of allRecords) statusCounts.set(r.status, (statusCounts.get(r.status) ?? 0) + 1);
 
@@ -353,6 +384,8 @@ export default async function AttendancePage({
           </CardContent>
         </Card>
       )}
+
+      {isOrgWide && <RecordedEvents events={recordedEvents} />}
 
       {(user.role === "senior_manager" || user.role === "pm_manager") && (
         <Card>

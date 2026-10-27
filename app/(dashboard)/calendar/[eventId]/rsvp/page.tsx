@@ -89,6 +89,17 @@ export default async function EventRsvpPage({
     }
   }
 
+  // A Junior Manager RSVPs for themselves to their own PDP tribe's sessions
+  // (RLS only shows them tribe events of tribes they're enrolled in).
+  const isTribeSession = event.visibility === "pdp_tribe";
+  const jmCanRsvp = isTribeSession && user.role === "junior_manager" && !!user.team_member_id;
+  const jmOwnResponse = jmCanRsvp
+    ? (responses ?? []).find((r) => r.team_member_id === user.team_member_id) ?? null
+    : null;
+  const { data: tribe } = isTribeSession && event.pdp_subcategory_id
+    ? await admin.from("pdp_subcategories").select("title").eq("id", event.pdp_subcategory_id).maybeSingle()
+    : { data: null };
+
   const responseRows = (responses ?? [])
     .map((r) => ({
       id: r.id,
@@ -117,6 +128,7 @@ export default async function EventRsvpPage({
         <p className="text-muted-foreground">
           {event.event_date}
           {event.event_time ? ` at ${event.event_time}` : ""} · RSVP
+          {tribe && ` · PDP tribe session for ${tribe.title}`}
         </p>
         {event.form_link && (
           <a
@@ -130,7 +142,31 @@ export default async function EventRsvpPage({
         )}
       </div>
 
-      {user.role === "senior_manager" && (
+      {jmCanRsvp && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Will you be there?</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <OwnRsvpForm
+              calendarEventId={eventId}
+              questions={questions}
+              variant="tribe_jm"
+              existing={
+                jmOwnResponse
+                  ? {
+                      is_attending: jmOwnResponse.is_attending,
+                      reason: jmOwnResponse.reason,
+                      answers: (jmOwnResponse.answers as Record<string, boolean>) ?? {},
+                    }
+                  : null
+              }
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {user.role === "senior_manager" && !isTribeSession && (
         <Card>
           <CardHeader>
             <CardTitle>Your attendance</CardTitle>
@@ -141,7 +177,7 @@ export default async function EventRsvpPage({
         </Card>
       )}
 
-      {user.role === "senior_manager" && (
+      {user.role === "senior_manager" && !isTribeSession && (
         <Card>
           <CardHeader>
             <CardTitle>Mark your team&apos;s attendance</CardTitle>

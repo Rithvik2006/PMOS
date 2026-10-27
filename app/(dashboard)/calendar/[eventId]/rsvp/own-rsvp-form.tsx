@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { markOwnEventAttendance } from "@/lib/actions/event-attendance";
+import { markOwnEventAttendance, rsvpToTribeSession } from "@/lib/actions/event-attendance";
 
 type Question = { id: string; question_text: string };
 type ExistingResponse = { is_attending: boolean; reason: string | null; answers: Record<string, boolean> };
@@ -14,10 +14,14 @@ export function OwnRsvpForm({
   calendarEventId,
   questions,
   existing,
+  variant = "senior_manager",
 }: {
   calendarEventId: string;
   questions: Question[];
   existing: ExistingResponse | null;
+  // A Senior Manager RSVPing for themselves, or a Junior Manager RSVPing to
+  // their PDP tribe's session.
+  variant?: "senior_manager" | "tribe_jm";
 }) {
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
@@ -28,13 +32,10 @@ export function OwnRsvpForm({
   async function handleSubmit() {
     setIsPending(true);
     try {
-      await markOwnEventAttendance({
-        calendar_event_id: calendarEventId,
-        is_attending: isAttending,
-        reason,
-        answers,
-      });
-      toast.success("Your attendance was saved");
+      const values = { calendar_event_id: calendarEventId, is_attending: isAttending, reason, answers };
+      if (variant === "tribe_jm") await rsvpToTribeSession(values);
+      else await markOwnEventAttendance(values);
+      toast.success(variant === "tribe_jm" ? "Your RSVP was saved" : "Your attendance was saved");
       router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to save your attendance");
@@ -101,7 +102,7 @@ export function OwnRsvpForm({
         );
       })}
       <Button onClick={handleSubmit} disabled={isPending} className="mt-2">
-        Save your attendance
+        {variant === "tribe_jm" ? "Save my RSVP" : "Save your attendance"}
       </Button>
     </div>
   );

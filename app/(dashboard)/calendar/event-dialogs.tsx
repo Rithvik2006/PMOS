@@ -38,7 +38,7 @@ import {
   EVENT_MODES,
   EVENT_MODE_LABELS,
   EVENT_MODE_LOCATION_LABEL,
-  EVENT_VISIBILITIES,
+  GENERAL_EVENT_VISIBILITIES,
   EVENT_VISIBILITY_LABELS,
   SM_EVENT_VISIBILITIES,
   REMINDER_OPTIONS,
@@ -47,20 +47,32 @@ import {
 } from "@/lib/validation/calendar";
 import { createCalendarEvent, updateCalendarEvent } from "@/lib/actions/calendar";
 import type { Database } from "@/lib/types/database.types";
+import type { SchedulableTribe } from "@/lib/pdp-tribes/access";
 
 type Role = Database["public"]["Enums"]["user_role"];
 
 // Shared by AddEventDialog and EditEventDialog — everything except the
 // custom-questions list, which only makes sense at creation time (editing
 // existing questions isn't supported yet).
+// Senior Managers share with themselves or their team; everyone else gets
+// the general audiences. Anyone who can schedule for a PDP tribe also gets
+// "A PDP tribe".
+function visibilityOptionsFor(role: Role, tribes: SchedulableTribe[]): EventVisibility[] {
+  const base: EventVisibility[] = role === "senior_manager" ? SM_EVENT_VISIBILITIES : GENERAL_EVENT_VISIBILITIES;
+  return tribes.length > 0 ? [...base, "pdp_tribe"] : base;
+}
+
 function EventFormFields({
   form,
   visibilityOptions,
+  tribes,
 }: {
   form: UseFormReturn<CalendarEventFormValues>;
   visibilityOptions: readonly EventVisibility[];
+  tribes: SchedulableTribe[];
 }) {
   const mode = form.watch("mode");
+  const visibility = form.watch("visibility");
 
   return (
     <>
@@ -170,7 +182,16 @@ function EventFormFields({
         render={({ field }) => (
           <FormItem>
             <FormLabel>Who can see this?</FormLabel>
-            <Select value={field.value} onValueChange={(v) => v && field.onChange(v)}>
+            <Select
+              value={field.value}
+              onValueChange={(v) => {
+                if (!v) return;
+                field.onChange(v);
+                if (v === "pdp_tribe" && !form.getValues("pdp_subcategory_id") && tribes.length === 1) {
+                  form.setValue("pdp_subcategory_id", tribes[0].id);
+                }
+              }}
+            >
               <FormControl>
                 <SelectTrigger className="w-full">
                   <SelectValue>
@@ -190,6 +211,38 @@ function EventFormFields({
           </FormItem>
         )}
       />
+      {visibility === "pdp_tribe" && (
+        <FormField
+          control={form.control}
+          name="pdp_subcategory_id"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Which tribe?</FormLabel>
+              <Select value={field.value ?? ""} onValueChange={(v) => v && field.onChange(v)}>
+                <FormControl>
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(value: string | null) => tribes.find((t) => t.id === value)?.title ?? "Choose a tribe"}
+                    </SelectValue>
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {tribes.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-muted-foreground text-xs">
+                Only this tribe&apos;s Junior Managers and responsibles will see it. They get a notification and can RSVP
+                themselves; mark who came from the tribe&apos;s Sessions page.
+              </p>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
       <FormField
         control={form.control}
         name="remind_before_minutes"
@@ -241,10 +294,23 @@ function EventFormFields({
   );
 }
 
-export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?: string }) {
+export function AddEventDialog({
+  role,
+  defaultDate,
+  tribes,
+  defaultTribeId,
+  triggerLabel = "Add event",
+}: {
+  role: Role;
+  defaultDate?: string;
+  tribes: SchedulableTribe[];
+  // Opened from a tribe's Sessions page: start as a session for that tribe.
+  defaultTribeId?: string;
+  triggerLabel?: string;
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const visibilityOptions = role === "senior_manager" ? SM_EVENT_VISIBILITIES : EVENT_VISIBILITIES;
+  const visibilityOptions = visibilityOptionsFor(role, tribes);
   const initialDate = defaultDate ?? new Date().toISOString().slice(0, 10);
 
   const form = useForm<CalendarEventFormValues>({
@@ -256,7 +322,8 @@ export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?
       location_detail: "",
       event_date: initialDate,
       event_time: "",
-      visibility: role === "senior_manager" ? "only_me" : "all_departments",
+      visibility: defaultTribeId ? "pdp_tribe" : role === "senior_manager" ? "only_me" : "all_departments",
+      pdp_subcategory_id: defaultTribeId ?? "",
       remind_before_minutes: null,
       form_link: "",
       questions: [],
@@ -293,14 +360,14 @@ export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>Add event</DialogTrigger>
+      <DialogTrigger render={<Button />}>{triggerLabel}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add calendar event</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <EventFormFields form={form} visibilityOptions={visibilityOptions} />
+            <EventFormFields form={form} visibilityOptions={visibilityOptions} tribes={tribes} />
             <div className="space-y-2">
               <FormLabel>Custom RSVP questions (optional)</FormLabel>
               <p className="text-muted-foreground text-xs">
@@ -338,15 +405,17 @@ export function AddEventDialog({ role, defaultDate }: { role: Role; defaultDate?
 export function EditEventDialog({
   eventId,
   role,
+  tribes,
   defaultValues,
 }: {
   eventId: string;
   role: Role;
+  tribes: SchedulableTribe[];
   defaultValues: CalendarEventFormValues;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const visibilityOptions = role === "senior_manager" ? SM_EVENT_VISIBILITIES : EVENT_VISIBILITIES;
+  const visibilityOptions = visibilityOptionsFor(role, tribes);
 
   const form = useForm<CalendarEventFormValues>({
     resolver: zodResolver(calendarEventFormSchema),
@@ -379,7 +448,7 @@ export function EditEventDialog({
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <EventFormFields form={form} visibilityOptions={visibilityOptions} />
+            <EventFormFields form={form} visibilityOptions={visibilityOptions} tribes={tribes} />
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Saving..." : "Save changes"}

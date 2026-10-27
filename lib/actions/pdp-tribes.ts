@@ -17,6 +17,7 @@ import {
   pdpTaskFormSchema,
   pdpTaskSubmissionSchema,
   pdpTaskReviewSchema,
+  pdpSessionAttendanceSchema,
   type PdpCertificateFontFamily,
 } from "@/lib/validation/pdp-tribes";
 import { gradePdpQuiz, type PdpQuizQuestionForGrading } from "@/lib/pdp-tribes/grading";
@@ -1097,4 +1098,59 @@ export async function certifyPdpEnrollment(enrollmentId: string) {
   revalidatePath("/pdp-tribes/console");
   revalidatePath(`/pdp-tribes/${enrollment.subcategory_id}`);
   return updatedEnrollment;
+}
+
+// ---------- Tribe sessions ----------
+
+// Who came to a tribe session, marked by the tribe's responsibles (or PDP
+// managers). Only people enrolled in that tribe can be marked; saving the
+// same person again overwrites their earlier mark.
+export async function markPdpSessionAttendance(values: unknown) {
+  const actor = await requireUser();
+  const parsed = parseOrThrow(pdpSessionAttendanceSchema, values);
+
+  const supabase = await createClient();
+  const { data: event } = await supabase
+    .from("calendar_events")
+    .select("id, title, visibility, pdp_subcategory_id")
+    .eq("id", parsed.calendar_event_id)
+    .maybeSingle();
+  if (!event || event.visibility !== "pdp_tribe" || !event.pdp_subcategory_id) {
+    throw new Error("That isn't a PDP tribe session.");
+  }
+  await assertTribeWriteAccess(actor, event.pdp_subcategory_id);
+
+  const { data: enrollments } = await supabase
+    .from("pdp_enrollments")
+    .select("team_member_id")
+    .eq("subcategory_id", event.pdp_subcategory_id);
+  const enrolled = new Set((enrollments ?? []).map((e) => e.team_member_id));
+  if (parsed.entries.some((e) => !enrolled.has(e.team_member_id))) {
+    throw new Error("Only Junior Managers in this tribe can be marked.");
+  }
+
+  const now = new Date().toISOString();
+  const { error } = await supabase.from("pdp_session_attendance").upsert(
+    parsed.entries.map((e) => ({
+      calendar_event_id: event.id,
+      team_member_id: e.team_member_id,
+      status: e.status,
+      remarks: e.remarks || null,
+      marked_by: actor.id,
+      updated_at: now,
+    })),
+    { onConflict: "calendar_event_id,team_member_id" },
+  );
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actor,
+    module: "pdp_session_attendance",
+    recordId: event.id,
+    action: "update",
+    newValue: { session: event.title, attendance: parsed.entries },
+  });
+
+  revalidatePath("/pdp-tribes", "layout");
+  return { marked: parsed.entries.length };
 }

@@ -128,6 +128,12 @@ export default async function PdpCategoryConsolePage({
                         >
                           Progress
                         </Link>
+                        <Link
+                          href={`/pdp-tribes/console/${categoryId}/${s.id}/sessions`}
+                          className="text-primary text-sm hover:underline mr-2 self-center"
+                        >
+                          Sessions
+                        </Link>
                         {canManage && (
                           <EditSubcategoryDialog
                             subcategory={s}

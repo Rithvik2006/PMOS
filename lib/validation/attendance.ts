@@ -54,3 +54,22 @@ export const bulkAttendanceFormSchema = z.object({
 });
 
 export type BulkAttendanceFormValues = z.infer<typeof bulkAttendanceFormSchema>;
+
+// Correcting an event that was already recorded: rename/redate it, and
+// change any person's status or remark (e.g. Late → Present).
+export const editAttendanceEventSchema = z.object({
+  record_ids: z.array(z.string().uuid()).min(1),
+  event_date: z.string().min(1, "Date is required"),
+  event_name: z.string().trim().min(2, "Event name is required").max(200),
+  entries: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        status: z.enum(MEETING_ATTENDANCE_STATUSES),
+        remarks: z.string().trim().max(500).optional().or(z.literal("")),
+      }),
+    )
+    .min(1),
+});
+
+export type EditAttendanceEventValues = z.infer<typeof editAttendanceEventSchema>;

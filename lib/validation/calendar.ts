@@ -22,8 +22,13 @@ export const EVENT_VISIBILITIES = [
   "junior_managers",
   "all_departments",
   "everyone",
+  "pdp_tribe",
 ] as const;
 export type EventVisibility = (typeof EVENT_VISIBILITIES)[number];
+
+// The general-audience options; "pdp_tribe" is offered separately, only to
+// people who can schedule for at least one tribe.
+export const GENERAL_EVENT_VISIBILITIES = EVENT_VISIBILITIES.filter((v) => v !== "pdp_tribe");
 
 export const EVENT_VISIBILITY_LABELS: Record<EventVisibility, string> = {
   only_me: "Only me",
@@ -32,6 +37,7 @@ export const EVENT_VISIBILITY_LABELS: Record<EventVisibility, string> = {
   junior_managers: "My team (Junior Managers)",
   all_departments: "All departments",
   everyone: "Everyone",
+  pdp_tribe: "A PDP tribe (its members and responsibles)",
 };
 
 // Senior Managers can only share an event with themselves or their own
@@ -56,6 +62,8 @@ export const calendarEventFormSchema = z
     event_date: z.string().min(1, "Date is required"),
     event_time: z.string().optional().or(z.literal("")),
     visibility: z.enum(EVENT_VISIBILITIES),
+    // Which tribe (PDP subcategory) a "pdp_tribe" event is for.
+    pdp_subcategory_id: z.string().uuid().optional().or(z.literal("")),
     remind_before_minutes: z.number().nullable(),
     // Optional external form (e.g. a Google Form) attendees fill out —
     // linked from the RSVP page alongside the attending/not-attending marking.
@@ -76,6 +84,10 @@ export const calendarEventFormSchema = z
   .refine((v) => v.mode !== "whatsapp" || !!v.location_detail, {
     message: "WhatsApp link/group is required for a WhatsApp event",
     path: ["location_detail"],
+  })
+  .refine((v) => v.visibility !== "pdp_tribe" || !!v.pdp_subcategory_id, {
+    message: "Choose which tribe this session is for",
+    path: ["pdp_subcategory_id"],
   });
 
 export type CalendarEventFormValues = z.infer<typeof calendarEventFormSchema>;

@@ -3,7 +3,10 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
 import { BackLink } from "@/components/shared/back-link";
+import { Button } from "@/components/ui/button";
+import { ATTENDANCE_STATUS_BADGE_VARIANT, ATTENDANCE_STATUS_LABELS } from "@/lib/validation/attendance";
 import { FileLink } from "@/components/shared/file-link";
 import { getPdpResourceFileUrl } from "@/lib/storage";
 import { getPublicQuizOptions } from "@/lib/pdp-tribes/grading";
@@ -83,6 +86,39 @@ export default async function PdpSubcategoryDetailPage({
     supabase.from("pdp_task_submissions").select("*").eq("enrollment_id", enrollment.id),
   ]);
 
+  // Tribe sessions: RLS returns only this tribe's (they're enrolled), plus
+  // their own RSVP and the attendance marked for them.
+  const { data: sessions } = await supabase
+    .from("calendar_events")
+    .select("id, title, event_date, event_time, location_detail")
+    .eq("pdp_subcategory_id", subcategoryId)
+    .order("event_date", { ascending: true });
+  const sessionIds = (sessions ?? []).map((s) => s.id);
+  const [{ data: myRsvps }, { data: mySessionMarks }] = await Promise.all([
+    sessionIds.length > 0
+      ? supabase
+          .from("event_attendance")
+          .select("calendar_event_id, is_attending")
+          .in("calendar_event_id", sessionIds)
+          .eq("team_member_id", user.team_member_id)
+      : Promise.resolve({ data: [] as { calendar_event_id: string; is_attending: boolean }[] }),
+    sessionIds.length > 0
+      ? supabase
+          .from("pdp_session_attendance")
+          .select("calendar_event_id, status, remarks")
+          .in("calendar_event_id", sessionIds)
+          .eq("team_member_id", user.team_member_id)
+      : Promise.resolve({ data: [] as { calendar_event_id: string; status: string; remarks: string | null }[] }),
+  ]);
+  const myRsvpOf = new Map((myRsvps ?? []).map((r) => [r.calendar_event_id, r.is_attending]));
+  const myMarkOf = new Map((mySessionMarks ?? []).map((m) => [m.calendar_event_id, m]));
+  const todayStr = new Date().toISOString().slice(0, 10);
+  // A session counts as done once it's in the past or its attendance has
+  // been marked (so a session held today shows the mark the same day).
+  const sessionDone = (s: { id: string; event_date: string }) => s.event_date < todayStr || myMarkOf.has(s.id);
+  const upcomingSessions = (sessions ?? []).filter((s) => !sessionDone(s));
+  const pastSessions = (sessions ?? []).filter(sessionDone).reverse();
+
   const teamMemberId = user.team_member_id;
   const visibleCheckinQuestions = (checkinQuestions ?? []).filter((q) => isVisibleToMe(q, teamMemberId));
   const visibleQuizQuestions = (quizQuestions ?? []).filter((q) => isVisibleToMe(q, teamMemberId));
@@ -126,6 +162,72 @@ export default async function PdpSubcategoryDetailPage({
             <a href={enrollment.certificate_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
               Download your certificate (PDF)
             </a>
+          </CardContent>
+        </Card>
+      )}
+
+      {(sessions ?? []).length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Sessions</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {upcomingSessions.length > 0 && (
+              <ul className="space-y-2">
+                {upcomingSessions.map((s) => {
+                  const rsvp = myRsvpOf.get(s.id);
+                  return (
+                    <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
+                      <div>
+                        <p className="font-medium">{s.title}</p>
+                        <p className="text-muted-foreground text-xs">
+                          {s.event_date}
+                          {s.event_time ? ` at ${s.event_time.slice(0, 5)}` : ""}
+                          {s.location_detail ? ` · ${s.location_detail}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {rsvp !== undefined && (
+                          <Badge variant={rsvp ? "success" : "destructive"}>{rsvp ? "You're attending" : "Not attending"}</Badge>
+                        )}
+                        <Button
+                          size="sm"
+                          variant={rsvp === undefined ? "default" : "outline"}
+                          nativeButton={false}
+                          render={<Link href={`/calendar/${s.id}/rsvp`} prefetch={false} />}
+                        >
+                          {rsvp === undefined ? "RSVP" : "Change RSVP"}
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {pastSessions.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-muted-foreground text-xs font-medium">Past sessions</p>
+                <ul className="divide-y">
+                  {pastSessions.map((s) => {
+                    const mark = myMarkOf.get(s.id);
+                    const status = mark?.status as keyof typeof ATTENDANCE_STATUS_LABELS | undefined;
+                    return (
+                      <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                        <span>
+                          {s.title} <span className="text-muted-foreground">· {s.event_date}</span>
+                          {mark?.remarks && <span className="text-muted-foreground"> · {mark.remarks}</span>}
+                        </span>
+                        {status ? (
+                          <Badge variant={ATTENDANCE_STATUS_BADGE_VARIANT[status]}>{ATTENDANCE_STATUS_LABELS[status]}</Badge>
+                        ) : (
+                          <Badge variant="outline">Not marked yet</Badge>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

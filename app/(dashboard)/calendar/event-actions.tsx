@@ -8,16 +8,19 @@ import { deleteCalendarEvent, sendCalendarEventReminder } from "@/lib/actions/ca
 import { EditEventDialog } from "./event-dialogs";
 import type { CalendarEventFormValues } from "@/lib/validation/calendar";
 import type { Database } from "@/lib/types/database.types";
+import type { SchedulableTribe } from "@/lib/pdp-tribes/access";
 
 type Role = Database["public"]["Enums"]["user_role"];
 
 export function EventActions({
   eventId,
   role,
+  tribes,
   defaultValues,
 }: {
   eventId: string;
   role: Role;
+  tribes: SchedulableTribe[];
   defaultValues: CalendarEventFormValues;
 }) {
   const router = useRouter();
@@ -51,7 +54,7 @@ export function EventActions({
 
   return (
     <div className="flex gap-2 pt-1">
-      <EditEventDialog eventId={eventId} role={role} defaultValues={defaultValues} />
+      <EditEventDialog eventId={eventId} role={role} tribes={tribes} defaultValues={defaultValues} />
       <Button variant="outline" size="sm" onClick={handleRemind} disabled={isPending}>
         Send reminder now
       </Button>

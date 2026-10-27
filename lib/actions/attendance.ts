@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireRole } from "@/lib/auth/guards";
+import { requireOrgManager, requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
-import { attendanceFormSchema, bulkAttendanceFormSchema } from "@/lib/validation/attendance";
+import { attendanceFormSchema, bulkAttendanceFormSchema, editAttendanceEventSchema } from "@/lib/validation/attendance";
 import { parseOrThrow } from "@/lib/validation/parse";
 
 // Administrator/LCP/PM Manager (org-wide) and Vice President (own
@@ -85,4 +85,54 @@ export async function createBulkAttendance(values: unknown) {
 
   revalidatePath("/attendance");
   return { created: data.length };
+}
+
+// Org managers correcting an event that's already been recorded: every row
+// of the event gets the (possibly new) name and date, and each person's
+// status/remark is updated only where it actually changed.
+export async function updateAttendanceEvent(values: unknown) {
+  const actor = await requireOrgManager();
+  const parsed = parseOrThrow(editAttendanceEventSchema, values);
+
+  const supabase = await createClient();
+  const { data: before, error: readError } = await supabase.from("attendance").select("*").in("id", parsed.record_ids);
+  if (readError) throw new Error(readError.message);
+  if (!before || before.length !== new Set(parsed.record_ids).size) throw new Error("Some attendance records no longer exist.");
+  const beforeById = new Map(before.map((r) => [r.id, r]));
+  const entryById = new Map(parsed.entries.map((e) => [e.id, e]));
+  if ([...entryById.keys()].some((id) => !beforeById.has(id))) throw new Error("Unknown attendance record.");
+
+  let updated = 0;
+  for (const row of before) {
+    const entry = entryById.get(row.id);
+    const next = {
+      event_name: parsed.event_name,
+      event_date: parsed.event_date,
+      status: entry?.status ?? row.status,
+      remarks: entry ? entry.remarks || null : row.remarks,
+    };
+    if (
+      next.event_name === row.event_name &&
+      next.event_date === row.event_date &&
+      next.status === row.status &&
+      next.remarks === row.remarks
+    ) {
+      continue;
+    }
+    const { data, error } = await supabase.from("attendance").update(next).eq("id", row.id).select().single();
+    if (error) throw new Error(error.message);
+    updated += 1;
+    await logActivity({
+      actor,
+      module: "attendance",
+      recordId: row.id,
+      action: "update",
+      previousValue: row,
+      newValue: data,
+      teamLeaderId: row.user_id ?? undefined,
+    });
+  }
+
+  revalidatePath("/attendance");
+  return { updated };
 }

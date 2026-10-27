@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEETING_ATTENDANCE_STATUSES } from "@/lib/validation/engagement";
 
 export const pdpCategoryFormSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(150),
@@ -151,3 +152,18 @@ export const pdpCertificateTemplateFormSchema = z.object({
   is_default: z.boolean(),
 });
 export type PdpCertificateTemplateFormValues = z.infer<typeof pdpCertificateTemplateFormSchema>;
+
+// Attendance for a PDP tribe session (a calendar event for the tribe),
+// marked by its responsibles: one entry per enrolled Junior Manager.
+export const pdpSessionAttendanceSchema = z.object({
+  calendar_event_id: z.string().uuid(),
+  entries: z
+    .array(
+      z.object({
+        team_member_id: z.string().uuid(),
+        status: z.enum(MEETING_ATTENDANCE_STATUSES),
+        remarks: z.string().trim().max(500).optional().or(z.literal("")),
+      }),
+    )
+    .min(1, "Mark at least one person"),
+});

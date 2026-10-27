@@ -16,6 +16,7 @@ import {
 } from "@/lib/validation/calendar";
 import type { MonthGridDay } from "@/lib/calendar-grid";
 import type { Database } from "@/lib/types/database.types";
+import type { SchedulableTribe } from "@/lib/pdp-tribes/access";
 
 type Role = Database["public"]["Enums"]["user_role"];
 
@@ -28,6 +29,8 @@ export type CalendarEventLite = {
   event_date: string;
   event_time: string | null;
   visibility: EventVisibility;
+  pdpSubcategoryId: string | null;
+  tribeTitle: string | null;
   creatorName: string | null;
   formLink: string | null;
   remindBeforeMinutes: number | null;
@@ -53,11 +56,13 @@ export function MonthCalendar({
   eventsByDate,
   todayStr,
   role,
+  tribes,
 }: {
   weeks: MonthGridDay[][];
   eventsByDate: Record<string, CalendarEventLite[]>;
   todayStr: string;
   role: Role;
+  tribes: SchedulableTribe[];
 }) {
   const flatDates = weeks.flat().map((d) => d.date);
   const [selected, setSelected] = useState(flatDates.includes(todayStr) ? todayStr : flatDates[0]);
@@ -121,7 +126,7 @@ export function MonthCalendar({
             day: "numeric",
           })}
         </h2>
-        {role !== "junior_manager" && <AddEventDialog role={role} defaultDate={selected} />}
+        {role !== "junior_manager" && <AddEventDialog role={role} defaultDate={selected} tribes={tribes} />}
       </div>
 
       {selectedEvents.length === 0 ? (
@@ -141,7 +146,9 @@ export function MonthCalendar({
                   </div>
                   <div className="flex items-center gap-1">
                     <Badge variant={MODE_BADGE_VARIANT[event.mode]}>{EVENT_MODE_LABELS[event.mode]}</Badge>
-                    <Badge variant="outline">{EVENT_VISIBILITY_LABELS[event.visibility]}</Badge>
+                    <Badge variant="outline">
+                      {event.visibility === "pdp_tribe" ? `PDP tribe · ${event.tribeTitle ?? "—"}` : EVENT_VISIBILITY_LABELS[event.visibility]}
+                    </Badge>
                   </div>
                 </div>
                 {event.description && <p className="text-sm">{event.description}</p>}
@@ -173,12 +180,13 @@ export function MonthCalendar({
                     nativeButton={false}
                     render={<Link href={`/calendar/${event.id}/rsvp`} prefetch={false} />}
                   >
-                    RSVP
+                    {event.visibility === "pdp_tribe" && role === "junior_manager" ? "RSVP for this session" : "RSVP"}
                   </Button>
                   {event.canManage && (
                     <EventActions
                       eventId={event.id}
                       role={role}
+                      tribes={tribes}
                       defaultValues={{
                         title: event.title,
                         description: event.description ?? "",
@@ -187,6 +195,7 @@ export function MonthCalendar({
                         event_date: event.event_date,
                         event_time: event.event_time ?? "",
                         visibility: event.visibility,
+                        pdp_subcategory_id: event.pdpSubcategoryId ?? "",
                         remind_before_minutes: event.remindBeforeMinutes,
                         form_link: event.formLink ?? "",
                       }}
