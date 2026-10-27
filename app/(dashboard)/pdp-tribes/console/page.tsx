@@ -115,7 +115,7 @@ export default async function PdpTribesConsolePage() {
                         {c.title}
                       </Link>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       {c.tribe_leaders.length > 0
                         ? c.tribe_leaders.map((l) => l.user?.full_name).filter(Boolean).join(", ")
                         : "—"}
@@ -127,6 +127,13 @@ export default async function PdpTribesConsolePage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
+                        <Link
+                          href={`/pdp-tribes/console/${c.id}/sessions`}
+                          prefetch={false}
+                          className="text-primary mr-2 self-center text-sm hover:underline"
+                        >
+                          Sessions
+                        </Link>
                         {canManage && <EditCategoryDialog category={c} seniorManagers={seniorManagers ?? []} />}
                         {canManage && <DeleteCategoryButton id={c.id} title={c.title} />}
                       </div>

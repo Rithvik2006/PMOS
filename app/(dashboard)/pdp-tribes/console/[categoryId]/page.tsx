@@ -13,7 +13,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { BackLink } from "@/components/shared/back-link";
-import { Button } from "@/components/ui/button";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSchedulableTribes } from "@/lib/pdp-tribes/access";
 import { CreateSubcategoryDialog, EditSubcategoryDialog, DeleteSubcategoryButton } from "./subcategory-dialogs";
@@ -89,14 +88,9 @@ export default async function PdpCategoryConsolePage({
               : "Unassigned"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" nativeButton={false} render={<Link href={`/pdp-tribes/console/${categoryId}/sessions`} prefetch={false} />}>
-            Sessions
-          </Button>
-          {canManage && (
-            <CreateSubcategoryDialog categoryId={categoryId} seniorManagers={seniorManagers ?? []} templates={templates ?? []} />
-          )}
-        </div>
+        {canManage && (
+          <CreateSubcategoryDialog categoryId={categoryId} seniorManagers={seniorManagers ?? []} templates={templates ?? []} />
+        )}
       </div>
 
       <Card>
