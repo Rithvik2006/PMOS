@@ -13,6 +13,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { BackLink } from "@/components/shared/back-link";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getSchedulableTribes } from "@/lib/pdp-tribes/access";
 import { CreateSubcategoryDialog, EditSubcategoryDialog, DeleteSubcategoryButton } from "./subcategory-dialogs";
 
 const PDP_TRIBE_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president"];
@@ -37,18 +39,26 @@ export default async function PdpCategoryConsolePage({
     .eq("id", categoryId)
     .single();
   if (!category) notFound();
-  if (!canManage) {
-    const isLeader = category.tribe_leaders.some((l) => l.user?.id === user.id);
-    if (!isLeader) redirect("/pdp-tribes/console");
-  }
+  // A category's responsible sees all of its tribes; someone responsible
+  // for only some tribes in it sees just those.
+  const isCategoryLeader = category.tribe_leaders.some((l) => l.user?.id === user.id);
+  const myTribeIds =
+    canManage || isCategoryLeader ? null : new Set((await getSchedulableTribes(createAdminClient(), user)).map((t) => t.id));
 
   const [{ data: subcategories }, { data: seniorManagers }, { data: templates }, { data: enrollmentCounts }] =
     await Promise.all([
-      supabase
-        .from("pdp_subcategories")
-        .select("*, tribe_leaders:pdp_subcategory_tribe_leaders(user:users(id, full_name))")
-        .eq("category_id", categoryId)
-        .order("display_order"),
+      myTribeIds
+        ? supabase
+            .from("pdp_subcategories")
+            .select("*, tribe_leaders:pdp_subcategory_tribe_leaders(user:users(id, full_name))")
+            .eq("category_id", categoryId)
+            .in("id", [...myTribeIds].length > 0 ? [...myTribeIds] : ["00000000-0000-0000-0000-000000000000"])
+            .order("display_order")
+        : supabase
+            .from("pdp_subcategories")
+            .select("*, tribe_leaders:pdp_subcategory_tribe_leaders(user:users(id, full_name))")
+            .eq("category_id", categoryId)
+            .order("display_order"),
       canManage
         ? supabase.from("users").select("id, full_name").eq("role", "senior_manager").eq("is_active", true).order("full_name")
         : Promise.resolve({ data: [] }),
@@ -57,6 +67,8 @@ export default async function PdpCategoryConsolePage({
         : Promise.resolve({ data: [] }),
       supabase.from("pdp_enrollments").select("subcategory_id").neq("status", "withdrawn"),
     ]);
+
+  if (myTribeIds && (subcategories ?? []).length === 0) redirect("/pdp-tribes/console");
 
   const enrolledCountBySubcategory = new Map<string, number>();
   for (const e of enrollmentCounts ?? []) {

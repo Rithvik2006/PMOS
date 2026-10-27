@@ -14,6 +14,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { isOrgManager } from "@/lib/auth/guards";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getSchedulableTribes } from "@/lib/pdp-tribes/access";
 import { CreateCategoryDialog, EditCategoryDialog, DeleteCategoryButton } from "./category-dialogs";
 import { SlotClaimingToggle } from "./slot-claiming-toggle";
 
@@ -37,11 +39,19 @@ export default async function PdpTribesConsolePage() {
   if (orgManager) {
     ({ data: categories } = await categoriesQuery);
   } else {
-    const { data: ledCategories } = await supabase
-      .from("pdp_category_tribe_leaders")
-      .select("category_id")
-      .eq("user_id", user.id);
-    const ledCategoryIds = (ledCategories ?? []).map((l) => l.category_id);
+    // Categories they lead, plus the categories of any single tribe
+    // (subcategory) they're the responsible for.
+    const [{ data: ledCategories }, myTribes] = await Promise.all([
+      supabase.from("pdp_category_tribe_leaders").select("category_id").eq("user_id", user.id),
+      getSchedulableTribes(createAdminClient(), user),
+    ]);
+    const { data: tribeCategories } =
+      myTribes.length > 0
+        ? await supabase.from("pdp_subcategories").select("category_id").in("id", myTribes.map((t) => t.id))
+        : { data: [] as { category_id: string }[] };
+    const ledCategoryIds = [
+      ...new Set([...(ledCategories ?? []).map((l) => l.category_id), ...(tribeCategories ?? []).map((s) => s.category_id)]),
+    ];
     ({ data: categories } = ledCategoryIds.length > 0 ? await categoriesQuery.in("id", ledCategoryIds) : { data: [] });
   }
 
