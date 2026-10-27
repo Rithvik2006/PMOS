@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SessionAttendance, sessionRoster, todayStr, type SessionRow } from "./session-attendance";
 
 type Category = { id: string; title: string };
 type Subcategory = { id: string; categoryId: string; title: string; slots: number; published: boolean };
@@ -27,6 +28,7 @@ export type SlotsData = {
   subcategories: Subcategory[];
   enrollments: Enrollment[];
   members: Member[];
+  sessions: SessionRow[];
 };
 
 const selectClass =
@@ -109,10 +111,51 @@ export function SlotsOverview({ data }: { data: SlotsData }) {
       (a, b) => a.department.localeCompare(b.department) || a.teamLeader.localeCompare(b.teamLeader),
     );
 
-    return { takenBySub, notPicked, departments, leaders, teams, totalSlots, totalTaken };
+    // Sessions held so far, and attendance across them (Present + Late out of
+    // everyone marked, counting only people the session was for).
+    const categoryOfSub = new Map(data.subcategories.map((s) => [s.id, s.categoryId]));
+    const active = data.enrollments.filter((e) => !e.inactive);
+    const today = todayStr();
+    const held = data.sessions.filter((s) => s.date <= today);
+    let attended = 0;
+    let marked = 0;
+    for (const s of held) {
+      const ids = new Set(sessionRoster(s, active, categoryOfSub).map((r) => r.memberId));
+      for (const m of s.marks) {
+        if (!ids.has(m.memberId)) continue;
+        marked += 1;
+        if (m.status === "present" || m.status === "late") attended += 1;
+      }
+    }
+
+    return {
+      takenBySub,
+      notPicked,
+      departments,
+      leaders,
+      teams,
+      totalSlots,
+      totalTaken,
+      categoryOfSub,
+      active,
+      sessionsHeld: held.length,
+      attendancePct: marked > 0 ? Math.round((attended / marked) * 100) : null,
+    };
   }, [data]);
 
-  const { takenBySub, notPicked, departments, leaders, teams, totalSlots, totalTaken } = computed;
+  const {
+    takenBySub,
+    notPicked,
+    departments,
+    leaders,
+    teams,
+    totalSlots,
+    totalTaken,
+    categoryOfSub,
+    active,
+    sessionsHeld,
+    attendancePct,
+  } = computed;
   const q = query.trim().toLowerCase();
   const matches = (name: string, dept: string, tl: string) =>
     (department === "all" || dept === department) &&
@@ -132,11 +175,21 @@ export function SlotsOverview({ data }: { data: SlotsData }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="Slots taken" value={`${totalTaken} / ${totalSlots}`} hint={`${totalSlots - totalTaken} left across ${data.subcategories.length} subcategories`} />
         <Stat label="Subcategories full" value={`${fullCount} / ${data.subcategories.length}`} />
         <Stat label="Junior Managers picked" value={`${data.members.length - notPicked.length} / ${data.members.length}`} />
         <Stat label="Yet to pick" value={notPicked.length} hint="Active Junior Managers with no subcategory" />
+        <Stat
+          label="Sessions held"
+          value={sessionsHeld}
+          hint={`${data.sessions.length - sessionsHeld} upcoming`}
+        />
+        <Stat
+          label="Session attendance"
+          value={attendancePct === null ? "—" : `${attendancePct}%`}
+          hint="Present + Late, of everyone marked"
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -184,7 +237,19 @@ export function SlotsOverview({ data }: { data: SlotsData }) {
           <TabsTrigger value="teams">By team</TabsTrigger>
           <TabsTrigger value="departments">Department matrix</TabsTrigger>
           <TabsTrigger value="notpicked">Yet to pick ({notPicked.length})</TabsTrigger>
+          <TabsTrigger value="sessions">Sessions &amp; attendance ({data.sessions.length})</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="sessions">
+          <SessionAttendance
+            sessions={data.sessions}
+            enrolled={active}
+            categoryTitle={new Map(data.categories.map((c) => [c.id, c.title]))}
+            subcategoryTitle={new Map(data.subcategories.map((s) => [s.id, s.title]))}
+            categoryOfSub={categoryOfSub}
+            matches={matches}
+          />
+        </TabsContent>
 
         <TabsContent value="subcategories" className="space-y-4">
           {data.categories.map((c) => {

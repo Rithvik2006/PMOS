@@ -27,8 +27,14 @@ export default async function PdpSlotsOverviewPage() {
   if (!PDP_TRIBE_MANAGER_ROLES.includes(user.role)) redirect("/pdp-tribes/console");
 
   const supabase = await createClient();
-  const [{ data: categories }, { data: subcategories }, { data: enrollments }, { data: members }, { data: settings }] =
-    await Promise.all([
+  const [
+    { data: categories },
+    { data: subcategories },
+    { data: enrollments },
+    { data: members },
+    { data: settings },
+    { data: sessions },
+  ] = await Promise.all([
       supabase.from("pdp_categories").select("id, title, display_order").order("display_order"),
       supabase
         .from("pdp_subcategories")
@@ -47,7 +53,26 @@ export default async function PdpSlotsOverviewPage() {
         .eq("is_active", true)
         .order("full_name"),
       supabase.from("pdp_settings").select("slot_claiming_enabled").eq("id", 1).single(),
+      // Every PDP session (whole-category or one subcategory).
+      supabase
+        .from("calendar_events")
+        .select("id, title, event_date, event_time, pdp_category_id, pdp_subcategory_id")
+        .eq("visibility", "pdp_tribe")
+        .order("event_date", { ascending: false }),
     ]);
+  const sessionIds = (sessions ?? []).map((s) => s.id);
+  const [{ data: rsvps }, { data: marks }] = await Promise.all([
+    sessionIds.length > 0
+      ? supabase
+          .from("event_attendance")
+          .select("calendar_event_id, team_member_id, is_attending")
+          .in("calendar_event_id", sessionIds)
+          .not("team_member_id", "is", null)
+      : Promise.resolve({ data: [] as { calendar_event_id: string; team_member_id: string | null; is_attending: boolean }[] }),
+    sessionIds.length > 0
+      ? supabase.from("pdp_session_attendance").select("calendar_event_id, team_member_id, status").in("calendar_event_id", sessionIds)
+      : Promise.resolve({ data: [] as { calendar_event_id: string; team_member_id: string; status: string }[] }),
+  ]);
 
   const memberRows = (members ?? []) as unknown as MemberRow[];
   const toMember = (m: MemberRow) => ({
@@ -85,6 +110,18 @@ export default async function PdpSlotsOverviewPage() {
       };
     }),
     members: memberRows.map(toMember),
+    sessions: (sessions ?? []).map((s) => ({
+      id: s.id,
+      title: s.title,
+      date: s.event_date,
+      time: s.event_time,
+      categoryId: s.pdp_category_id,
+      subcategoryId: s.pdp_subcategory_id,
+      rsvps: (rsvps ?? [])
+        .filter((r) => r.calendar_event_id === s.id && r.team_member_id)
+        .map((r) => ({ memberId: r.team_member_id!, attending: r.is_attending })),
+      marks: (marks ?? []).filter((m) => m.calendar_event_id === s.id).map((m) => ({ memberId: m.team_member_id, status: m.status })),
+    })),
   };
 
   return (
@@ -94,7 +131,8 @@ export default async function PdpSlotsOverviewPage() {
           <BackLink href="/pdp-tribes/console" label="Back to PDP Tribes" />
           <h1 className="text-2xl font-semibold tracking-tight">PDP Slots Overview</h1>
           <p className="text-muted-foreground">
-            Who took which subcategory, how picks split by department, slots left, and who hasn&apos;t picked yet.
+            Who took which subcategory, how picks split by department, slots left, who hasn&apos;t picked yet, and
+            session attendance.
           </p>
         </div>
         <Badge variant={settings?.slot_claiming_enabled ? "success" : "outline"}>
