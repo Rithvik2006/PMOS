@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
 import { createNotification } from "@/lib/notifications";
 import { calendarEventFormSchema, SM_EVENT_VISIBILITIES, type CalendarEventFormValues } from "@/lib/validation/calendar";
-import { getEffectiveTribeLeaderIds, getSchedulableTribes } from "@/lib/pdp-tribes/access";
+import { getEffectiveTribeLeaderIds, getSessionTargets } from "@/lib/pdp-tribes/access";
 import type { CurrentUser } from "@/lib/auth/session";
 import { parseOrThrow } from "@/lib/validation/parse";
 
@@ -19,15 +19,16 @@ const EVENT_CREATOR_ROLES: readonly string[] = [
   "senior_manager",
 ];
 
-// A PDP tribe session can only be scheduled by a PDP manager or one of that
-// tribe's responsibles (RLS enforces the same); other visibilities keep the
-// old rule that Senior Managers only share with themselves or their team.
+// A PDP session can only be scheduled by a PDP manager or a responsible of
+// that category/subcategory (RLS enforces the same); other visibilities keep
+// the old rule that Senior Managers only share with themselves or their team.
 async function assertVisibilityAllowed(actor: CurrentUser, parsed: CalendarEventFormValues) {
   if (parsed.visibility === "pdp_tribe") {
-    const tribes = await getSchedulableTribes(createAdminClient(), actor);
-    if (!tribes.some((t) => t.id === parsed.pdp_subcategory_id)) {
-      throw new Error("You can only schedule sessions for tribes you're responsible for.");
-    }
+    const targets = await getSessionTargets(createAdminClient(), actor);
+    const ok = parsed.pdp_category_id
+      ? targets.some((t) => t.kind === "category" && t.id === parsed.pdp_category_id)
+      : targets.some((t) => t.kind === "subcategory" && t.id === parsed.pdp_subcategory_id);
+    if (!ok) throw new Error("You can only schedule sessions for tribes you're responsible for.");
     return;
   }
   if (actor.role === "senior_manager" && !SM_EVENT_VISIBILITIES.includes(parsed.visibility)) {
@@ -35,21 +36,40 @@ async function assertVisibilityAllowed(actor: CurrentUser, parsed: CalendarEvent
   }
 }
 
-// Everyone in a tribe: its enrolled Junior Managers (those with a login) and
-// its responsibles.
-async function tribeAudienceUserIds(subcategoryId: string): Promise<string[]> {
+// Everyone a PDP session is for: the enrolled Junior Managers (those with a
+// login) and the responsibles — of one subcategory, or of a whole category
+// (its own responsibles and every subcategory's).
+async function tribeAudienceUserIds(target: { categoryId?: string | null; subcategoryId?: string | null }): Promise<string[]> {
   const admin = createAdminClient();
-  const [{ data: enrollments }, { data: sub }] = await Promise.all([
-    admin.from("pdp_enrollments").select("team_member_id").eq("subcategory_id", subcategoryId).neq("status", "withdrawn"),
-    admin.from("pdp_subcategories").select("category_id").eq("id", subcategoryId).maybeSingle(),
-  ]);
+  let subIds: string[];
+  let leaderIds: string[];
+  if (target.subcategoryId) {
+    const { data: sub } = await admin.from("pdp_subcategories").select("category_id").eq("id", target.subcategoryId).maybeSingle();
+    subIds = [target.subcategoryId];
+    leaderIds = await getEffectiveTribeLeaderIds(admin, target.subcategoryId, sub?.category_id);
+  } else if (target.categoryId) {
+    const [{ data: subs }, { data: catLeaders }] = await Promise.all([
+      admin.from("pdp_subcategories").select("id").eq("category_id", target.categoryId),
+      admin.from("pdp_category_tribe_leaders").select("user_id").eq("category_id", target.categoryId),
+    ]);
+    subIds = (subs ?? []).map((s) => s.id);
+    const { data: subLeaders } =
+      subIds.length > 0
+        ? await admin.from("pdp_subcategory_tribe_leaders").select("user_id").in("subcategory_id", subIds)
+        : { data: [] as { user_id: string }[] };
+    leaderIds = [...(catLeaders ?? []), ...(subLeaders ?? [])].map((l) => l.user_id);
+  } else {
+    return [];
+  }
+  const { data: enrollments } =
+    subIds.length > 0
+      ? await admin.from("pdp_enrollments").select("team_member_id").in("subcategory_id", subIds).neq("status", "withdrawn")
+      : { data: [] as { team_member_id: string }[] };
   const memberIds = (enrollments ?? []).map((e) => e.team_member_id);
-  const [{ data: jmUsers }, leaderIds] = await Promise.all([
+  const { data: jmUsers } =
     memberIds.length > 0
-      ? admin.from("users").select("id").in("team_member_id", memberIds).eq("is_active", true)
-      : Promise.resolve({ data: [] as { id: string }[] }),
-    getEffectiveTribeLeaderIds(admin, subcategoryId, sub?.category_id),
-  ]);
+      ? await admin.from("users").select("id").in("team_member_id", memberIds).eq("is_active", true)
+      : { data: [] as { id: string }[] };
   return [...new Set([...(jmUsers ?? []).map((u) => u.id), ...leaderIds])];
 }
 
@@ -72,6 +92,7 @@ export async function createCalendarEvent(values: unknown) {
       event_date: parsed.event_date,
       event_time: parsed.event_time || null,
       visibility: parsed.visibility,
+      pdp_category_id: parsed.visibility === "pdp_tribe" ? parsed.pdp_category_id || null : null,
       pdp_subcategory_id: parsed.visibility === "pdp_tribe" ? parsed.pdp_subcategory_id || null : null,
       remind_before_minutes: parsed.remind_before_minutes,
       form_link: parsed.form_link || null,
@@ -82,13 +103,15 @@ export async function createCalendarEvent(values: unknown) {
   if (error) throw new Error(error.message);
 
   // Let the tribe know there's a new session to RSVP to.
-  if (data.pdp_subcategory_id) {
-    const recipients = (await tribeAudienceUserIds(data.pdp_subcategory_id)).filter((id) => id !== actor.id);
+  if (data.visibility === "pdp_tribe") {
+    const recipients = (
+      await tribeAudienceUserIds({ categoryId: data.pdp_category_id, subcategoryId: data.pdp_subcategory_id })
+    ).filter((id) => id !== actor.id);
     await Promise.all(
       recipients.map((id) =>
         createNotification({
           recipientUserId: id,
-          title: `New PDP tribe session: ${data.title}`,
+          title: `New PDP session: ${data.title}`,
           body: `${data.event_date}${data.event_time ? ` at ${data.event_time}` : ""} — RSVP in the calendar`,
           linkUrl: `/calendar/${data.id}/rsvp`,
         }),
@@ -138,6 +161,7 @@ export async function updateCalendarEvent(id: string, values: unknown) {
       event_date: parsed.event_date,
       event_time: parsed.event_time || null,
       visibility: parsed.visibility,
+      pdp_category_id: parsed.visibility === "pdp_tribe" ? parsed.pdp_category_id || null : null,
       pdp_subcategory_id: parsed.visibility === "pdp_tribe" ? parsed.pdp_subcategory_id || null : null,
       remind_before_minutes: parsed.remind_before_minutes,
       form_link: parsed.form_link || null,
@@ -195,8 +219,10 @@ export async function sendCalendarEventReminder(id: string) {
   const admin = createAdminClient();
   let recipientsQuery = admin.from("users").select("id").eq("is_active", true).neq("id", actor.id);
 
-  if (event.visibility === "pdp_tribe" && event.pdp_subcategory_id) {
-    const ids = (await tribeAudienceUserIds(event.pdp_subcategory_id)).filter((uid) => uid !== actor.id);
+  if (event.visibility === "pdp_tribe") {
+    const ids = (
+      await tribeAudienceUserIds({ categoryId: event.pdp_category_id, subcategoryId: event.pdp_subcategory_id })
+    ).filter((uid) => uid !== actor.id);
     recipientsQuery = recipientsQuery.in("id", ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"]);
   } else if (event.visibility === "only_me") {
     recipientsQuery = recipientsQuery.eq("id", event.created_by ?? actor.id);

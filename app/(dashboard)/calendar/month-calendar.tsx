@@ -16,7 +16,7 @@ import {
 } from "@/lib/validation/calendar";
 import type { MonthGridDay } from "@/lib/calendar-grid";
 import type { Database } from "@/lib/types/database.types";
-import type { SchedulableTribe } from "@/lib/pdp-tribes/access";
+import type { SessionTarget } from "@/lib/pdp-tribes/access";
 
 type Role = Database["public"]["Enums"]["user_role"];
 
@@ -29,6 +29,7 @@ export type CalendarEventLite = {
   event_date: string;
   event_time: string | null;
   visibility: EventVisibility;
+  pdpCategoryId: string | null;
   pdpSubcategoryId: string | null;
   tribeTitle: string | null;
   creatorName: string | null;
@@ -62,7 +63,7 @@ export function MonthCalendar({
   eventsByDate: Record<string, CalendarEventLite[]>;
   todayStr: string;
   role: Role;
-  tribes: SchedulableTribe[];
+  tribes: SessionTarget[];
 }) {
   const flatDates = weeks.flat().map((d) => d.date);
   const [selected, setSelected] = useState(flatDates.includes(todayStr) ? todayStr : flatDates[0]);
@@ -195,6 +196,7 @@ export function MonthCalendar({
                         event_date: event.event_date,
                         event_time: event.event_time ?? "",
                         visibility: event.visibility,
+                        pdp_category_id: event.pdpCategoryId ?? "",
                         pdp_subcategory_id: event.pdpSubcategoryId ?? "",
                         remind_before_minutes: event.remindBeforeMinutes,
                         form_link: event.formLink ?? "",

@@ -96,9 +96,17 @@ export default async function EventRsvpPage({
   const jmOwnResponse = jmCanRsvp
     ? (responses ?? []).find((r) => r.team_member_id === user.team_member_id) ?? null
     : null;
-  const { data: tribe } = isTribeSession && event.pdp_subcategory_id
-    ? await admin.from("pdp_subcategories").select("title").eq("id", event.pdp_subcategory_id).maybeSingle()
-    : { data: null };
+  const { data: tribe } =
+    isTribeSession && event.pdp_subcategory_id
+      ? await admin.from("pdp_subcategories").select("title").eq("id", event.pdp_subcategory_id).maybeSingle()
+      : isTribeSession && event.pdp_category_id
+        ? await admin
+            .from("pdp_categories")
+            .select("title")
+            .eq("id", event.pdp_category_id)
+            .maybeSingle()
+            .then((r) => ({ data: r.data ? { title: `${r.data.title} (whole category)` } : null }))
+        : { data: null };
 
   const responseRows = (responses ?? [])
     .map((r) => ({

@@ -22,7 +22,7 @@ import {
 } from "@/lib/validation/pdp-tribes";
 import { gradePdpQuiz, type PdpQuizQuestionForGrading } from "@/lib/pdp-tribes/grading";
 import { generateCertificatePdf } from "@/lib/pdp-tribes/certificate";
-import { getEffectiveTribeLeaderIds } from "@/lib/pdp-tribes/access";
+import { getEffectiveTribeLeaderIds, isPdpCategoryResponsible } from "@/lib/pdp-tribes/access";
 import { r2PutObject, r2PublicUrl, R2_PUBLIC_BUCKET } from "@/lib/r2-client";
 import type { CurrentUser } from "@/lib/auth/session";
 import type { Json } from "@/lib/types/database.types";
@@ -1102,9 +1102,10 @@ export async function certifyPdpEnrollment(enrollmentId: string) {
 
 // ---------- Tribe sessions ----------
 
-// Who came to a tribe session, marked by the tribe's responsibles (or PDP
-// managers). Only people enrolled in that tribe can be marked; saving the
-// same person again overwrites their earlier mark.
+// Who came to a PDP session, marked by its responsibles (or PDP managers):
+// a subcategory session by that subcategory's responsibles, a whole-category
+// session by any responsible in the category. Only people enrolled in it can
+// be marked; saving the same person again overwrites their earlier mark.
 export async function markPdpSessionAttendance(values: unknown) {
   const actor = await requireUser();
   const parsed = parseOrThrow(pdpSessionAttendanceSchema, values);
@@ -1112,21 +1113,31 @@ export async function markPdpSessionAttendance(values: unknown) {
   const supabase = await createClient();
   const { data: event } = await supabase
     .from("calendar_events")
-    .select("id, title, visibility, pdp_subcategory_id")
+    .select("id, title, visibility, pdp_category_id, pdp_subcategory_id")
     .eq("id", parsed.calendar_event_id)
     .maybeSingle();
-  if (!event || event.visibility !== "pdp_tribe" || !event.pdp_subcategory_id) {
-    throw new Error("That isn't a PDP tribe session.");
-  }
-  await assertTribeWriteAccess(actor, event.pdp_subcategory_id);
+  if (!event || event.visibility !== "pdp_tribe") throw new Error("That isn't a PDP session.");
 
-  const { data: enrollments } = await supabase
+  let subIds: string[];
+  if (event.pdp_subcategory_id) {
+    await assertTribeWriteAccess(actor, event.pdp_subcategory_id);
+    subIds = [event.pdp_subcategory_id];
+  } else {
+    const admin = createAdminClient();
+    if (!isBroadOrgManager(actor) && !(await isPdpCategoryResponsible(admin, actor.id, event.pdp_category_id!))) {
+      throw new UnauthorizedError();
+    }
+    const { data: subs } = await admin.from("pdp_subcategories").select("id").eq("category_id", event.pdp_category_id!);
+    subIds = (subs ?? []).map((s) => s.id);
+  }
+
+  const { data: enrollments } = await createAdminClient()
     .from("pdp_enrollments")
     .select("team_member_id")
-    .eq("subcategory_id", event.pdp_subcategory_id);
+    .in("subcategory_id", subIds.length > 0 ? subIds : ["00000000-0000-0000-0000-000000000000"]);
   const enrolled = new Set((enrollments ?? []).map((e) => e.team_member_id));
   if (parsed.entries.some((e) => !enrolled.has(e.team_member_id))) {
-    throw new Error("Only Junior Managers in this tribe can be marked.");
+    throw new Error("Only Junior Managers enrolled for this session can be marked.");
   }
 
   const now = new Date().toISOString();

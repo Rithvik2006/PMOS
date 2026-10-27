@@ -47,17 +47,26 @@ import {
 } from "@/lib/validation/calendar";
 import { createCalendarEvent, updateCalendarEvent } from "@/lib/actions/calendar";
 import type { Database } from "@/lib/types/database.types";
-import type { SchedulableTribe } from "@/lib/pdp-tribes/access";
+import type { SessionTarget } from "@/lib/pdp-tribes/access";
 
 type Role = Database["public"]["Enums"]["user_role"];
 
 // Shared by AddEventDialog and EditEventDialog — everything except the
 // custom-questions list, which only makes sense at creation time (editing
 // existing questions isn't supported yet).
+const targetKey = (categoryId?: string, subcategoryId?: string) =>
+  subcategoryId ? `subcategory:${subcategoryId}` : categoryId ? `category:${categoryId}` : "";
+
+// A session targets exactly one of a category or a subcategory.
+function setTarget(form: UseFormReturn<CalendarEventFormValues>, t: SessionTarget) {
+  form.setValue("pdp_category_id", t.kind === "category" ? t.id : "");
+  form.setValue("pdp_subcategory_id", t.kind === "subcategory" ? t.id : "", { shouldValidate: true });
+}
+
 // Senior Managers share with themselves or their team; everyone else gets
 // the general audiences. Anyone who can schedule for a PDP tribe also gets
 // "A PDP tribe".
-function visibilityOptionsFor(role: Role, tribes: SchedulableTribe[]): EventVisibility[] {
+function visibilityOptionsFor(role: Role, tribes: SessionTarget[]): EventVisibility[] {
   const base: EventVisibility[] = role === "senior_manager" ? SM_EVENT_VISIBILITIES : GENERAL_EVENT_VISIBILITIES;
   return tribes.length > 0 ? [...base, "pdp_tribe"] : base;
 }
@@ -69,7 +78,7 @@ function EventFormFields({
 }: {
   form: UseFormReturn<CalendarEventFormValues>;
   visibilityOptions: readonly EventVisibility[];
-  tribes: SchedulableTribe[];
+  tribes: SessionTarget[];
 }) {
   const mode = form.watch("mode");
   const visibility = form.watch("visibility");
@@ -187,8 +196,8 @@ function EventFormFields({
               onValueChange={(v) => {
                 if (!v) return;
                 field.onChange(v);
-                if (v === "pdp_tribe" && !form.getValues("pdp_subcategory_id") && tribes.length === 1) {
-                  form.setValue("pdp_subcategory_id", tribes[0].id);
+                if (v === "pdp_tribe" && !form.getValues("pdp_subcategory_id") && !form.getValues("pdp_category_id") && tribes.length === 1) {
+                  setTarget(form, tribes[0]);
                 }
               }}
             >
@@ -215,32 +224,44 @@ function EventFormFields({
         <FormField
           control={form.control}
           name="pdp_subcategory_id"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Which tribe?</FormLabel>
-              <Select value={field.value ?? ""} onValueChange={(v) => v && field.onChange(v)}>
-                <FormControl>
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {(value: string | null) => tribes.find((t) => t.id === value)?.title ?? "Choose a tribe"}
-                    </SelectValue>
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {tribes.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-muted-foreground text-xs">
-                Only this tribe&apos;s Junior Managers and responsibles will see it. They get a notification and can RSVP
-                themselves; mark who came from the tribe&apos;s Sessions page.
-              </p>
-              <FormMessage />
-            </FormItem>
-          )}
+          render={() => {
+            const current = targetKey(form.watch("pdp_category_id"), form.watch("pdp_subcategory_id"));
+            return (
+              <FormItem>
+                <FormLabel>For which tribe?</FormLabel>
+                <Select
+                  value={current}
+                  onValueChange={(v) => {
+                    const t = tribes.find((x) => `${x.kind}:${x.id}` === v);
+                    if (t) setTarget(form, t);
+                  }}
+                >
+                  <FormControl>
+                    <SelectTrigger className="w-full">
+                      <SelectValue>
+                        {(value: string | null) =>
+                          tribes.find((t) => `${t.kind}:${t.id}` === value)?.title ?? "Choose a category or subcategory"
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {tribes.map((t) => (
+                      <SelectItem key={`${t.kind}:${t.id}`} value={`${t.kind}:${t.id}`}>
+                        {t.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-muted-foreground text-xs">
+                  A whole category reaches every Junior Manager enrolled in any of its subcategories; a subcategory reaches
+                  just its own. Only they and their responsibles see it, get a notification and can RSVP; mark who came
+                  from the Sessions page.
+                </p>
+                <FormMessage />
+              </FormItem>
+            );
+          }}
         />
       )}
       <FormField
@@ -298,14 +319,15 @@ export function AddEventDialog({
   role,
   defaultDate,
   tribes,
-  defaultTribeId,
+  defaultTarget,
   triggerLabel = "Add event",
 }: {
   role: Role;
   defaultDate?: string;
-  tribes: SchedulableTribe[];
-  // Opened from a tribe's Sessions page: start as a session for that tribe.
-  defaultTribeId?: string;
+  tribes: SessionTarget[];
+  // Opened from a Sessions page: start as a session for that category or
+  // subcategory.
+  defaultTarget?: SessionTarget;
   triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -322,8 +344,9 @@ export function AddEventDialog({
       location_detail: "",
       event_date: initialDate,
       event_time: "",
-      visibility: defaultTribeId ? "pdp_tribe" : role === "senior_manager" ? "only_me" : "all_departments",
-      pdp_subcategory_id: defaultTribeId ?? "",
+      visibility: defaultTarget ? "pdp_tribe" : role === "senior_manager" ? "only_me" : "all_departments",
+      pdp_category_id: defaultTarget?.kind === "category" ? defaultTarget.id : "",
+      pdp_subcategory_id: defaultTarget?.kind === "subcategory" ? defaultTarget.id : "",
       remind_before_minutes: null,
       form_link: "",
       questions: [],
@@ -410,7 +433,7 @@ export function EditEventDialog({
 }: {
   eventId: string;
   role: Role;
-  tribes: SchedulableTribe[];
+  tribes: SessionTarget[];
   defaultValues: CalendarEventFormValues;
 }) {
   const [open, setOpen] = useState(false);

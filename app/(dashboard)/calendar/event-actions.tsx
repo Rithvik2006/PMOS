@@ -8,7 +8,7 @@ import { deleteCalendarEvent, sendCalendarEventReminder } from "@/lib/actions/ca
 import { EditEventDialog } from "./event-dialogs";
 import type { CalendarEventFormValues } from "@/lib/validation/calendar";
 import type { Database } from "@/lib/types/database.types";
-import type { SchedulableTribe } from "@/lib/pdp-tribes/access";
+import type { SessionTarget } from "@/lib/pdp-tribes/access";
 
 type Role = Database["public"]["Enums"]["user_role"];
 
@@ -20,7 +20,7 @@ export function EventActions({
 }: {
   eventId: string;
   role: Role;
-  tribes: SchedulableTribe[];
+  tribes: SessionTarget[];
   defaultValues: CalendarEventFormValues;
 }) {
   const router = useRouter();

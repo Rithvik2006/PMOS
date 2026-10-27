@@ -86,12 +86,13 @@ export default async function PdpSubcategoryDetailPage({
     supabase.from("pdp_task_submissions").select("*").eq("enrollment_id", enrollment.id),
   ]);
 
-  // Tribe sessions: RLS returns only this tribe's (they're enrolled), plus
-  // their own RSVP and the attendance marked for them.
+  // Sessions for this subcategory and for its whole category (RLS returns
+  // only those they're enrolled for), plus their own RSVP and the attendance
+  // marked for them.
   const { data: sessions } = await supabase
     .from("calendar_events")
-    .select("id, title, event_date, event_time, location_detail")
-    .eq("pdp_subcategory_id", subcategoryId)
+    .select("id, title, event_date, event_time, location_detail, pdp_category_id")
+    .or(`pdp_subcategory_id.eq.${subcategoryId},pdp_category_id.eq.${subcategory.category_id}`)
     .order("event_date", { ascending: true });
   const sessionIds = (sessions ?? []).map((s) => s.id);
   const [{ data: myRsvps }, { data: mySessionMarks }] = await Promise.all([
@@ -179,7 +180,10 @@ export default async function PdpSubcategoryDetailPage({
                   return (
                     <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
                       <div>
-                        <p className="font-medium">{s.title}</p>
+                        <p className="font-medium">
+                          {s.title}
+                          {s.pdp_category_id && <span className="text-muted-foreground text-xs font-normal"> · whole category</span>}
+                        </p>
                         <p className="text-muted-foreground text-xs">
                           {s.event_date}
                           {s.event_time ? ` at ${s.event_time.slice(0, 5)}` : ""}

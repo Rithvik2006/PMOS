@@ -37,7 +37,7 @@ export const EVENT_VISIBILITY_LABELS: Record<EventVisibility, string> = {
   junior_managers: "My team (Junior Managers)",
   all_departments: "All departments",
   everyone: "Everyone",
-  pdp_tribe: "A PDP tribe (its members and responsibles)",
+  pdp_tribe: "A PDP tribe — a whole category or one subcategory",
 };
 
 // Senior Managers can only share an event with themselves or their own
@@ -62,7 +62,9 @@ export const calendarEventFormSchema = z
     event_date: z.string().min(1, "Date is required"),
     event_time: z.string().optional().or(z.literal("")),
     visibility: z.enum(EVENT_VISIBILITIES),
-    // Which tribe (PDP subcategory) a "pdp_tribe" event is for.
+    // Who a "pdp_tribe" event is for: a whole PDP category, or one
+    // subcategory — exactly one of these is set.
+    pdp_category_id: z.string().uuid().optional().or(z.literal("")),
     pdp_subcategory_id: z.string().uuid().optional().or(z.literal("")),
     remind_before_minutes: z.number().nullable(),
     // Optional external form (e.g. a Google Form) attendees fill out —
@@ -85,8 +87,8 @@ export const calendarEventFormSchema = z
     message: "WhatsApp link/group is required for a WhatsApp event",
     path: ["location_detail"],
   })
-  .refine((v) => v.visibility !== "pdp_tribe" || !!v.pdp_subcategory_id, {
-    message: "Choose which tribe this session is for",
+  .refine((v) => v.visibility !== "pdp_tribe" || !!v.pdp_category_id !== !!v.pdp_subcategory_id, {
+    message: "Choose which category or subcategory this session is for",
     path: ["pdp_subcategory_id"],
   });
 

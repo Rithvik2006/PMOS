@@ -64,3 +64,58 @@ export async function getSchedulableTribes(
       return { id: s.id, title: category ? `${category} · ${s.title}` : s.title };
     });
 }
+
+// Where someone can schedule a PDP session: a whole category (PDP managers,
+// or that category's own responsibles) or a single subcategory (as above).
+export type SessionTarget = {
+  kind: "category" | "subcategory";
+  id: string;
+  categoryId: string;
+  title: string;
+};
+
+export async function getSessionTargets(
+  admin: SupabaseClient<Database>,
+  user: { id: string; role: string },
+): Promise<SessionTarget[]> {
+  const broad = ["administrator", "pm_manager", "lcp", "vice_president"].includes(user.role);
+  if (!broad && user.role !== "senior_manager") return [];
+  const [{ data: categories }, { data: catLeaders }, { data: subs }, tribes] = await Promise.all([
+    admin.from("pdp_categories").select("id, title").order("display_order"),
+    admin.from("pdp_category_tribe_leaders").select("category_id").eq("user_id", user.id),
+    admin.from("pdp_subcategories").select("id, category_id"),
+    getSchedulableTribes(admin, user),
+  ]);
+  const owned = new Set((catLeaders ?? []).map((l) => l.category_id));
+  const categoryOfSub = new Map((subs ?? []).map((s) => [s.id, s.category_id]));
+  return [
+    ...(categories ?? [])
+      .filter((c) => broad || owned.has(c.id))
+      .map((c) => ({ kind: "category" as const, id: c.id, categoryId: c.id, title: `${c.title} (whole category)` })),
+    ...tribes.map((t) => ({ kind: "subcategory" as const, id: t.id, categoryId: categoryOfSub.get(t.id) ?? "", title: t.title })),
+  ];
+}
+
+// Whether someone is a responsible anywhere in a category — of the category
+// itself or of any of its subcategories. Mirrors
+// app.is_pdp_category_responsible() in RLS.
+export async function isPdpCategoryResponsible(
+  admin: SupabaseClient<Database>,
+  userId: string,
+  categoryId: string,
+): Promise<boolean> {
+  const [{ data: catLead }, { data: subs }] = await Promise.all([
+    admin.from("pdp_category_tribe_leaders").select("user_id").eq("category_id", categoryId).eq("user_id", userId).maybeSingle(),
+    admin.from("pdp_subcategories").select("id").eq("category_id", categoryId),
+  ]);
+  if (catLead) return true;
+  const subIds = (subs ?? []).map((s) => s.id);
+  if (subIds.length === 0) return false;
+  const { data: subLead } = await admin
+    .from("pdp_subcategory_tribe_leaders")
+    .select("user_id")
+    .eq("user_id", userId)
+    .in("subcategory_id", subIds)
+    .limit(1);
+  return (subLead ?? []).length > 0;
+}

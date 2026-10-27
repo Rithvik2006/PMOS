@@ -1327,6 +1327,7 @@ export type Database = {
           id: string
           location_detail: string | null
           mode: string
+          pdp_category_id: string | null
           pdp_subcategory_id: string | null
           remind_before_minutes: number | null
           title: string
@@ -1344,6 +1345,7 @@ export type Database = {
           id?: string
           location_detail?: string | null
           mode: string
+          pdp_category_id?: string | null
           pdp_subcategory_id?: string | null
           remind_before_minutes?: number | null
           title: string
@@ -1361,6 +1363,7 @@ export type Database = {
           id?: string
           location_detail?: string | null
           mode?: string
+          pdp_category_id?: string | null
           pdp_subcategory_id?: string | null
           remind_before_minutes?: number | null
           title?: string

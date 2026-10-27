@@ -69,10 +69,10 @@ export async function rsvpToTribeSession(values: unknown) {
   const supabase = await createClient();
   const { data: event } = await supabase
     .from("calendar_events")
-    .select("id, visibility, pdp_subcategory_id")
+    .select("id, visibility, pdp_category_id, pdp_subcategory_id")
     .eq("id", parsed.calendar_event_id)
     .maybeSingle();
-  if (!event || event.visibility !== "pdp_tribe" || !event.pdp_subcategory_id) {
+  if (!event || event.visibility !== "pdp_tribe") {
     throw new Error("You can only RSVP yourself to your PDP tribe's sessions.");
   }
 
@@ -91,5 +91,5 @@ export async function rsvpToTribeSession(values: unknown) {
   if (error) throw new Error("Couldn't save your RSVP — are you still enrolled in this tribe?");
 
   revalidatePath(`/calendar/${parsed.calendar_event_id}/rsvp`);
-  revalidatePath(`/pdp-tribes/${event.pdp_subcategory_id}`);
+  revalidatePath("/pdp-tribes", "layout");
 }

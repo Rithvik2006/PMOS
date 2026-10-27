@@ -16,7 +16,7 @@ import {
   gridRange,
 } from "@/lib/calendar-grid";
 import type { EventMode, EventVisibility } from "@/lib/validation/calendar";
-import { getSchedulableTribes } from "@/lib/pdp-tribes/access";
+import { getSessionTargets } from "@/lib/pdp-tribes/access";
 
 export default async function CalendarPage({
   searchParams,
@@ -56,23 +56,31 @@ export default async function CalendarPage({
       : { data: [] as { id: string; full_name: string }[] };
   const creatorNameById = new Map((creators ?? []).map((c) => [c.id, c.full_name]));
 
-  // PDP tribe sessions: which tribes this person can schedule for (and so
-  // manage sessions of), and each session's tribe name.
-  const tribes = await getSchedulableTribes(admin, user);
-  const schedulableTribeIds = new Set(tribes.map((t) => t.id));
-  const tribeIds = [...new Set((events ?? []).map((e) => e.pdp_subcategory_id).filter((id): id is string => !!id))];
-  const { data: tribeRows } =
-    tribeIds.length > 0
-      ? await admin.from("pdp_subcategories").select("id, title").in("id", tribeIds)
-      : { data: [] as { id: string; title: string }[] };
-  const tribeTitleById = new Map((tribeRows ?? []).map((t) => [t.id, t.title]));
+  // PDP sessions: which categories/subcategories this person can schedule
+  // for (and so manage sessions of), and each session's category or
+  // subcategory name.
+  const tribes = await getSessionTargets(admin, user);
+  const manageableTargets = new Set(tribes.map((t) => `${t.kind}:${t.id}`));
+  const subIds = [...new Set((events ?? []).map((e) => e.pdp_subcategory_id).filter((id): id is string => !!id))];
+  const catIds = [...new Set((events ?? []).map((e) => e.pdp_category_id).filter((id): id is string => !!id))];
+  const [{ data: subRows }, { data: catRows }] = await Promise.all([
+    subIds.length > 0
+      ? admin.from("pdp_subcategories").select("id, title").in("id", subIds)
+      : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+    catIds.length > 0
+      ? admin.from("pdp_categories").select("id, title").in("id", catIds)
+      : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+  ]);
+  const subTitleById = new Map((subRows ?? []).map((t) => [t.id, t.title]));
+  const catTitleById = new Map((catRows ?? []).map((t) => [t.id, t.title]));
 
   const eventsByDate: Record<string, CalendarEventLite[]> = {};
   for (const e of events ?? []) {
     const canManage =
       e.created_by === user.id ||
       isOrgManager(user) ||
-      (!!e.pdp_subcategory_id && schedulableTribeIds.has(e.pdp_subcategory_id));
+      (!!e.pdp_subcategory_id && manageableTargets.has(`subcategory:${e.pdp_subcategory_id}`)) ||
+      (!!e.pdp_category_id && manageableTargets.has(`category:${e.pdp_category_id}`));
     const list = eventsByDate[e.event_date] ?? [];
     list.push({
       id: e.id,
@@ -83,8 +91,13 @@ export default async function CalendarPage({
       event_date: e.event_date,
       event_time: e.event_time,
       visibility: e.visibility as EventVisibility,
+      pdpCategoryId: e.pdp_category_id,
       pdpSubcategoryId: e.pdp_subcategory_id,
-      tribeTitle: e.pdp_subcategory_id ? (tribeTitleById.get(e.pdp_subcategory_id) ?? null) : null,
+      tribeTitle: e.pdp_subcategory_id
+        ? (subTitleById.get(e.pdp_subcategory_id) ?? null)
+        : e.pdp_category_id
+          ? `${catTitleById.get(e.pdp_category_id) ?? "—"} (whole category)`
+          : null,
       creatorName: e.created_by ? (creatorNameById.get(e.created_by) ?? null) : null,
       formLink: e.form_link,
       remindBeforeMinutes: e.remind_before_minutes,

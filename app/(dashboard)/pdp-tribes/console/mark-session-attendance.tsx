@@ -16,6 +16,8 @@ type Status = (typeof ATTENDANCE_STATUSES)[number];
 export type SessionRosterRow = {
   teamMemberId: string;
   name: string;
+  // Their subcategory, shown for whole-category sessions.
+  group?: string;
   rsvp: "attending" | "not_attending" | null;
   rsvpReason: string | null;
   status: Status | null;
@@ -95,7 +97,10 @@ export function MarkSessionAttendance({
             {rows.map((r) => (
               <div key={r.teamMemberId} className="grid items-center gap-2 p-2 sm:grid-cols-[1fr_11rem_1fr]">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{r.name}</p>
+                  <p className="truncate text-sm font-medium">
+                    {r.name}
+                    {r.group && <span className="text-muted-foreground font-normal"> · {r.group}</span>}
+                  </p>
                   <p className="text-muted-foreground truncate text-xs" title={r.rsvpReason ?? undefined}>
                     {r.rsvp === null ? (
                       "No RSVP"
