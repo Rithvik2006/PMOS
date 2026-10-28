@@ -221,6 +221,7 @@ export function AwardPointsDialog({
   subjects,
   tasks,
   pathAnchor,
+  selfClaim = false,
 }: {
   // "jm" for a Senior Manager awarding their own team; "sm" for an org
   // manager awarding any Senior Manager — fixed per viewer, not a choice.
@@ -232,10 +233,14 @@ export function AwardPointsDialog({
   // Storage path anchor for the event photo — the SM's own team id, or any
   // reachable team id for an org manager (RLS bypasses the check for them).
   pathAnchor: string;
+  // A Senior Manager claiming points for themselves: `subjects` is just
+  // them, pre-picked; tasks only, no subtracting; needs approval.
+  selfClaim?: boolean;
 }) {
   const idBase = useId();
   const [open, setOpen] = useState(false);
-  const [subjectId, setSubjectId] = useState("");
+  const initialSubject = selfClaim ? (subjects[0]?.id ?? "") : "";
+  const [subjectId, setSubjectId] = useState(initialSubject);
   const [subtractMode, setSubtractMode] = useState(false);
   const [items, setItems] = useState<ItemRow[]>([newRow(`${idBase}-0`)]);
   const [period, setPeriod] = useState(currentPeriod());
@@ -249,7 +254,7 @@ export function AwardPointsDialog({
   const total = subtractMode ? -rawTotal : rawTotal;
 
   function reset() {
-    setSubjectId("");
+    setSubjectId(initialSubject);
     setSubtractMode(false);
     setItems([newRow(`${idBase}-0`)]);
     setPeriod(currentPeriod());
@@ -312,7 +317,7 @@ export function AwardPointsDialog({
         photo_path: photoPath,
         period,
       });
-      toast.success(subtractMode ? "Points removed" : "Points awarded");
+      toast.success(selfClaim ? "Points claimed — waiting for approval" : subtractMode ? "Points removed" : "Points awarded");
       setOpen(false);
       reset();
       router.refresh();
@@ -331,22 +336,29 @@ export function AwardPointsDialog({
         if (!next) reset();
       }}
     >
-      <DialogTrigger render={<Button />}>Award points</DialogTrigger>
+      <DialogTrigger render={<Button variant={selfClaim ? "outline" : "default"} />}>
+        {selfClaim ? "Claim my points" : "Award points"}
+      </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Award points</DialogTitle>
+          <DialogTitle>{selfClaim ? "Claim your points" : "Award points"}</DialogTitle>
           <DialogDescription>
-            {subjectType === "jm"
-              ? "For one of your Junior Managers — this needs approval before it counts."
-              : "For any Senior Manager or PM Manager — no approval needed."}
+            {selfClaim
+              ? "For tasks you did yourself — an org manager approves it before it counts."
+              : subjectType === "jm"
+                ? "For one of your Junior Managers — this needs approval before it counts."
+                : "For any Senior Manager or PM Manager — no approval needed."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Checkbox checked={subtractMode} onCheckedChange={(v) => setSubtractMode(!!v)} />
-            <label className="text-sm font-medium">Subtract mode (remove points instead of awarding)</label>
-          </div>
+          {!selfClaim && (
+            <div className="flex items-center gap-2">
+              <Checkbox checked={subtractMode} onCheckedChange={(v) => setSubtractMode(!!v)} />
+              <label className="text-sm font-medium">Subtract mode (remove points instead of awarding)</label>
+            </div>
+          )}
 
+          {!selfClaim && (
           <div className="space-y-1.5">
             <label className="text-sm font-medium">{label}</label>
             <Select value={subjectId} onValueChange={(v) => v && setSubjectId(v)}>
@@ -364,6 +376,7 @@ export function AwardPointsDialog({
               </SelectContent>
             </Select>
           </div>
+          )}
 
           <div className="space-y-2">
             <label className="text-sm font-medium">Tasks</label>
@@ -375,7 +388,7 @@ export function AwardPointsDialog({
                 onChange={(next) => updateItem(row.key, next)}
                 onRemove={() => removeItem(row.key)}
                 canRemove={items.length > 1}
-                allowManual={subjectType !== "jm"}
+                allowManual={subjectType !== "jm" && !selfClaim}
               />
             ))}
             <Button variant="outline" size="sm" onClick={addItem}>

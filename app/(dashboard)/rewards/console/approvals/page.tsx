@@ -30,11 +30,13 @@ export default async function RewardApprovalsPage() {
     .select(
       "*, team_member:team_members(full_name), awarder:users!reward_entries_awarded_by_fkey(full_name), task:reward_tasks(name)",
     )
+    // Org managers' own awards to Senior Managers are never pending; what's
+    // here is SM → JM awards and SMs' claims for themselves.
     .eq("status", "pending")
     .order("created_at", { ascending: true });
 
-  // Recently approved Junior Manager awards (last 60 days), so a mistaken
-  // approval can be undone from here.
+  // Recently approved awards that went through approval (last 60 days) — SM
+  // → JM awards and SMs' own claims — so a mistaken approval can be undone.
   const since = new Date();
   since.setDate(since.getDate() - 60);
   const sinceIso = since.toISOString();
@@ -44,7 +46,6 @@ export default async function RewardApprovalsPage() {
       "*, team_member:team_members(full_name), awarder:users!reward_entries_awarded_by_fkey(full_name), task:reward_tasks(name)",
     )
     .eq("status", "approved")
-    .not("team_member_id", "is", null)
     .gte("reviewed_at", sinceIso)
     .order("reviewed_at", { ascending: false })
     .limit(300);
@@ -101,10 +102,16 @@ export default async function RewardApprovalsPage() {
       };
       teamLeaders.set(first.awarded_by, tl);
     }
-    const memberId = first.team_member_id ?? "unknown";
+    // An SM's claim for themselves sits under their own name as "Own points".
+    const memberId = first.team_member_id ?? `self:${first.awarded_by}`;
     let member = tl.members.get(memberId);
     if (!member) {
-      member = { memberId, name: first.team_member?.full_name ?? "—", submissions: [], totalPoints: 0 };
+      member = {
+        memberId,
+        name: first.team_member?.full_name ?? `${first.awarder?.full_name ?? "—"} — own points`,
+        submissions: [],
+        totalPoints: 0,
+      };
       tl.members.set(memberId, member);
     }
     member.submissions.push(submission);
@@ -123,16 +130,19 @@ export default async function RewardApprovalsPage() {
 
   // Same Team Leader -> Junior Manager grouping for the approved list.
   const approvedByTl = new Map<string, { name: string; members: Map<string, { name: string; entries: NonNullable<typeof approvedRows> }> }>();
-  for (const r of approvedRows ?? []) {
+  // Only entries that went through approval: SM → JM awards and SMs' own
+  // claims (not org managers' direct awards to Senior Managers).
+  const reviewedRows = (approvedRows ?? []).filter((r) => r.team_member_id !== null || r.user_id === r.awarded_by);
+  for (const r of reviewedRows) {
     let tl = approvedByTl.get(r.awarded_by);
     if (!tl) {
       tl = { name: r.awarder?.full_name ?? "—", members: new Map() };
       approvedByTl.set(r.awarded_by, tl);
     }
-    const memberId = r.team_member_id ?? "unknown";
+    const memberId = r.team_member_id ?? `self:${r.awarded_by}`;
     let m = tl.members.get(memberId);
     if (!m) {
-      m = { name: r.team_member?.full_name ?? "—", entries: [] };
+      m = { name: r.team_member?.full_name ?? `${r.awarder?.full_name ?? "—"} — own points`, entries: [] };
       tl.members.set(memberId, m);
     }
     m.entries.push(r);
@@ -153,7 +163,7 @@ export default async function RewardApprovalsPage() {
         <BackLink href="/rewards/console" label="Back to Rewards" />
         <h1 className="text-2xl font-semibold tracking-tight">Reward Approvals</h1>
         <p className="text-muted-foreground">
-          Points a Senior Manager awarded to their own Junior Managers
+          Points Senior Managers awarded to their Junior Managers or claimed for themselves
           {totalSubmissions > 0 &&
             ` — ${totalSubmissions} pending submission${totalSubmissions === 1 ? "" : "s"} from ${groups.length} Team Leader${groups.length === 1 ? "" : "s"}`}
           .
@@ -172,7 +182,7 @@ export default async function RewardApprovalsPage() {
                 <div>
                   <CardTitle>{tl.name}</CardTitle>
                   <p className="text-muted-foreground text-sm">
-                    {tl.members.length} Junior Manager{tl.members.length === 1 ? "" : "s"} · {tl.batchIds.length}{" "}
+                    {tl.members.length} {tl.members.length === 1 ? "person" : "people"} · {tl.batchIds.length}{" "}
                     submission{tl.batchIds.length === 1 ? "" : "s"}
                   </p>
                 </div>
@@ -279,7 +289,7 @@ export default async function RewardApprovalsPage() {
           <summary className="cursor-pointer px-4 py-3 font-medium">
             Recently approved
             <span className="text-muted-foreground ml-2 text-sm font-normal">
-              last 60 days · {(approvedRows ?? []).length} entr{(approvedRows ?? []).length === 1 ? "y" : "ies"} — unapprove
+              last 60 days · {reviewedRows.length} entr{reviewedRows.length === 1 ? "y" : "ies"} — unapprove
               to move one back to pending
             </span>
           </summary>

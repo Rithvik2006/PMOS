@@ -18,7 +18,9 @@ const ORG_MANAGER_ROLES = ["administrator", "pm_manager", "lcp", "vice_president
 // enforces the "own team" part the same way createJuniorManagerLogin does)
 // or a Senior Manager (org managers only, any SM org-wide — same
 // unrestricted-by-department precedent as ASSIGNER_ROLES in sm-tasks.ts).
-// A JM award always starts "pending"; an SM award is auto-approved.
+// A JM award always starts "pending"; an SM award is auto-approved — except
+// a Senior Manager claiming points for themselves, which starts "pending"
+// until an org manager approves it.
 //
 // One submission can carry several items (e.g. 3 different tasks awarded to
 // the same member at once) — each becomes its own reward_entries row so it
@@ -31,9 +33,12 @@ export async function awardPoints(values: unknown) {
   if (parsed.subject_type === "jm" && actor.role !== "senior_manager") {
     throw new Error("Only a Senior Manager can award points to a Junior Manager");
   }
-  if (parsed.subject_type === "sm" && actor.role === "senior_manager") {
-    throw new Error("A Senior Manager can't award points to another Senior Manager");
+  if (parsed.subject_type === "sm" && actor.role === "senior_manager" && parsed.user_id !== actor.id) {
+    throw new Error("A Senior Manager can only claim points for themselves, not another Senior Manager");
   }
+  // A Senior Manager's own claim: tasks only, never "subtract".
+  const isSelfClaim = parsed.subject_type === "sm" && actor.role === "senior_manager";
+  if (isSelfClaim && parsed.subtract_mode) throw new Error("You can't remove points from yourself");
 
   if (actor.role === "senior_manager" && parsed.items.some((i) => i.metric_parameter_id === null)) {
     throw new Error("Senior Managers can only award points for tasks, not manual amounts");
@@ -83,7 +88,8 @@ export async function awardPoints(values: unknown) {
     return { basePoints: band.points, label: `${parameter.tabLabel} — ${parameter.name}${bandSuffix}` };
   }
 
-  const status: "approved" | "pending" = parsed.subject_type === "sm" ? "approved" : "pending";
+  const autoApproved = parsed.subject_type === "sm" && !isSelfClaim;
+  const status: "approved" | "pending" = autoApproved ? "approved" : "pending";
   const nowIso = new Date().toISOString();
   const sign = parsed.subtract_mode ? -1 : 1;
   // Every item in one submission shares a batch_id so the approvals queue
@@ -106,8 +112,8 @@ export async function awardPoints(values: unknown) {
       status,
       batch_id: batchId,
       awarded_by: actor.id,
-      reviewed_by: parsed.subject_type === "sm" ? actor.id : null,
-      reviewed_at: parsed.subject_type === "sm" ? nowIso : null,
+      reviewed_by: autoApproved ? actor.id : null,
+      reviewed_at: autoApproved ? nowIso : null,
     };
   });
 
@@ -125,7 +131,7 @@ export async function awardPoints(values: unknown) {
     });
   }
 
-  if (parsed.subject_type === "sm" && parsed.user_id) {
+  if (autoApproved && parsed.user_id) {
     const total = data.reduce((sum, e) => sum + e.points, 0);
     const details = parsed.items.map((i) => i.detail).join("; ");
     await createNotification({
@@ -185,8 +191,9 @@ export async function updateRewardEntry(id: string, values: unknown): Promise<{ 
       .single();
     if (beforeError) throw new Error(beforeError.message);
     if (actor.role === "senior_manager") {
-      if (!before.team_member_id || before.awarded_by !== actor.id) {
-        throw new Error("You can only edit points you awarded to your own Junior Managers");
+      const ownSelfClaim = before.user_id === actor.id && before.awarded_by === actor.id;
+      if ((!before.team_member_id && !ownSelfClaim) || before.awarded_by !== actor.id) {
+        throw new Error("You can only edit points you awarded to your own Junior Managers or claimed yourself");
       }
       if (before.status !== "pending") {
         throw new Error("This award has already been reviewed, so it can't be edited");
@@ -214,7 +221,8 @@ export async function updateRewardEntry(id: string, values: unknown): Promise<{ 
       teamLeaderId: before.user_id ?? undefined,
     });
 
-    if (before.user_id && before.points !== data.points) {
+    // A Senior Manager editing their own claim doesn't need telling.
+    if (before.user_id && before.user_id !== actor.id && before.points !== data.points) {
       await createNotification({
         recipientUserId: before.user_id,
         title: "Your points were updated",
@@ -278,11 +286,12 @@ export async function approveRewardBatch(batchId: string) {
   return data;
 }
 
-// Moves an approved Junior Manager award back to pending (an org manager
-// approved it by mistake, or wants to look again). It then reappears on the
-// approvals page to be re-approved or rejected. Only awards a Senior Manager
-// made to a Junior Manager go through approval, so only those can be
-// unapproved — a direct award to a Senior Manager is edited or deleted instead.
+// Moves an approved award back to pending (an org manager approved it by
+// mistake, or wants to look again). It then reappears on the approvals page
+// to be re-approved or rejected. Only entries that went through approval can
+// be unapproved — a Senior Manager's award to a Junior Manager, or their own
+// claim — a direct org-manager award to a Senior Manager is edited or
+// deleted instead.
 export async function unapproveRewardEntry(id: string): Promise<{ error: string | null }> {
   try {
     const actor = await requireRole(...ORG_MANAGER_ROLES);
@@ -294,7 +303,10 @@ export async function unapproveRewardEntry(id: string): Promise<{ error: string 
       .eq("id", id)
       .single();
     if (beforeError) throw new Error(beforeError.message);
-    if (!before.team_member_id) throw new Error("Only Junior Manager awards can be unapproved");
+    const isSelfClaim = !!before.user_id && before.user_id === before.awarded_by;
+    if (!before.team_member_id && !isSelfClaim) {
+      throw new Error("Only entries that went through approval can be unapproved");
+    }
     if (before.status !== "approved") throw new Error("This entry isn't approved");
 
     const { data, error } = await supabase

@@ -126,7 +126,7 @@ export default async function RewardsConsolePage() {
           <p className="text-muted-foreground">
             {isOrgManager
               ? "Award points to any Senior Manager or PM Manager — no approval needed."
-              : "Award points to your Junior Managers — pending until an org manager approves it."}
+              : "Award points to your Junior Managers, or claim your own — pending until an org manager approves them."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -147,6 +147,15 @@ export default async function RewardsConsolePage() {
             </>
           )}
           {canPublishStandings && <StandingsToggle isPublic={settings?.standings_public ?? false} />}
+          {!isOrgManager && (
+            <AwardPointsDialog
+              subjectType="sm"
+              subjects={[{ id: user.id, full_name: user.full_name }]}
+              tasks={tasks}
+              pathAnchor={pathAnchor}
+              selfClaim
+            />
+          )}
           <AwardPointsDialog
             subjectType={isOrgManager ? "sm" : "jm"}
             subjects={subjects}
@@ -167,7 +176,7 @@ export default async function RewardsConsolePage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{isOrgManager ? "Senior / PM Manager" : "Junior Manager"}</TableHead>
+                  <TableHead>{isOrgManager ? "Senior / PM Manager" : "Junior Manager / you"}</TableHead>
                   <TableHead>Task</TableHead>
                   <TableHead>Points</TableHead>
                   <TableHead>Month</TableHead>
@@ -185,13 +194,18 @@ export default async function RewardsConsolePage() {
                   // Senior Manager can edit their own award to a Junior Manager
                   // until an org manager reviews it (matches the
                   // reward_entries_update* RLS policies).
-                  const canEdit = isOrgManager
-                    ? e.user_id !== null
-                    : e.team_member_id !== null && e.status === "pending" && e.awarded_by === user.id;
-                  const canDelete = isOrgManager || (e.team_member_id !== null && e.status === "pending" && e.awarded_by === user.id);
+                  // A Senior Manager's own claim (user_id = awarded_by = them)
+                  // is theirs to edit/delete until it's reviewed, like a JM award.
+                  const ownPending = e.status === "pending" && e.awarded_by === user.id && (e.team_member_id !== null || e.user_id === user.id);
+                  const canEdit = isOrgManager ? e.user_id !== null : ownPending;
+                  const canDelete = isOrgManager || ownPending;
+                  const isSelfClaim = e.user_id !== null && e.user_id === e.awarded_by;
                   return (
                     <TableRow key={e.id}>
-                      <TableCell className="font-medium">{e.subject_name}</TableCell>
+                      <TableCell className="font-medium">
+                        {e.subject_name}
+                        {isSelfClaim && <span className="text-muted-foreground text-xs font-normal"> · own claim</span>}
+                      </TableCell>
                       <TableCell>{e.task_name ?? "Manual"}</TableCell>
                       <TableCell className={e.points < 0 ? "text-destructive" : "text-success"}>{e.points}</TableCell>
                       <TableCell>{formatPeriod(e.period)}</TableCell>
@@ -209,10 +223,10 @@ export default async function RewardsConsolePage() {
                               points={e.points}
                               note={e.note}
                               period={e.period}
-                              notifiesSubject={e.user_id !== null}
+                              notifiesSubject={e.user_id !== null && e.user_id !== user.id}
                             />
                           )}
-                          {isOrgManager && e.team_member_id !== null && e.status === "approved" && (
+                          {isOrgManager && (e.team_member_id !== null || isSelfClaim) && e.status === "approved" && (
                             <UnapproveButton id={e.id} />
                           )}
                           {canDelete && <DeleteEntryButton id={e.id} />}
