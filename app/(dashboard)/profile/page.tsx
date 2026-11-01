@@ -5,16 +5,26 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { ProfileForm } from "./profile-form";
 import { AvatarField } from "./avatar-field";
 import { ROLE_LABEL } from "@/lib/nav-config";
+import { DetailList } from "@/components/shared/more-details-dialog";
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
   const supabase = await createClient();
-  const [{ data: personalDetails }, { data: departments }] = await Promise.all([
+  const [{ data: personalDetails }, { data: departments }, { data: imported }] = await Promise.all([
     supabase.from("personal_details").select("*").eq("user_id", user.id).maybeSingle(),
     supabase.from("departments").select("id, name").eq("is_active", true).order("name"),
+    // Answers imported from the LC HR sheet that have no field below (RLS:
+    // only org managers and you can see these).
+    supabase
+      .from("profile_extra_details")
+      .select("details, imported_at")
+      .or(user.team_member_id ? `user_id.eq.${user.id},team_member_id.eq.${user.team_member_id}` : `user_id.eq.${user.id}`)
+      .order("imported_at", { ascending: false })
+      .limit(1),
   ]);
+  const moreDetails = Object.entries((imported?.[0]?.details as Record<string, string> | undefined) ?? {});
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -61,6 +71,21 @@ export default async function ProfilePage() {
           <ProfileForm existing={personalDetails ?? null} departments={departments ?? []} />
         </CardContent>
       </Card>
+
+      {moreDetails.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>More details</CardTitle>
+            <CardDescription>
+              From the LC HR sheet. Only you and the org team (LCP, VPPM, PM Managers) can see these — ask them if
+              something needs changing.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DetailList entries={moreDetails} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

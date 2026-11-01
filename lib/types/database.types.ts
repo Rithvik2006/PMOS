@@ -4470,6 +4470,110 @@ export type Database = {
           },
         ]
       }
+      profile_extra_details: {
+        Row: {
+          details: Json
+          id: string
+          imported_at: string
+          imported_by: string | null
+          source: string | null
+          team_member_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          details?: Json
+          id?: string
+          imported_at?: string
+          imported_by?: string | null
+          source?: string | null
+          team_member_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          details?: Json
+          id?: string
+          imported_at?: string
+          imported_by?: string | null
+          source?: string | null
+          team_member_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_extra_details_imported_by_fkey"
+            columns: ["imported_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_extra_details_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: true
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_extra_details_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profile_sensitive_details: {
+        Row: {
+          details: Json
+          id: string
+          imported_at: string
+          imported_by: string | null
+          source: string | null
+          team_member_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          details?: Json
+          id?: string
+          imported_at?: string
+          imported_by?: string | null
+          source?: string | null
+          team_member_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          details?: Json
+          id?: string
+          imported_at?: string
+          imported_by?: string | null
+          source?: string | null
+          team_member_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_sensitive_details_imported_by_fkey"
+            columns: ["imported_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_sensitive_details_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: true
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_sensitive_details_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rnr_metric_parameters: {
         Row: {
           bands: Json
