@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -127,8 +127,6 @@ const ICONS: Record<string, NavIcon> = {
   "/department-reports": FileChartColumn,
 };
 
-const OPEN_SECTIONS_KEY = "pmos-sidebar-sections";
-
 // Which item is "active": only the most specific match, so /game/aiesecdle
 // doesn't also light up /game when both are listed.
 export function activeHref(pathname: string, hrefs: string[]): string | null {
@@ -140,46 +138,9 @@ export function navIcon(href: string): NavIcon {
   return ICONS[href] ?? Circle;
 }
 
-// Which sections are open, remembered in this browser. Read through
-// useSyncExternalStore so the server render (nothing saved) and the client
-// agree, and both sidebars (desktop + mobile drawer) stay in step.
-const sectionListeners = new Set<() => void>();
-function readSavedRaw(): string {
-  try {
-    return window.localStorage.getItem(OPEN_SECTIONS_KEY) ?? "{}";
-  } catch {
-    return "{}";
-  }
-}
-function useSavedSections(): Record<string, boolean> {
-  const raw = useSyncExternalStore(
-    (cb) => {
-      sectionListeners.add(cb);
-      return () => sectionListeners.delete(cb);
-    },
-    readSavedRaw,
-    () => "{}",
-  );
-  return useMemo(() => {
-    try {
-      return JSON.parse(raw) as Record<string, boolean>;
-    } catch {
-      return {};
-    }
-  }, [raw]);
-}
-function writeSavedSections(next: Record<string, boolean>) {
-  try {
-    window.localStorage.setItem(OPEN_SECTIONS_KEY, JSON.stringify(next));
-  } catch {
-    // Blocked storage: the toggle just won't stick.
-  }
-  sectionListeners.forEach((cb) => cb());
-}
-
-// Sections fold open/closed. The one holding the current page is always
-// open; the others remember what you last did (in this browser). Overview
-// starts open, the rest closed.
+// One section open at a time: opening a section folds the others. Arriving
+// on a page opens the section that holds it; clicking a header opens that
+// section instead (or closes it, leaving all folded) until the next page.
 export function SidebarNav({ sections }: { sections: NavSection[] }) {
   const pathname = usePathname();
   const visible = sections
@@ -191,11 +152,13 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
   );
   const activeSection = visible.find((s) => s.items.some((i) => i.href === active))?.title ?? null;
 
-  const saved = useSavedSections();
-  // The section holding the current page is always open.
-  const isOpen = (title: string) => title === activeSection || (saved[title] ?? title === "Overview");
+  // A header click applies only on the page where it was made; moving to
+  // another page falls back to that page's own section.
+  const [choice, setChoice] = useState<{ path: string; title: string | null } | null>(null);
+  const openTitle = choice && choice.path === pathname ? choice.title : activeSection;
+  const isOpen = (title: string) => title === openTitle;
   function toggle(title: string) {
-    writeSavedSections({ ...saved, [title]: !isOpen(title) });
+    setChoice({ path: pathname, title: isOpen(title) ? null : title });
   }
 
   return (

@@ -21,12 +21,14 @@ function section(title: string, items: NavItem[]): NavSection {
   return { title, items };
 }
 
-const OVERVIEW_SECTION = section("Overview", [
+const DASHBOARD_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard" },
   { label: "Calendar", href: "/calendar" },
-]);
+];
 
-const PERSONAL_DEVELOPMENT_SECTION = section("Personal Development", [
+const OVERVIEW_SECTION = section("Overview", DASHBOARD_ITEMS);
+
+const MEMBER_DEVELOPMENT_SECTION = section("Member Development", [
   { label: "Personal PDP", href: "/pdp" },
   { label: "Membership Status", href: "/membership-status" },
   { label: "Leadership", href: "/leadership" },
@@ -48,7 +50,9 @@ const ACCOUNT_SECTION = section("Account", [
   { label: "Profile", href: "/profile", hiddenInSidebar: true },
 ]);
 
-const ORGANIZATION_SECTION = section("Organization", [
+// Org managers' Overview also holds the organization setup pages.
+const ORG_OVERVIEW_SECTION = section("Overview", [
+  ...DASHBOARD_ITEMS,
   { label: "Departments", href: "/organization/departments" },
   { label: "Users", href: "/organization/users" },
   { label: "Hierarchy", href: "/organization/hierarchy" },
@@ -62,8 +66,7 @@ const ORGANIZATION_SECTION = section("Organization", [
 // Growth.
 function orgManagerSections(opts: { includeMyTasks: boolean; includeMembershipGrowth: boolean }): NavSection[] {
   return [
-    OVERVIEW_SECTION,
-    ORGANIZATION_SECTION,
+    ORG_OVERVIEW_SECTION,
     section("People", [
       { label: "Team Tracker", href: "/team-tracker" },
       { label: "SM Profiles", href: "/organization/senior-managers" },
@@ -72,7 +75,7 @@ function orgManagerSections(opts: { includeMyTasks: boolean; includeMembershipGr
       { label: "Strikes", href: "/strikes" },
       { label: "Rewards", href: "/rewards/console" },
     ]),
-    section("Programs", [
+    section("Operations", [
       { label: "Audits", href: "/audits" },
       { label: "Internal Roles", href: "/applications" },
       { label: "GB Meetings", href: "/gb-meetings" },
@@ -82,7 +85,7 @@ function orgManagerSections(opts: { includeMyTasks: boolean; includeMembershipGr
       { label: "Tasks to SM", href: "/tasks-to-sm" },
       ...(opts.includeMyTasks ? [{ label: "My Tasks", href: "/my-tasks" }] : []),
     ]),
-    PERSONAL_DEVELOPMENT_SECTION,
+    MEMBER_DEVELOPMENT_SECTION,
     section("Reports", [
       { label: "Weekly Reports", href: "/weekly-reports" },
       { label: "Department Reports", href: "/department-reports" },
@@ -110,8 +113,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
       return orgManagerSections({ includeMyTasks: true, includeMembershipGrowth: true });
     case "vice_president":
       return [
-        OVERVIEW_SECTION,
-        section("Organization", [{ label: "My Department", href: "/vp" }]),
+        section("Overview", [...DASHBOARD_ITEMS, { label: "My Department", href: "/vp" }]),
         section("People", [
           { label: "Team Tracker", href: "/team-tracker" },
           { label: "SM Profiles", href: "/organization/senior-managers" },
@@ -120,7 +122,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Strikes", href: "/strikes" },
           { label: "Rewards", href: "/rewards/console" },
         ]),
-        section("Programs", [
+        section("Operations", [
           { label: "Audits", href: "/audits" },
           { label: "Internal Roles", href: "/applications" },
           { label: "PDP Tribes", href: "/pdp-tribes/console" },
@@ -129,7 +131,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Performance Parameters", href: "/performance-parameters" },
           { label: "Tasks to SM", href: "/tasks-to-sm" },
         ]),
-        PERSONAL_DEVELOPMENT_SECTION,
+        MEMBER_DEVELOPMENT_SECTION,
         section("Reports", [
           { label: "Weekly Reports", href: "/weekly-reports" },
           { label: "Analytics", href: "/analytics" },
@@ -149,7 +151,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Engagement", href: "/engagement" },
           { label: "Unofficial Team Points", href: "/team-points" },
         ]),
-        section("Programs", [
+        section("Operations", [
           { label: "My Tasks", href: "/my-tasks" },
           { label: "Audits", href: "/audits" },
           { label: "Internal Roles", href: "/applications" },
@@ -158,7 +160,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "SM Directory", href: "/directory" },
           { label: "MB Identity", href: "/mb-identity" },
         ]),
-        PERSONAL_DEVELOPMENT_SECTION,
+        MEMBER_DEVELOPMENT_SECTION,
         section("Records", [
           { label: "Rewards", href: "/rewards/console" },
           { label: "Strikes", href: "/strikes" },

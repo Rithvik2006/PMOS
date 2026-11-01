@@ -8,17 +8,21 @@ type NavUser = Pick<CurrentUser, "role" | "departments">;
 
 // The sidebar (and Help page) for this user with archived pages applied:
 // hidden entirely for everyone except org managers, who still see them —
-// flagged `archived` so the sidebar can mark them.
+// gathered into their own "Archived" group at the end of the sidebar (and
+// flagged `archived`).
 export async function getVisibleNavItems(user: NavUser): Promise<NavSection[]> {
   const sections = getNavItems(user);
   const archived = await getArchivedHrefs();
   if (archived.length === 0) return sections;
 
   if (isOrgManager(user)) {
-    return sections.map((sec) => ({
-      ...sec,
-      items: sec.items.map((item) => (isArchivedPath(item.href, archived) ? { ...item, archived: true } : item)),
-    }));
+    const archivedItems = sections.flatMap((sec) =>
+      sec.items.filter((item) => isArchivedPath(item.href, archived)).map((item) => ({ ...item, archived: true })),
+    );
+    const live = sections
+      .map((sec) => ({ ...sec, items: sec.items.filter((item) => !isArchivedPath(item.href, archived)) }))
+      .filter((sec) => sec.items.length > 0);
+    return archivedItems.length > 0 ? [...live, { title: "Archived", items: archivedItems }] : live;
   }
   return sections
     .map((sec) => ({ ...sec, items: sec.items.filter((item) => !isArchivedPath(item.href, archived)) }))
