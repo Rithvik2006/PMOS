@@ -37,10 +37,9 @@ const PERSONAL_DEVELOPMENT_SECTION = section("Personal Development", [
   { label: "Attendance", href: "/attendance" },
 ]);
 
-// Both games behind one sidebar entry (the Runner page links to AIESECdle).
 const FUN_SECTION = section("Fun", [
-  { label: "Games", href: "/game" },
-  { label: "AIESECdle", href: "/game/aiesecdle", hiddenInSidebar: true },
+  { label: "AIESEC Runner", href: "/game" },
+  { label: "AIESECdle", href: "/game/aiesecdle" },
 ]);
 
 // Help and Profile live in the avatar menu (top right) and the page search.
