@@ -6,6 +6,10 @@ export type NavItem = {
   // Set (by getVisibleNavItems) only for org managers, who still see archived
   // pages; everyone else never receives an archived item at all.
   archived?: boolean;
+  // Reachable from the page search (Ctrl+K), the avatar menu or another page,
+  // but not listed in the sidebar itself — keeps the sidebar short while the
+  // Help and Page Visibility pages still know about the page.
+  hiddenInSidebar?: boolean;
 };
 
 export type NavSection = {
@@ -17,7 +21,12 @@ function section(title: string, items: NavItem[]): NavSection {
   return { title, items };
 }
 
-const PHASE2_ORG_WIDE: NavItem[] = [
+const OVERVIEW_SECTION = section("Overview", [
+  { label: "Dashboard", href: "/dashboard" },
+  { label: "Calendar", href: "/calendar" },
+]);
+
+const PERSONAL_DEVELOPMENT_SECTION = section("Personal Development", [
   { label: "Personal PDP", href: "/pdp" },
   { label: "Membership Status", href: "/membership-status" },
   { label: "Leadership", href: "/leadership" },
@@ -26,144 +35,113 @@ const PHASE2_ORG_WIDE: NavItem[] = [
   { label: "iXP", href: "/ixp" },
   { label: "Good Case Practices", href: "/gcp" },
   { label: "Attendance", href: "/attendance" },
-];
-
-const PERSONAL_DEVELOPMENT_SECTION = section("Personal Development", PHASE2_ORG_WIDE);
-const ACCOUNT_SECTION = section("Account", [
-  { label: "Help", href: "/help" },
-  { label: "Profile", href: "/profile" },
-  { label: "AIESEC Runner", href: "/game" },
-  { label: "AIESECdle", href: "/game/aiesecdle" },
 ]);
 
-// Shared by pm_manager and the VP of People Management — they have the
-// same org-wide reach (see isOrgManager()). PM Managers additionally get
-// "My Tasks" in Team Management, since they're also Senior-Manager-tier
-// recipients under People Management — the People Management VP only
-// assigns tasks, never receives them.
-function orgManagerSections(includeMyTasks: boolean): NavSection[] {
+// Both games behind one sidebar entry (the Runner page links to AIESECdle).
+const FUN_SECTION = section("Fun", [
+  { label: "Games", href: "/game" },
+  { label: "AIESECdle", href: "/game/aiesecdle", hiddenInSidebar: true },
+]);
+
+// Help and Profile live in the avatar menu (top right) and the page search.
+const ACCOUNT_SECTION = section("Account", [
+  { label: "Help", href: "/help", hiddenInSidebar: true },
+  { label: "Profile", href: "/profile", hiddenInSidebar: true },
+]);
+
+const ORGANIZATION_SECTION = section("Organization", [
+  { label: "Departments", href: "/organization/departments" },
+  { label: "Users", href: "/organization/users" },
+  { label: "Hierarchy", href: "/organization/hierarchy" },
+  { label: "Page Visibility", href: "/organization/pages" },
+]);
+
+// Admin, LCP, PM Managers and the VP of People Management — the same
+// org-wide reach (see isOrgManager()). PM Managers also get "My Tasks",
+// since they're Senior-Manager-tier recipients under People Management;
+// the People Management VP only assigns tasks. LCPs don't see Membership
+// Growth.
+function orgManagerSections(opts: { includeMyTasks: boolean; includeMembershipGrowth: boolean }): NavSection[] {
   return [
-    section("Overview", [
-      { label: "Dashboard", href: "/dashboard" },
-      { label: "Calendar", href: "/calendar" },
-    ]),
-    section("Organization", [
-      { label: "Departments", href: "/organization/departments" },
-      { label: "Users", href: "/organization/users" },
-      { label: "Hierarchy", href: "/organization/hierarchy" },
-      { label: "Page Visibility", href: "/organization/pages" },
-    ]),
-    section("Team Management", [
+    OVERVIEW_SECTION,
+    ORGANIZATION_SECTION,
+    section("People", [
       { label: "Team Tracker", href: "/team-tracker" },
-      { label: "Audits", href: "/audits" },
-      { label: "Internal Roles", href: "/applications" },
-      { label: "GB Meetings", href: "/gb-meetings" },
       { label: "SM Profiles", href: "/organization/senior-managers" },
       { label: "JM Profiles", href: "/organization/junior-managers" },
-      { label: "Tasks to SM", href: "/tasks-to-sm" },
-      ...(includeMyTasks ? [{ label: "My Tasks", href: "/my-tasks" }] : []),
       { label: "MB Identity", href: "/mb-identity" },
       { label: "Strikes", href: "/strikes" },
       { label: "Rewards", href: "/rewards/console" },
-      { label: "Newsletters", href: "/newsletters/console" },
+    ]),
+    section("Programs", [
+      { label: "Audits", href: "/audits" },
+      { label: "Internal Roles", href: "/applications" },
+      { label: "GB Meetings", href: "/gb-meetings" },
       { label: "PDP Tribes", href: "/pdp-tribes/console" },
+      { label: "Newsletters", href: "/newsletters/console" },
       { label: "Performance Parameters", href: "/performance-parameters" },
+      { label: "Tasks to SM", href: "/tasks-to-sm" },
+      ...(opts.includeMyTasks ? [{ label: "My Tasks", href: "/my-tasks" }] : []),
     ]),
     PERSONAL_DEVELOPMENT_SECTION,
-    section("Insights", [
+    section("Reports", [
       { label: "Weekly Reports", href: "/weekly-reports" },
       { label: "Department Reports", href: "/department-reports" },
       { label: "Analytics", href: "/analytics" },
-      { label: "Membership Growth", href: "/membership-growth" },
+      ...(opts.includeMembershipGrowth ? [{ label: "Membership Growth", href: "/membership-growth" }] : []),
       { label: "Activity Log", href: "/activity-log" },
     ]),
+    FUN_SECTION,
     ACCOUNT_SECTION,
   ];
 }
 
 export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): NavSection[] {
   if (user.role === "vice_president" && user.departments.some((d) => d.department_type === "people_management")) {
-    return orgManagerSections(false);
+    return orgManagerSections({ includeMyTasks: false, includeMembershipGrowth: true });
   }
 
   const role = user.role;
   switch (role) {
     case "administrator":
-      return orgManagerSections(false);
+      return orgManagerSections({ includeMyTasks: false, includeMembershipGrowth: true });
     case "lcp":
-      return [
-        section("Overview", [
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Calendar", href: "/calendar" },
-        ]),
-        section("Organization", [
-          { label: "Departments", href: "/organization/departments" },
-          { label: "Users", href: "/organization/users" },
-          { label: "Hierarchy", href: "/organization/hierarchy" },
-          { label: "Page Visibility", href: "/organization/pages" },
-        ]),
-        section("Team Management", [
-          { label: "Team Tracker", href: "/team-tracker" },
-          { label: "Audits", href: "/audits" },
-          { label: "Internal Roles", href: "/applications" },
-          { label: "GB Meetings", href: "/gb-meetings" },
-          { label: "SM Profiles", href: "/organization/senior-managers" },
-          { label: "JM Profiles", href: "/organization/junior-managers" },
-          { label: "Tasks to SM", href: "/tasks-to-sm" },
-          { label: "MB Identity", href: "/mb-identity" },
-          { label: "Strikes", href: "/strikes" },
-          { label: "Rewards", href: "/rewards/console" },
-          { label: "Newsletters", href: "/newsletters/console" },
-          { label: "PDP Tribes", href: "/pdp-tribes/console" },
-          { label: "Performance Parameters", href: "/performance-parameters" },
-        ]),
-        PERSONAL_DEVELOPMENT_SECTION,
-        section("Insights", [
-          { label: "Weekly Reports", href: "/weekly-reports" },
-          { label: "Department Reports", href: "/department-reports" },
-      { label: "Analytics", href: "/analytics" },
-          { label: "Activity Log", href: "/activity-log" },
-        ]),
-        ACCOUNT_SECTION,
-      ];
+      return orgManagerSections({ includeMyTasks: false, includeMembershipGrowth: false });
     case "pm_manager":
-      return orgManagerSections(true);
+      return orgManagerSections({ includeMyTasks: true, includeMembershipGrowth: true });
     case "vice_president":
       return [
-        section("Overview", [
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Calendar", href: "/calendar" },
-        ]),
+        OVERVIEW_SECTION,
         section("Organization", [{ label: "My Department", href: "/vp" }]),
-        section("Team Management", [
+        section("People", [
           { label: "Team Tracker", href: "/team-tracker" },
-          { label: "Audits", href: "/audits" },
-          { label: "Internal Roles", href: "/applications" },
           { label: "SM Profiles", href: "/organization/senior-managers" },
           { label: "JM Profiles", href: "/organization/junior-managers" },
-          { label: "Tasks to SM", href: "/tasks-to-sm" },
           { label: "MB Identity", href: "/mb-identity" },
           { label: "Strikes", href: "/strikes" },
           { label: "Rewards", href: "/rewards/console" },
+        ]),
+        section("Programs", [
+          { label: "Audits", href: "/audits" },
+          { label: "Internal Roles", href: "/applications" },
+          { label: "PDP Tribes", href: "/pdp-tribes/console" },
           { label: "Newsletters", href: "/newsletters/console" },
           { label: "Submit to Newsletter", href: "/newsletters/submit" },
-          { label: "PDP Tribes", href: "/pdp-tribes/console" },
           { label: "Performance Parameters", href: "/performance-parameters" },
+          { label: "Tasks to SM", href: "/tasks-to-sm" },
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
-        section("Insights", [
+        section("Reports", [
           { label: "Weekly Reports", href: "/weekly-reports" },
-      { label: "Analytics", href: "/analytics" },
+          { label: "Analytics", href: "/analytics" },
           { label: "Activity Log", href: "/activity-log" },
         ]),
+        FUN_SECTION,
         ACCOUNT_SECTION,
       ];
     case "senior_manager":
       return [
-        section("Overview", [
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Calendar", href: "/calendar" },
-        ]),
+        OVERVIEW_SECTION,
         section("My Team", [
           { label: "My Team", href: "/sm/team" },
           { label: "Team Building", href: "/team-building" },
@@ -172,7 +150,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "Engagement", href: "/engagement" },
           { label: "Unofficial Team Points", href: "/team-points" },
         ]),
-        section("Tasks & Audits", [
+        section("Programs", [
           { label: "My Tasks", href: "/my-tasks" },
           { label: "Audits", href: "/audits" },
           { label: "Internal Roles", href: "/applications" },
@@ -182,25 +160,24 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "MB Identity", href: "/mb-identity" },
         ]),
         PERSONAL_DEVELOPMENT_SECTION,
-        section("Insights", [
-          { label: "Activity Log", href: "/activity-log" },
-          { label: "Strikes", href: "/strikes" },
+        section("Records", [
           { label: "Rewards", href: "/rewards/console" },
+          { label: "Strikes", href: "/strikes" },
+          { label: "Activity Log", href: "/activity-log" },
         ]),
+        FUN_SECTION,
         ACCOUNT_SECTION,
       ];
     case "junior_manager":
       return [
-        section("Overview", [
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Calendar", href: "/calendar" },
-        ]),
+        OVERVIEW_SECTION,
         section("My Team", [{ label: "Team Identity", href: "/team-building" }]),
         section("Applications", [
           { label: "Internal Roles", href: "/applications" },
           { label: "PDP Tribes", href: "/pdp-tribes" },
           { label: "Submit to Newsletter", href: "/newsletters/submit" },
         ]),
+        FUN_SECTION,
         ACCOUNT_SECTION,
       ];
   }

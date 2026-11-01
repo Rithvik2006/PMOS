@@ -55,6 +55,7 @@ export function UserMenu({
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => router.push("/profile")}>Profile</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => router.push("/help")}>Help</DropdownMenuItem>
           <DropdownMenuItem onClick={() => setChangePasswordOpen(true)}>Change password</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => signOut()}>Sign out</DropdownMenuItem>

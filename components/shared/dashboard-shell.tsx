@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarNav } from "@/components/shared/sidebar-nav";
+import { PageSearch } from "@/components/shared/page-search";
 import { cn } from "@/lib/utils";
 import type { NavSection } from "@/lib/nav-config";
 import type { ReactNode } from "react";
@@ -127,7 +128,8 @@ export function DashboardShell({
               {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </Button>
             <span className="label-caps text-foreground md:hidden">TEA</span>
-            <span className="label-caps hidden text-muted-foreground md:block">SYS.STATUS: OPERATIONAL</span>
+            <PageSearch sections={navSections} />
+            <span className="label-caps hidden text-muted-foreground lg:block">SYS.STATUS: OPERATIONAL</span>
           </div>
           <div className="flex items-center gap-2">{headerRight}</div>
         </header>
