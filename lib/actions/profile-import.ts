@@ -43,9 +43,24 @@ type Person = {
   emails: string[];
   phone: string | null;
   contactEmail: string | null; // the email TEA shows (team_members.email for JMs)
+  active: boolean;
+  hasLogin: boolean;
 };
 
-export type PersonOption = { key: string; name: string; roleLabel: string };
+// For picking a person by hand: everyone in TEA, including Junior Managers
+// without a login and people who have left.
+export type PersonOption = { key: string; name: string; roleLabel: string; active: boolean; hasLogin: boolean };
+// "Junior Manager · no login · left"
+const describe = (p: Person) =>
+  [p.roleLabel, p.hasLogin ? null : "no login", p.active ? null : "left"].filter(Boolean).join(" · ");
+
+const toOption = (p: Person): PersonOption => ({
+  key: p.key,
+  name: p.name,
+  roleLabel: p.roleLabel,
+  active: p.active,
+  hasLogin: p.hasLogin,
+});
 
 export type PreviewRow = {
   rowNumber: number;
@@ -101,11 +116,11 @@ function filledByPerson(d: Tables<"personal_details"> | undefined): boolean {
 async function loadPeople() {
   const admin = createAdminClient();
   const [{ data: members }, { data: users }, { data: details }] = await Promise.all([
-    admin.from("team_members").select("id, full_name, email, phone").eq("is_active", true),
+    // Everyone — active or not — so people who've left can still be matched.
+    admin.from("team_members").select("id, full_name, email, phone, is_active"),
     admin
       .from("users")
-      .select("id, full_name, email, phone, role, team_member_id")
-      .eq("is_active", true)
+      .select("id, full_name, email, phone, role, team_member_id, is_active")
       .in("role", ["junior_manager", "senior_manager", "pm_manager", "vice_president", "lcp"]),
     admin.from("personal_details").select("*"),
   ]);
@@ -122,6 +137,8 @@ async function loadPeople() {
         emails: [m.email, login?.email].map(emailKey).filter(Boolean),
         phone: m.phone ?? login?.phone ?? null,
         contactEmail: m.email,
+        active: m.is_active,
+        hasLogin: !!login,
       };
     }),
     ...(users ?? [])
@@ -135,6 +152,8 @@ async function loadPeople() {
         emails: [emailKey(u.email)].filter(Boolean),
         phone: u.phone,
         contactEmail: u.email,
+        active: u.is_active,
+        hasLogin: true,
       })),
   ];
   const detailsFor = (p: Person) =>
@@ -142,7 +161,14 @@ async function loadPeople() {
   return { people, detailsFor };
 }
 
-function matchRow(row: MappedRow, people: Person[]): { person: Person | null; how: MatchHow; ambiguous: Person[] } {
+function matchRow(row: MappedRow, everyone: Person[]): { person: Person | null; how: MatchHow; ambiguous: Person[] } {
+  const active = everyone.filter((p) => p.active);
+  const found = matchAmong(row, active);
+  if (found.person || found.ambiguous.length > 0) return found;
+  return matchAmong(row, everyone.filter((p) => !p.active));
+}
+
+function matchAmong(row: MappedRow, people: Person[]): { person: Person | null; how: MatchHow; ambiguous: Person[] } {
   const byEmail = people.filter((p) => row.emails.some((e) => p.emails.includes(e)));
   if (byEmail.length === 1) return { person: byEmail[0], how: "email", ambiguous: [] };
   const pk = phoneKey(row.phone);
@@ -190,7 +216,7 @@ export async function previewProfileImport(input: unknown): Promise<{ rows: Prev
         role: row.role,
         status: row.status,
         resigned: isResigned(row.status),
-        ambiguous: ambiguous.map((p) => ({ key: p.key, name: p.name, roleLabel: p.roleLabel })),
+        ambiguous: ambiguous.map(toOption),
       };
       if (!person) return { ...base, match: null, alreadyFilled: false, duplicateOf: null, conflicts: [], willFill: [] };
       const duplicateOf = matchedBy.get(person.key) ?? null;
@@ -198,7 +224,7 @@ export async function previewProfileImport(input: unknown): Promise<{ rows: Prev
       const { conflicts, willFill } = plan(row, person);
       return {
         ...base,
-        match: { key: person.key, name: person.name, roleLabel: person.roleLabel, how },
+        match: { key: person.key, name: person.name, roleLabel: describe(person), how },
         alreadyFilled: detailsFor(person).some(filledByPerson),
         duplicateOf,
         conflicts,
@@ -208,7 +234,7 @@ export async function previewProfileImport(input: unknown): Promise<{ rows: Prev
 
   return {
     rows: preview,
-    people: people.map((p) => ({ key: p.key, name: p.name, roleLabel: p.roleLabel })).sort((a, b) => a.name.localeCompare(b.name)),
+    people: people.map(toOption).sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
@@ -227,7 +253,7 @@ export async function previewManualMatch(input: unknown, personKey: string): Pro
     status: row.status,
     resigned: isResigned(row.status),
     ambiguous: [],
-    match: { key: person.key, name: person.name, roleLabel: person.roleLabel, how: "chosen" },
+    match: { key: person.key, name: person.name, roleLabel: describe(person), how: "chosen" },
     alreadyFilled: detailsFor(person).some(filledByPerson),
     duplicateOf: null,
     conflicts,

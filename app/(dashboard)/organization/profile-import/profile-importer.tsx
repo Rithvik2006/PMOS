@@ -259,30 +259,13 @@ export function ProfileImporter() {
               <Section title="Not matched — pick the person, or skip">
                 {unmatched.map((r) => (
                   <RowLine key={r.rowNumber} row={r}>
-                    <select
-                      className={`${selectClass} max-w-64`}
+                    <PersonPicker
+                      rowNumber={r.rowNumber}
                       value={decisions[r.rowNumber]?.personKey ?? ""}
-                      onChange={(e) => pickPerson(r, e.target.value)}
-                      aria-label={`Match row ${r.rowNumber}`}
-                    >
-                      <option value="">Skip this row</option>
-                      {r.ambiguous.length > 0 && (
-                        <optgroup label="Possible matches">
-                          {r.ambiguous.map((p) => (
-                            <option key={p.key} value={p.key}>
-                              {p.name} · {p.roleLabel}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
-                      <optgroup label="Everyone">
-                        {preview.people.map((p) => (
-                          <option key={p.key} value={p.key}>
-                            {p.name} · {p.roleLabel}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
+                      suggestions={r.ambiguous}
+                      people={preview.people}
+                      onPick={(key) => pickPerson(r, key)}
+                    />
                   </RowLine>
                 ))}
               </Section>
@@ -434,6 +417,78 @@ function Toggle({ on, onLabel, offLabel, onChange }: { on: boolean; onLabel: str
       <button type="button" onClick={() => onChange(true)} className={`px-2.5 py-1 ${on ? "bg-primary text-primary-foreground" : ""}`}>
         {onLabel}
       </button>
+    </div>
+  );
+}
+
+const optionLabel = (p: PersonOption) =>
+  [p.name, p.roleLabel, p.hasLogin ? null : "no login", p.active ? null : "left"].filter(Boolean).join(" · ");
+
+// Everyone in TEA — Junior Managers with or without a login, Senior/PM
+// Managers, VPs and the LCP, and people who have left — with a search box
+// to narrow the list.
+function PersonPicker({
+  rowNumber,
+  value,
+  suggestions,
+  people,
+  onPick,
+}: {
+  rowNumber: number;
+  value: string;
+  suggestions: PersonOption[];
+  people: PersonOption[];
+  onPick: (key: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = q ? people.filter((p) => p.name.toLowerCase().includes(q)) : people;
+  const groups: [string, PersonOption[]][] = [
+    ["Junior Managers", shown.filter((p) => p.active && p.roleLabel === "Junior Manager")],
+    ["Senior & PM Managers", shown.filter((p) => p.active && (p.roleLabel === "Senior Manager" || p.roleLabel === "PM Manager"))],
+    ["VPs & LCP", shown.filter((p) => p.active && (p.roleLabel === "Vice President" || p.roleLabel === "LCP"))],
+    ["Left / no longer active", shown.filter((p) => !p.active)],
+  ];
+  const selected = people.find((p) => p.key === value);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search name…"
+        aria-label={`Search people for row ${rowNumber}`}
+        className={`${selectClass} w-36`}
+      />
+      <select
+        className={`${selectClass} max-w-72`}
+        value={value}
+        onChange={(e) => onPick(e.target.value)}
+        aria-label={`Match row ${rowNumber}`}
+      >
+        <option value="">Skip this row</option>
+        {selected && !shown.includes(selected) && <option value={selected.key}>{optionLabel(selected)}</option>}
+        {suggestions.length > 0 && (
+          <optgroup label="Possible matches">
+            {suggestions.map((p) => (
+              <option key={`s-${p.key}`} value={p.key}>
+                {optionLabel(p)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {groups.map(([label, list]) =>
+          list.length > 0 ? (
+            <optgroup key={label} label={`${label} (${list.length})`}>
+              {list.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {optionLabel(p)}
+                </option>
+              ))}
+            </optgroup>
+          ) : null,
+        )}
+      </select>
+      {q && <span className="text-muted-foreground text-xs">{shown.length} found</span>}
     </div>
   );
 }
