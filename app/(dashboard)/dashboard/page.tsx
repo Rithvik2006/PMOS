@@ -21,6 +21,8 @@ import { UpcomingEventsCard } from "@/components/dashboard/upcoming-events-card"
 import { ActionItemsCard } from "@/components/dashboard/action-items-card";
 import { RecentActivityCard } from "@/components/dashboard/recent-activity-card";
 import { MembershipGrowthChart } from "@/components/dashboard/membership-growth-chart";
+import { BirthdaysToday } from "@/components/shared/birthdays-today";
+import { getBirthdaysToday } from "@/lib/birthday";
 
 function StatCard({ label, value, href }: { label: string; value: number; href?: string }) {
   const content = (
@@ -34,11 +36,20 @@ function StatCard({ label, value, href }: { label: string; value: number; href?:
   return href ? <Link href={href}>{content}</Link> : content;
 }
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string }>;
-}) {
+type DashboardProps = { searchParams: Promise<{ view?: string }> };
+
+// Every role sees today's birthdays above their own dashboard.
+export default async function DashboardPage(props: DashboardProps) {
+  const [birthdays, dashboard] = await Promise.all([getBirthdaysToday(), RoleDashboard(props)]);
+  return (
+    <div className="space-y-6">
+      <BirthdaysToday people={birthdays} />
+      {dashboard}
+    </div>
+  );
+}
+
+async function RoleDashboard({ searchParams }: DashboardProps) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
