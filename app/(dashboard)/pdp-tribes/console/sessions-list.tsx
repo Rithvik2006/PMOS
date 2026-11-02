@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { eventHasStarted } from "@/lib/date";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -100,7 +101,6 @@ export async function loadSessions(
 }
 
 export function SessionsList({ sessions, emptyHint }: { sessions: SessionView[]; emptyHint: string }) {
-  const today = new Date().toISOString().slice(0, 10);
   if (sessions.length === 0) {
     return (
       <Card>
@@ -121,7 +121,7 @@ export function SessionsList({ sessions, emptyHint }: { sessions: SessionView[];
                   <Badge variant="secondary" className="ml-2">
                     {s.scope}
                   </Badge>
-                  {s.date >= today && (
+                  {!eventHasStarted(s.date, s.time) && (
                     <Badge variant="outline" className="ml-1">
                       Upcoming
                     </Badge>

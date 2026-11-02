@@ -14,6 +14,7 @@ import type { PdpQuizQuestionType } from "@/lib/validation/pdp-tribes";
 import { CheckinPanel } from "./checkin-panel";
 import { QuizPanel } from "./quiz-panel";
 import { TaskPanel } from "./task-panel";
+import { eventHasStarted } from "@/lib/date";
 
 // An item is visible to this JM if it's published and either untargeted
 // (visible to everyone enrolled) or specifically assigned to them.
@@ -113,10 +114,10 @@ export default async function PdpSubcategoryDetailPage({
   ]);
   const myRsvpOf = new Map((myRsvps ?? []).map((r) => [r.calendar_event_id, r.is_attending]));
   const myMarkOf = new Map((mySessionMarks ?? []).map((m) => [m.calendar_event_id, m]));
-  const todayStr = new Date().toISOString().slice(0, 10);
-  // A session counts as done once it's in the past or its attendance has
-  // been marked (so a session held today shows the mark the same day).
-  const sessionDone = (s: { id: string; event_date: string }) => s.event_date < todayStr || myMarkOf.has(s.id);
+  // A session counts as done once it has started (India time) or its
+  // attendance has been marked.
+  const sessionDone = (s: { id: string; event_date: string; event_time: string | null }) =>
+    eventHasStarted(s.event_date, s.event_time) || myMarkOf.has(s.id);
   const upcomingSessions = (sessions ?? []).filter((s) => !sessionDone(s));
   const pastSessions = (sessions ?? []).filter(sessionDone).reverse();
 

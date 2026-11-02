@@ -31,6 +31,15 @@ export function isoToISTInputValue(iso: string): string {
   return new Date(new Date(iso).getTime() + IST_OFFSET_MS).toISOString().slice(0, 16);
 }
 
+// Whether an event on `date` (YYYY-MM-DD) at `time` (HH:MM[:SS], IST) has
+// started. One with no time counts as started once its day is over.
+export function eventHasStarted(date: string, time: string | null, now = new Date()): boolean {
+  const ist = new Date(now.getTime() + IST_OFFSET_MS).toISOString();
+  const today = ist.slice(0, 10);
+  if (date !== today) return date < today;
+  return !!time && time <= ist.slice(11, 19);
+}
+
 // "2 hours ago" style relative time for activity feeds — falls back to a
 // plain IST date once it's more than a few weeks old, since "6 weeks ago"
 // stops being a useful unit at that point.
