@@ -19,12 +19,17 @@ import { AUDIT_MODULE_LABELS, isCycleExemption, type AuditModuleKey } from "@/li
 import { addAuditExemption, removeAuditExemption } from "@/lib/actions/audit-exemptions";
 import type { Tables } from "@/lib/types/database.types";
 
-type Target = { type: "module"; key: string } | { type: "question"; id: string } | { type: "cycle" };
+type Target =
+  | { type: "module"; key: string }
+  | { type: "question"; id: string }
+  | { type: "engagement_type"; name: string }
+  | { type: "cycle" };
 
 const CYCLE_KEY = "cycle";
 
 function targetKey(t: Target) {
   if (t.type === "cycle") return CYCLE_KEY;
+  if (t.type === "engagement_type") return `etype:${t.name}`;
   return t.type === "module" ? `module:${t.key}` : `question:${t.id}`;
 }
 
@@ -33,6 +38,7 @@ export function ExemptionDialog({
   teamLeaderId,
   teamLeaderName,
   moduleKeys,
+  requiredEngagementTypes = [],
   questions,
   existingExemptions,
 }: {
@@ -40,6 +46,9 @@ export function ExemptionDialog({
   teamLeaderId: string;
   teamLeaderName: string;
   moduleKeys: AuditModuleKey[];
+  // The cycle's compulsory engagement types, each of which can be relaxed
+  // on its own instead of the whole Engagement module.
+  requiredEngagementTypes?: string[];
   questions: Tables<"audit_questions">[];
   existingExemptions: Tables<"audit_exemptions">[];
 }) {
@@ -49,7 +58,13 @@ export function ExemptionDialog({
   const router = useRouter();
 
   const keyFor = (e: Tables<"audit_exemptions">) =>
-    isCycleExemption(e) ? CYCLE_KEY : e.module_key ? `module:${e.module_key}` : `question:${e.question_id}`;
+    isCycleExemption(e)
+      ? CYCLE_KEY
+      : e.engagement_type
+        ? `etype:${e.engagement_type}`
+        : e.module_key
+          ? `module:${e.module_key}`
+          : `question:${e.question_id}`;
 
   const initialChecked = new Set(existingExemptions.map(keyFor));
   const [checked, setChecked] = useState<Set<string>>(initialChecked);
@@ -83,8 +98,15 @@ export function ExemptionDialog({
             toAdd.push({ type: "cycle" });
             continue;
           }
-          const [type, value] = key.split(":");
-          toAdd.push(type === "module" ? { type: "module", key: value } : { type: "question", id: value });
+          const type = key.slice(0, key.indexOf(":"));
+          const value = key.slice(key.indexOf(":") + 1);
+          toAdd.push(
+            type === "module"
+              ? { type: "module", key: value }
+              : type === "etype"
+                ? { type: "engagement_type", name: value }
+                : { type: "question", id: value },
+          );
         }
       }
       const toRemove: string[] = [];
@@ -97,8 +119,9 @@ export function ExemptionDialog({
           addAuditExemption({
             audit_cycle_id: cycleId,
             team_leader_id: teamLeaderId,
-            module_key: t.type === "module" ? t.key : null,
+            module_key: t.type === "module" ? t.key : t.type === "engagement_type" ? "engagement" : null,
             question_id: t.type === "question" ? t.id : null,
+            engagement_type: t.type === "engagement_type" ? t.name : null,
             // "cycle" leaves both null, meaning relaxed from the whole audit.
             reason: reason || "",
           }),
@@ -144,14 +167,36 @@ export function ExemptionDialog({
                 <p className="text-sm font-medium">Modules</p>
                 <div className="space-y-1.5 rounded-md border p-3">
                   {moduleKeys.map((key) => (
-                    <label key={key} className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={checked.has(`module:${key}`)}
-                        onCheckedChange={() => toggle({ type: "module", key })}
-                        disabled={cycleExempt}
-                      />
-                      {AUDIT_MODULE_LABELS[key]}
-                    </label>
+                    <div key={key} className="space-y-1.5">
+                      <label className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={checked.has(`module:${key}`)}
+                          onCheckedChange={() => toggle({ type: "module", key })}
+                          disabled={cycleExempt}
+                        />
+                        {AUDIT_MODULE_LABELS[key]}
+                      </label>
+                      {key === "engagement" && requiredEngagementTypes.length > 0 && (
+                        <div className="space-y-1.5 pl-6">
+                          <p className="text-muted-foreground text-xs">
+                            Or relax just some compulsory engagements:
+                          </p>
+                          {requiredEngagementTypes.map((name) => {
+                            const wholeModule = checked.has("module:engagement");
+                            return (
+                              <label key={name} className="flex items-center gap-2 text-sm">
+                                <Checkbox
+                                  checked={wholeModule || checked.has(`etype:${name}`)}
+                                  onCheckedChange={() => toggle({ type: "engagement_type", name })}
+                                  disabled={cycleExempt || wholeModule}
+                                />
+                                {name}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   ))}
                 </div>
               </div>

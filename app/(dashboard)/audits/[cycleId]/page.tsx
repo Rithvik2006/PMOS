@@ -30,7 +30,12 @@ import { getModuleCompletionMap, getMissingEngagementTypes, getGbWithoutPdpSlot 
 import { resultBadgeVariant } from "@/lib/status-colors";
 import { StatusPieChart } from "@/components/shared/status-pie-chart";
 import { formatIST } from "@/lib/date";
-import { hasCycleExemption, isCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
+import {
+  hasCycleExemption,
+  isCycleExemption,
+  requiredEngagementTypesFor,
+  type AuditModuleKey,
+} from "@/lib/audit-modules";
 import { BackLink } from "@/components/shared/back-link";
 import type { Json, Tables } from "@/lib/types/database.types";
 
@@ -128,6 +133,8 @@ export default async function AuditCycleConfigurePage({
   const effectiveDeadlineFor = (teamLeaderId: string): string =>
     extensionByTeamLeader.get(teamLeaderId)?.extended_deadline ?? cycleSubmissionDeadline;
   const moduleKeys = (requirements ?? []).map((r) => r.module_key as AuditModuleKey);
+  const cycleEngagementTypes =
+    (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
 
   const nextOrder = (questions ?? []).reduce((max, q) => Math.max(max, q.question_order), 0) + 1;
   const sectionSuggestions = [
@@ -144,8 +151,8 @@ export default async function AuditCycleConfigurePage({
     const myExemptions = exemptionsByTeamLeader.get(user.id) ?? [];
     const isCycleRelaxed = hasCycleExemption(myExemptions);
     const relaxedReason = myExemptions.find(isCycleExemption)?.reason || "No reason given";
-    const requiredEngagementTypes =
-      (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
+    // Types relaxed for this Senior Manager don't have to be logged.
+    const requiredEngagementTypes = requiredEngagementTypesFor(cycleEngagementTypes, myExemptions);
     const [completion, missingEngagementTypes, gbWithoutPdpSlot, { data: submission }] = await Promise.all([
       getModuleCompletionMap(supabase, moduleKeys, user.id, cycle.period, requiredEngagementTypes, effectiveDeadlineFor(user.id)),
       getMissingEngagementTypes(supabase, user.id, cycle.period, requiredEngagementTypes, effectiveDeadlineFor(user.id)),
@@ -397,6 +404,7 @@ export default async function AuditCycleConfigurePage({
                               teamLeaderId={team.team_leader_id}
                               teamLeaderName={team.team_leader?.full_name ?? "this Team Leader"}
                               moduleKeys={moduleKeys}
+                              requiredEngagementTypes={cycleEngagementTypes}
                               questions={questions ?? []}
                               existingExemptions={teamExemptions}
                             />

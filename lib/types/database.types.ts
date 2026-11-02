@@ -866,6 +866,7 @@ export type Database = {
           audit_cycle_id: string
           created_at: string
           created_by: string | null
+          engagement_type: string | null
           id: string
           module_key: string | null
           question_id: string | null
@@ -878,6 +879,7 @@ export type Database = {
           audit_cycle_id: string
           created_at?: string
           created_by?: string | null
+          engagement_type?: string | null
           id?: string
           module_key?: string | null
           question_id?: string | null
@@ -890,6 +892,7 @@ export type Database = {
           audit_cycle_id?: string
           created_at?: string
           created_by?: string | null
+          engagement_type?: string | null
           id?: string
           module_key?: string | null
           question_id?: string | null

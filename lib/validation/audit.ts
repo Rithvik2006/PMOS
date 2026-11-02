@@ -100,11 +100,18 @@ export const auditExemptionFormSchema = z
     team_leader_id: z.string().uuid(),
     module_key: z.string().nullable(),
     question_id: z.string().uuid().nullable(),
+    // Relaxes just this compulsory engagement type (module_key must be
+    // "engagement") rather than the whole module.
+    engagement_type: z.string().trim().min(1).max(100).nullable().optional(),
     reason: z.string().trim().max(500).optional().or(z.literal("")),
   })
   .refine((v) => !(v.module_key !== null && v.question_id !== null), {
     message: "At most one of module_key or question_id may be set",
     path: ["module_key"],
+  })
+  .refine((v) => !v.engagement_type || v.module_key === "engagement", {
+    message: "An engagement type can only be relaxed under the Engagement module",
+    path: ["engagement_type"],
   });
 
 export type AuditExemptionFormValues = z.infer<typeof auditExemptionFormSchema>;

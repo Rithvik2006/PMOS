@@ -13,7 +13,12 @@ import {
   MEMBER_TIMESTAMP_MODULE_KEYS,
   type MemberTimestampModuleKey,
 } from "@/lib/audit-completion";
-import { AUDIT_MODULE_LABELS, type AuditModuleKey } from "@/lib/audit-modules";
+import {
+  AUDIT_MODULE_LABELS,
+  exemptModuleKeysOf,
+  requiredEngagementTypesFor,
+  type AuditModuleKey,
+} from "@/lib/audit-modules";
 import { AUDIT_QUESTION_TYPE_LABELS } from "@/lib/validation/audit";
 import { ReviewForm } from "./review-form";
 import { FinalizeForm } from "./finalize-form";
@@ -81,7 +86,11 @@ export default async function AuditSubmissionReviewPage({
 
   if (!cycle) notFound();
 
-  const exemptModuleKeys = new Set((exemptions ?? []).map((e) => e.module_key).filter((k): k is string => !!k));
+  const exemptModuleKeys = exemptModuleKeysOf(exemptions ?? []);
+  // Compulsory engagement types relaxed for this Team Leader one by one.
+  const relaxedEngagementTypes = new Set(
+    (exemptions ?? []).map((e) => e.engagement_type).filter((t): t is string => !!t),
+  );
   const exemptQuestionIds = new Set(
     (exemptions ?? []).map((e) => e.question_id).filter((id): id is string => !!id),
   );
@@ -97,6 +106,7 @@ export default async function AuditSubmissionReviewPage({
   );
   const requiredEngagementTypes =
     (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
+  const engagementTypesToLog = requiredEngagementTypesFor(requiredEngagementTypes, exemptions ?? []);
   const teamDeadline = await getTeamDeadline(supabase, cycle, submission.team_leader_id);
   const [completion, missingEngagementTypes, gbWithoutPdpSlot, lastUpdated, memberTimestampEntries] = await Promise.all([
     getModuleCompletionMap(
@@ -104,14 +114,14 @@ export default async function AuditSubmissionReviewPage({
       moduleKeys,
       submission.team_leader_id,
       cycle.period,
-      requiredEngagementTypes,
+      engagementTypesToLog,
       teamDeadline,
     ),
     getMissingEngagementTypes(
       supabase,
       submission.team_leader_id,
       cycle.period,
-      requiredEngagementTypes,
+      engagementTypesToLog,
       teamDeadline,
     ),
     moduleKeys.includes("pdp_tribes")
@@ -192,9 +202,16 @@ export default async function AuditSubmissionReviewPage({
                     <span className="text-muted-foreground text-xs">Compulsory engagements:</span>
                     {requiredEngagementTypes.map((t) => {
                       const missing = missingEngagementTypes.includes(t);
+                      if (exempt || relaxedEngagementTypes.has(t)) {
+                        return (
+                          <Badge key={t} variant="secondary">
+                            {exempt ? t : `${t} · Relaxed`}
+                          </Badge>
+                        );
+                      }
                       return (
-                        <Badge key={t} variant={exempt ? "secondary" : missing ? "destructive" : "success"}>
-                          {exempt ? t : `${missing ? "✗" : "✓"} ${t}`}
+                        <Badge key={t} variant={missing ? "destructive" : "success"}>
+                          {`${missing ? "✗" : "✓"} ${t}`}
                         </Badge>
                       );
                     })}

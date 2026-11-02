@@ -10,7 +10,12 @@ import {
   getGbWithoutPdpSlot,
   getTeamDeadline,
 } from "@/lib/audit-completion";
-import { hasCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
+import {
+  exemptModuleKeysOf,
+  hasCycleExemption,
+  requiredEngagementTypesFor,
+  type AuditModuleKey,
+} from "@/lib/audit-modules";
 import type { Json } from "@/lib/types/database.types";
 
 // Senior Manager submits (or resubmits) their audit checklist + custom
@@ -110,17 +115,20 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
     supabase.from("audit_questions").select("*").eq("audit_cycle_id", cycleId),
     supabase
       .from("audit_exemptions")
-      .select("module_key, question_id")
+      .select("module_key, question_id, engagement_type")
       .eq("audit_cycle_id", cycleId)
       .eq("team_leader_id", actor.id),
   ]);
 
-  const exemptModuleKeys = new Set((exemptions ?? []).map((e) => e.module_key).filter((k): k is string => !!k));
+  const exemptModuleKeys = exemptModuleKeysOf(exemptions ?? []);
   const exemptQuestionIds = new Set((exemptions ?? []).map((e) => e.question_id).filter((id): id is string => !!id));
 
   const moduleKeys = (requirements ?? []).map((r) => r.module_key as AuditModuleKey);
-  const requiredEngagementTypes =
-    (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
+  // Types relaxed for this Senior Manager don't have to be logged.
+  const requiredEngagementTypes = requiredEngagementTypesFor(
+    (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [],
+    exemptions ?? [],
+  );
   const teamDeadline = await getTeamDeadline(supabase, cycle, actor.id);
   const completion = await getModuleCompletionMap(
     supabase,

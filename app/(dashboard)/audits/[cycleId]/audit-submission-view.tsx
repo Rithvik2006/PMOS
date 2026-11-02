@@ -22,6 +22,7 @@ import {
   AUDIT_MODULE_LABELS,
   AUDIT_MODULE_LINKS,
   AUDIT_MODULES_WITHOUT_FILL_IN_LINK,
+  exemptModuleKeysOf,
   type AuditModuleKey,
 } from "@/lib/audit-modules";
 import { AuditResources } from "./audit-resources";
@@ -103,9 +104,9 @@ export function AuditSubmissionView({
 }) {
   const instructionsByModule = new Map(requirements.map((r) => [r.module_key, r.instructions]));
   const requiredEngagementTypes = requirements.find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
-  const exemptModuleKeys = new Set(
-    exemptions.map((e) => e.module_key).filter((k): k is string => !!k),
-  );
+  const exemptModuleKeys = exemptModuleKeysOf(exemptions);
+  // Compulsory engagement types relaxed for this person one by one.
+  const relaxedEngagementTypes = new Set(exemptions.map((e) => e.engagement_type).filter((t): t is string => !!t));
   const exemptQuestionIds = new Set(
     exemptions.map((e) => e.question_id).filter((id): id is string => !!id),
   );
@@ -291,9 +292,16 @@ export function AuditSubmissionView({
                       <span className="text-muted-foreground text-xs">Compulsory engagements:</span>
                       {requiredEngagementTypes.map((t) => {
                         const missing = missingEngagementTypes.includes(t);
+                        if (exempt || relaxedEngagementTypes.has(t)) {
+                          return (
+                            <Badge key={t} variant="secondary">
+                              {exempt ? t : `${t} · Relaxed`}
+                            </Badge>
+                          );
+                        }
                         return (
-                          <Badge key={t} variant={exempt ? "secondary" : missing ? "destructive" : "success"}>
-                            {exempt ? t : `${missing ? "✗" : "✓"} ${t}`}
+                          <Badge key={t} variant={missing ? "destructive" : "success"}>
+                            {`${missing ? "✗" : "✓"} ${t}`}
                           </Badge>
                         );
                       })}

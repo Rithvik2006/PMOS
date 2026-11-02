@@ -12,6 +12,21 @@ export function isCycleExemption(e: { module_key: string | null; question_id: st
 export function hasCycleExemption(exemptions: { module_key: string | null; question_id: string | null }[]): boolean {
   return exemptions.some(isCycleExemption);
 }
+
+type ModuleExemption = { module_key: string | null; engagement_type?: string | null };
+
+// Modules relaxed as a whole. A row with engagement_type set only relaxes
+// that one compulsory engagement type, not the Engagement module.
+export function exemptModuleKeysOf(exemptions: ModuleExemption[]): Set<string> {
+  return new Set(exemptions.filter((e) => e.module_key && !e.engagement_type).map((e) => e.module_key as string));
+}
+
+// Compulsory engagement types this Team Leader still has to log, once any
+// relaxed for them are taken out.
+export function requiredEngagementTypesFor(required: string[], exemptions: ModuleExemption[]): string[] {
+  const relaxed = new Set(exemptions.map((e) => e.engagement_type).filter((t): t is string => !!t));
+  return required.filter((t) => !relaxed.has(t));
+}
 export const AUDIT_MODULE_KEYS = [
   "personal_details",
   "personal_pdp",

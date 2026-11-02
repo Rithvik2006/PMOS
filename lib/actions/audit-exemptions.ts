@@ -23,6 +23,7 @@ export async function addAuditExemption(values: unknown) {
       team_leader_id: parsed.team_leader_id,
       module_key: parsed.module_key,
       question_id: parsed.question_id,
+      engagement_type: parsed.engagement_type ?? null,
       reason: parsed.reason || null,
     })
     .select()
