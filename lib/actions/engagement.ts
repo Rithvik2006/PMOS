@@ -12,8 +12,14 @@ import {
   SYNERGY_MEET_TYPE,
 } from "@/lib/validation/engagement";
 import { parseOrThrow } from "@/lib/validation/parse";
+import { r2DeleteObject, R2_PRIVATE_BUCKET } from "@/lib/r2-client";
 
-const ENGAGEMENT_BUCKET = "engagement-files";
+// Meeting uploads live in R2 under engagement-files/<path> (the path is what
+// the meeting rows store). Best-effort: a file that fails to delete is left
+// behind rather than failing the edit/delete that's already been saved.
+async function removeEngagementFiles(paths: string[]) {
+  await Promise.allSettled(paths.map((p) => r2DeleteObject(R2_PRIVATE_BUCKET, `engagement-files/${p}`)));
+}
 
 // Who a Synergy Meet was held with: another team or a PM Manager (both
 // null for every other type). Checked with the service-role client since a
@@ -262,13 +268,21 @@ export async function updateEngagementMeeting(
   const toAdd = parsed.screenshot_paths.filter((p) => !existingPaths.has(p));
 
   if (toRemove.length > 0) {
-    const admin = createAdminClient();
-    await admin.storage.from(ENGAGEMENT_BUCKET).remove(toRemove.map((s) => s.file_url));
     await supabase
       .from("engagement_meeting_screenshots")
       .delete()
       .in("id", toRemove.map((s) => s.id));
   }
+  // Drop removed screenshots and any agenda/presentation/MoM file that was
+  // replaced or cleared.
+  const replaced = [
+    [before.agenda_image_url, updated.agenda_image_url],
+    [before.presentation_url, updated.presentation_url],
+    [before.mom_url, updated.mom_url],
+  ]
+    .filter(([was, now]) => was && was !== now)
+    .map(([was]) => was as string);
+  await removeEngagementFiles([...toRemove.map((s) => s.file_url), ...replaced]);
   if (toAdd.length > 0) {
     const keptCount = (existingScreenshots?.length ?? 0) - toRemove.length;
     const { error: addError } = await supabase.from("engagement_meeting_screenshots").insert(
@@ -356,16 +370,14 @@ export async function deleteEngagementMeeting(meetingId: string, overrideReason?
     before.mom_url,
   ].filter((p): p is string => !!p);
 
-  if (filePaths.length > 0) {
-    const admin = createAdminClient();
-    await admin.storage.from(ENGAGEMENT_BUCKET).remove(filePaths);
-  }
-
   await supabase.from("engagement_meeting_screenshots").delete().eq("engagement_meeting_id", meetingId);
   await supabase.from("engagement_attendance").delete().eq("engagement_meeting_id", meetingId);
 
   const { error } = await supabase.from("engagement_meetings").delete().eq("id", meetingId);
   if (error) throw new Error(error.message);
+
+  // Files go only once the meeting is really gone.
+  await removeEngagementFiles(filePaths);
 
   await logActivity({
     actor,
