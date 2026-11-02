@@ -497,10 +497,11 @@ export default async function TeamTrackerDetailPage({
                       )}
                     </div>
                   </div>
-                  {meeting.synergy_team_id && (
+                  {(meeting.synergy_team_id || meeting.synergy_user_id) && (
                     <p>
                       <span className="font-medium">Synergy meet with: </span>
-                      {synergyLabelById.get(meeting.synergy_team_id) ?? "A team that's no longer active"}
+                      {synergyLabelById.get(meeting.synergy_team_id ?? meeting.synergy_user_id ?? "") ??
+                        (meeting.synergy_team_id ? "A team that's no longer active" : "A PM Manager who's no longer active")}
                     </p>
                   )}
                   {meeting.agenda && (

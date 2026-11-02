@@ -27,7 +27,9 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -109,9 +111,9 @@ export function AddMeetingDialog({
 }: {
   teamId: string;
   members: { id: string; full_name: string }[];
-  // Teams a Synergy Meet can be held with, as "Team Leader · Team Name ·
-  // Department" (this team is filtered out here).
-  synergyTeams?: { id: string; label: string }[];
+  // Who a Synergy Meet can be held with: teams as "Team Leader · Team Name ·
+  // Department" (this team is filtered out here), then PM Managers.
+  synergyTeams?: { id: string; label: string; kind: "team" | "pm_manager" }[];
   // When provided, the dialog edits this meeting instead of creating a new
   // one — same form, different submit target.
   meeting?: Tables<"engagement_meetings">;
@@ -153,7 +155,7 @@ export function AddMeetingDialog({
           ),
           o2o_member_id:
             meeting.engagement_type === "O2O" ? (existingAttendance?.[0]?.team_member_id ?? "") : "",
-          synergy_team_id: meeting.synergy_team_id ?? "",
+          synergy_with: meeting.synergy_team_id ?? meeting.synergy_user_id ?? "",
         }
       : {
           team_id: teamId,
@@ -168,12 +170,16 @@ export function AddMeetingDialog({
           screenshot_paths: [],
           attendance: Object.fromEntries(members.map((m) => [m.id, "present" as const])),
           o2o_member_id: "",
-          synergy_team_id: "",
+          synergy_with: "",
         },
   });
   const isO2O = form.watch("engagement_type") === "O2O";
   const isSynergy = form.watch("engagement_type") === SYNERGY_MEET_TYPE;
   const otherTeams = synergyTeams.filter((t) => t.id !== teamId);
+  const synergyGroups = [
+    { label: "Teams", options: otherTeams.filter((t) => t.kind === "team") },
+    { label: "PM Managers", options: otherTeams.filter((t) => t.kind === "pm_manager") },
+  ].filter((g) => g.options.length > 0);
 
   async function handleScreenshotFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -353,28 +359,33 @@ export function AddMeetingDialog({
             {isSynergy && (
               <FormField
                 control={form.control}
-                name="synergy_team_id"
+                name="synergy_with"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Which team was the Synergy Meet with?</FormLabel>
+                    <FormLabel>Who was the Synergy Meet with?</FormLabel>
                     <Select
                       value={field.value || TEAM_UNSET_SENTINEL}
                       onValueChange={(v) => field.onChange(v === TEAM_UNSET_SENTINEL ? "" : v)}
                     >
                       <FormControl>
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select a team">
+                          <SelectValue placeholder="Select a team or PM Manager">
                             {(value: string | null) =>
-                              otherTeams.find((t) => t.id === value)?.label ?? "Select a team"
+                              otherTeams.find((t) => t.id === value)?.label ?? "Select a team or PM Manager"
                             }
                           </SelectValue>
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {otherTeams.map((t) => (
-                          <SelectItem key={t.id} value={t.id}>
-                            {t.label}
-                          </SelectItem>
+                        {synergyGroups.map((g) => (
+                          <SelectGroup key={g.label}>
+                            <SelectLabel>{g.label}</SelectLabel>
+                            {g.options.map((t) => (
+                              <SelectItem key={t.id} value={t.id}>
+                                {t.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
                         ))}
                       </SelectContent>
                     </Select>

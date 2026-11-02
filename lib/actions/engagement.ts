@@ -15,20 +15,26 @@ import { parseOrThrow } from "@/lib/validation/parse";
 
 const ENGAGEMENT_BUCKET = "engagement-files";
 
-// The team a Synergy Meet was held with, or null for every other type. It
-// has to be a real team other than the meeting's own. Checked with the
-// service-role client since a Senior Manager can't read other teams.
-async function resolveSynergyTeamId(
-  parsed: { engagement_type?: string; synergy_team_id?: string },
+// Who a Synergy Meet was held with: another team or a PM Manager (both
+// null for every other type). Checked with the service-role client since a
+// Senior Manager can't read other teams.
+async function resolveSynergyWith(
+  parsed: { engagement_type?: string; synergy_with?: string },
   ownTeamId: string,
-): Promise<string | null> {
-  if (parsed.engagement_type !== SYNERGY_MEET_TYPE) return null;
-  const id = parsed.synergy_team_id;
-  if (!id) throw new Error("Select the team this Synergy Meet was with");
+): Promise<{ synergy_team_id: string | null; synergy_user_id: string | null }> {
+  const none = { synergy_team_id: null, synergy_user_id: null };
+  if (parsed.engagement_type !== SYNERGY_MEET_TYPE) return none;
+  const id = parsed.synergy_with;
+  if (!id) throw new Error("Select who this Synergy Meet was with");
   if (id === ownTeamId) throw new Error("A Synergy Meet has to be with a different team");
-  const { data } = await createAdminClient().from("teams").select("id").eq("id", id).maybeSingle();
-  if (!data) throw new Error("That team no longer exists");
-  return id;
+  const admin = createAdminClient();
+  const [{ data: team }, { data: pmManager }] = await Promise.all([
+    admin.from("teams").select("id").eq("id", id).maybeSingle(),
+    admin.from("users").select("id").eq("id", id).eq("role", "pm_manager").maybeSingle(),
+  ]);
+  if (team) return { ...none, synergy_team_id: id };
+  if (pmManager) return { ...none, synergy_user_id: id };
+  throw new Error("That team or PM Manager no longer exists");
 }
 
 // Senior Manager records an engagement meeting for their own team; an
@@ -59,13 +65,13 @@ export async function createEngagementMeeting(values: unknown) {
     .eq("team_id", teamId)
     .eq("is_active", true);
 
-  const synergyTeamId = await resolveSynergyTeamId(parsed, teamId);
+  const synergy = await resolveSynergyWith(parsed, teamId);
 
   const { data: meeting, error } = await supabase
     .from("engagement_meetings")
     .insert({
       team_id: teamId,
-      synergy_team_id: synergyTeamId,
+      ...synergy,
       meeting_date: parsed.meeting_date,
       meeting_time: parsed.meeting_time || null,
       engagement_type: parsed.engagement_type || null,
@@ -225,12 +231,12 @@ export async function updateEngagementMeeting(
 
   const isOverride = await authorizeEngagementMeetingActor(actor, team.team_leader_id, overrideReason);
 
-  const synergyTeamId = await resolveSynergyTeamId(parsed, before.team_id);
+  const synergy = await resolveSynergyWith(parsed, before.team_id);
 
   const { data: updated, error } = await supabase
     .from("engagement_meetings")
     .update({
-      synergy_team_id: synergyTeamId,
+      ...synergy,
       meeting_date: parsed.meeting_date,
       meeting_time: parsed.meeting_time || null,
       engagement_type: parsed.engagement_type || null,

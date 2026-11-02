@@ -69,19 +69,19 @@ const engagementMeetingBaseSchema = z.object({
   // Who the O2O was with — required only when engagement_type is O2O.
   // That person is the sole attendance record created for the meeting.
   o2o_member_id: z.string().uuid().optional().or(z.literal("")),
-  // Which team a Synergy Meet was held with — required only for that type,
-  // ignored (and cleared) for every other.
-  synergy_team_id: z.string().uuid().optional().or(z.literal("")),
+  // Who a Synergy Meet was held with: another team or a PM Manager, by id.
+  // Required only for that type, ignored (and cleared) for every other.
+  synergy_with: z.string().uuid().optional().or(z.literal("")),
 });
 
 export const SYNERGY_MEET_TYPE = "Synergy Meet";
 
 export const engagementMeetingFormSchema = engagementMeetingBaseSchema.superRefine((values, ctx) => {
-  if (values.engagement_type === SYNERGY_MEET_TYPE && !values.synergy_team_id) {
+  if (values.engagement_type === SYNERGY_MEET_TYPE && !values.synergy_with) {
     ctx.addIssue({
       code: "custom",
-      message: "Select the team this Synergy Meet was with",
-      path: ["synergy_team_id"],
+      message: "Select who this Synergy Meet was with",
+      path: ["synergy_with"],
     });
   }
   if (values.engagement_type === "O2O") {

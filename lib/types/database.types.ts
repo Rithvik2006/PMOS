@@ -1554,6 +1554,7 @@ export type Database = {
           presentation_url: string | null
           qualitative_feedback: string | null
           synergy_team_id: string | null
+          synergy_user_id: string | null
           team_id: string
           updated_at: string
           updated_by: string | null
@@ -1571,6 +1572,7 @@ export type Database = {
           presentation_url?: string | null
           qualitative_feedback?: string | null
           synergy_team_id?: string | null
+          synergy_user_id?: string | null
           team_id: string
           updated_at?: string
           updated_by?: string | null
@@ -1588,6 +1590,7 @@ export type Database = {
           presentation_url?: string | null
           qualitative_feedback?: string | null
           synergy_team_id?: string | null
+          synergy_user_id?: string | null
           team_id?: string
           updated_at?: string
           updated_by?: string | null
@@ -1596,6 +1599,13 @@ export type Database = {
           {
             foreignKeyName: "engagement_meetings_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engagement_meetings_synergy_user_id_fkey"
+            columns: ["synergy_user_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
