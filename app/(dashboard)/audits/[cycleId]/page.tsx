@@ -147,8 +147,8 @@ export default async function AuditCycleConfigurePage({
     const requiredEngagementTypes =
       (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
     const [completion, missingEngagementTypes, gbWithoutPdpSlot, { data: submission }] = await Promise.all([
-      getModuleCompletionMap(supabase, moduleKeys, user.id, cycle.period, requiredEngagementTypes),
-      getMissingEngagementTypes(supabase, user.id, cycle.period, requiredEngagementTypes),
+      getModuleCompletionMap(supabase, moduleKeys, user.id, cycle.period, requiredEngagementTypes, effectiveDeadlineFor(user.id)),
+      getMissingEngagementTypes(supabase, user.id, cycle.period, requiredEngagementTypes, effectiveDeadlineFor(user.id)),
       moduleKeys.includes("pdp_tribes") ? getGbWithoutPdpSlot(supabase, user.id) : Promise.resolve([] as string[]),
       supabase
         .from("audit_submissions")

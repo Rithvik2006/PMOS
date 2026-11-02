@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guards";
 import { logActivity } from "@/lib/activity-log";
-import { getModuleCompletionMap, getMissingEngagementTypes, getGbWithoutPdpSlot } from "@/lib/audit-completion";
+import {
+  getModuleCompletionMap,
+  getMissingEngagementTypes,
+  getGbWithoutPdpSlot,
+  getTeamDeadline,
+} from "@/lib/audit-completion";
 import { hasCycleExemption, type AuditModuleKey } from "@/lib/audit-modules";
 import type { Json } from "@/lib/types/database.types";
 
@@ -116,11 +121,19 @@ export async function submitAuditSubmission(cycleId: string, answers: Record<str
   const moduleKeys = (requirements ?? []).map((r) => r.module_key as AuditModuleKey);
   const requiredEngagementTypes =
     (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
-  const completion = await getModuleCompletionMap(supabase, moduleKeys, actor.id, cycle.period, requiredEngagementTypes);
+  const teamDeadline = await getTeamDeadline(supabase, cycle, actor.id);
+  const completion = await getModuleCompletionMap(
+    supabase,
+    moduleKeys,
+    actor.id,
+    cycle.period,
+    requiredEngagementTypes,
+    teamDeadline,
+  );
   const incompleteModules = moduleKeys.filter((key) => !completion[key] && !exemptModuleKeys.has(key));
   if (incompleteModules.length > 0) {
     const missingTypes = incompleteModules.includes("engagement")
-      ? await getMissingEngagementTypes(supabase, actor.id, cycle.period, requiredEngagementTypes)
+      ? await getMissingEngagementTypes(supabase, actor.id, cycle.period, requiredEngagementTypes, teamDeadline)
       : [];
     const gbWithoutSlot = incompleteModules.includes("pdp_tribes")
       ? await getGbWithoutPdpSlot(supabase, actor.id)

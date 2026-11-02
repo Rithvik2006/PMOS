@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   getModuleCompletionMap,
+  getTeamDeadline,
   getMissingEngagementTypes,
   getGbWithoutPdpSlot,
   getModuleLastUpdated,
@@ -96,9 +97,23 @@ export default async function AuditSubmissionReviewPage({
   );
   const requiredEngagementTypes =
     (requirements ?? []).find((r) => r.module_key === "engagement")?.required_engagement_types ?? [];
+  const teamDeadline = await getTeamDeadline(supabase, cycle, submission.team_leader_id);
   const [completion, missingEngagementTypes, gbWithoutPdpSlot, lastUpdated, memberTimestampEntries] = await Promise.all([
-    getModuleCompletionMap(supabase, moduleKeys, submission.team_leader_id, cycle.period, requiredEngagementTypes),
-    getMissingEngagementTypes(supabase, submission.team_leader_id, cycle.period, requiredEngagementTypes),
+    getModuleCompletionMap(
+      supabase,
+      moduleKeys,
+      submission.team_leader_id,
+      cycle.period,
+      requiredEngagementTypes,
+      teamDeadline,
+    ),
+    getMissingEngagementTypes(
+      supabase,
+      submission.team_leader_id,
+      cycle.period,
+      requiredEngagementTypes,
+      teamDeadline,
+    ),
     moduleKeys.includes("pdp_tribes")
       ? getGbWithoutPdpSlot(supabase, submission.team_leader_id)
       : Promise.resolve([] as string[]),
