@@ -58,26 +58,54 @@ export async function getTeamDeadline(
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
-// The team's engagement meetings that count for an audit cycle: from the
-// start of the cycle's month up to its submission deadline (India time), so
-// meetings held after the month ends but before the deadline still count,
-// and moving the deadline moves the cut-off with it. A meeting on the
-// deadline day counts unless its recorded time is after the deadline's.
-// Without a deadline the cut-off is the end of the month.
-async function cycleMeetings(supabase: SB, teamId: string, period: string, deadline?: string) {
+// ISO instant -> [date, time] as India wall-clock, to compare against a
+// meeting's meeting_date/meeting_time.
+function istParts(iso: string): [string, string] {
+  const ist = new Date(new Date(iso).getTime() + IST_OFFSET_MS).toISOString();
+  return [ist.slice(0, 10), ist.slice(11, 19)];
+}
+
+// The Team Leader's deadline for the audit cycle before this one (the
+// latest cycle with an earlier period), or null if there isn't one.
+async function previousCycleDeadline(supabase: SB, period: string, teamLeaderId: string): Promise<string | null> {
+  const { data: prev } = await supabase
+    .from("audit_cycles")
+    .select("id, submission_deadline")
+    .lt("period", period)
+    .order("period", { ascending: false })
+    .order("submission_deadline", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return prev ? getTeamDeadline(supabase, prev, teamLeaderId) : null;
+}
+
+// The team's engagement meetings that count for an audit cycle: those after
+// the team's deadline for the previous cycle, up to and including its
+// deadline for this one (India time), so every meeting counts towards
+// exactly one audit and moving either deadline moves the window with it. On
+// a deadline day a meeting belongs to the cycle whose deadline it falls on
+// or before; one with no recorded time counts as on or before. With no
+// previous cycle the window starts at the cycle's month; without a deadline
+// it ends with the month.
+async function cycleMeetings(supabase: SB, teamId: string, teamLeaderId: string, period: string, deadline?: string) {
+  const prevDeadline = await previousCycleDeadline(supabase, period, teamLeaderId);
+  const [firstDate, afterTime] = prevDeadline ? istParts(prevDeadline) : [period, null];
   const query = supabase
     .from("engagement_meetings")
     .select("engagement_type, meeting_date, meeting_time")
     .eq("team_id", teamId)
-    .gte("meeting_date", period);
+    .gte("meeting_date", firstDate);
+  const afterStart = (m: { meeting_date: string; meeting_time: string | null }) =>
+    afterTime === null || m.meeting_date > firstDate || (!!m.meeting_time && m.meeting_time > afterTime);
   if (!deadline) {
     const { data } = await query.lt("meeting_date", shiftPeriod(period, 1));
-    return data ?? [];
+    return (data ?? []).filter(afterStart);
   }
-  const ist = new Date(new Date(deadline).getTime() + IST_OFFSET_MS).toISOString();
-  const [lastDate, lastTime] = [ist.slice(0, 10), ist.slice(11, 19)];
+  const [lastDate, lastTime] = istParts(deadline);
   const { data } = await query.lte("meeting_date", lastDate);
-  return (data ?? []).filter((m) => m.meeting_date < lastDate || !m.meeting_time || m.meeting_time <= lastTime);
+  return (data ?? []).filter(
+    (m) => afterStart(m) && (m.meeting_date < lastDate || !m.meeting_time || m.meeting_time <= lastTime),
+  );
 }
 
 // Which of the compulsory engagement types the Team Leader's team hasn't
@@ -95,7 +123,7 @@ export async function getMissingEngagementTypes(
   const { data: team } = await supabase.from("teams").select("id").eq("team_leader_id", teamLeaderId).maybeSingle();
   if (!team) return requiredTypes;
 
-  const meetings = await cycleMeetings(supabase, team.id, period, deadline);
+  const meetings = await cycleMeetings(supabase, team.id, teamLeaderId, period, deadline);
   const logged = new Set(meetings.map((m) => normalizeEngagementType(m.engagement_type ?? "")));
   return requiredTypes.filter((t) => !logged.has(normalizeEngagementType(t)));
 }
@@ -229,16 +257,7 @@ export async function isModuleComplete(
     }
     case "engagement": {
       if (!team) return false;
-      if (deadline) {
-        if ((await cycleMeetings(supabase, team.id, period, deadline)).length === 0) return false;
-      } else {
-        const { count } = await supabase
-          .from("engagement_meetings")
-          .select("id", { count: "exact", head: true })
-          .eq("team_id", team.id)
-          .gte("meeting_date", period);
-        if ((count ?? 0) === 0) return false;
-      }
+      if ((await cycleMeetings(supabase, team.id, teamLeaderId, period, deadline)).length === 0) return false;
       const missing = await getMissingEngagementTypes(supabase, teamLeaderId, period, requiredEngagementTypes, deadline);
       return missing.length === 0;
     }

@@ -109,7 +109,7 @@ function EngagementTypesField({
   return (
     <div className="space-y-1.5 pl-6">
       <p className="text-muted-foreground text-xs">
-        Compulsory engagement types — each one picked must be logged at least once between the start of the cycle&apos;s month and the submission deadline. Leave
+        Compulsory engagement types — each one picked must be logged at least once after the previous audit&apos;s submission deadline and by this one&apos;s. Leave
         empty to accept any engagement.
       </p>
       <div className="flex flex-wrap gap-1.5">
