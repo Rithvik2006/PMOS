@@ -58,6 +58,13 @@ export async function getTeamDeadline(
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
+// PostgREST filter for R&R entries that count towards a Team Leader's audit:
+// awards to their Junior Managers, or points they claimed for themselves.
+function rnrSubjectFilter(memberIds: string[], teamLeaderId: string): string {
+  const own = `and(user_id.eq.${teamLeaderId},awarded_by.eq.${teamLeaderId})`;
+  return memberIds.length > 0 ? `team_member_id.in.(${memberIds.join(",")}),${own}` : own;
+}
+
 // ISO instant -> [date, time] as India wall-clock, to compare against a
 // meeting's meeting_date/meeting_time.
 function istParts(iso: string): [string, string] {
@@ -276,14 +283,13 @@ export async function isModuleComplete(
     }
     case "rnr": {
       // "Marked" = the Team Leader has awarded R&R points to at least one of
-      // their Junior Managers for this month. Rejected awards don't count —
-      // they have to be redone — while pending ones do (approval is the org
-      // managers' step, not the Team Leader's).
-      if (memberIds.length === 0) return false;
+      // their Junior Managers for this month, or claimed points of their own.
+      // Rejected entries don't count — they have to be redone — while pending
+      // ones do (approval is the org managers' step, not the Team Leader's).
       const { count } = await supabase
         .from("reward_entries")
         .select("id", { count: "exact", head: true })
-        .in("team_member_id", memberIds)
+        .or(rnrSubjectFilter(memberIds, teamLeaderId))
         .eq("period", period)
         .in("status", ["pending", "approved"]);
       return (count ?? 0) > 0;
@@ -418,11 +424,13 @@ export async function getModuleLastUpdated(
           return [key, data?.[0]?.claimed_at ?? null] as const;
         }
         case "rnr":
-          if (memberIds.length === 0) return [key, null] as const;
           return [
             key,
             await latest("reward_entries", (q) =>
-              q.in("team_member_id", memberIds).eq("period", period).in("status", ["pending", "approved"]),
+              q
+                .or(rnrSubjectFilter(memberIds, teamLeaderId))
+                .eq("period", period)
+                .in("status", ["pending", "approved"]),
             ),
           ] as const;
       }
