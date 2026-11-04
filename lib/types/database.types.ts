@@ -3233,6 +3233,7 @@ export type Database = {
           id: string
           max_score: number
           passed: boolean
+          quiz_id: string
           score: number
           submitted_at: string
         }
@@ -3243,6 +3244,7 @@ export type Database = {
           id?: string
           max_score: number
           passed: boolean
+          quiz_id: string
           score: number
           submitted_at?: string
         }
@@ -3253,6 +3255,7 @@ export type Database = {
           id?: string
           max_score?: number
           passed?: boolean
+          quiz_id?: string
           score?: number
           submitted_at?: string
         }
@@ -3262,6 +3265,13 @@ export type Database = {
             columns: ["enrollment_id"]
             isOneToOne: false
             referencedRelation: "pdp_enrollments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_quiz_attempts_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_quizzes"
             referencedColumns: ["id"]
           },
         ]
@@ -3306,6 +3316,7 @@ export type Database = {
           question_order: number
           question_text: string
           question_type: string
+          quiz_id: string
           subcategory_id: string
         }
         Insert: {
@@ -3317,6 +3328,7 @@ export type Database = {
           question_order?: number
           question_text: string
           question_type: string
+          quiz_id: string
           subcategory_id: string
         }
         Update: {
@@ -3328,11 +3340,79 @@ export type Database = {
           question_order?: number
           question_text?: string
           question_type?: string
+          quiz_id?: string
           subcategory_id?: string
         }
         Relationships: [
           {
+            foreignKeyName: "pdp_quiz_questions_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_quizzes"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "pdp_quiz_questions_subcategory_id_fkey"
+            columns: ["subcategory_id"]
+            isOneToOne: false
+            referencedRelation: "pdp_subcategories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pdp_quizzes: {
+        Row: {
+          allow_retakes: boolean
+          created_at: string
+          created_by: string | null
+          description: string | null
+          ends_at: string | null
+          id: string
+          is_timed: boolean
+          quiz_order: number
+          starts_at: string | null
+          subcategory_id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          allow_retakes?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          is_timed?: boolean
+          quiz_order?: number
+          starts_at?: string | null
+          subcategory_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          allow_retakes?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          is_timed?: boolean
+          quiz_order?: number
+          starts_at?: string | null
+          subcategory_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdp_quizzes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pdp_quizzes_subcategory_id_fkey"
             columns: ["subcategory_id"]
             isOneToOne: false
             referencedRelation: "pdp_subcategories"

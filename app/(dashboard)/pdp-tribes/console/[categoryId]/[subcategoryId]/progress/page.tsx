@@ -42,7 +42,7 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "outline" | "destru
 
 const STATUS_LABEL: Record<string, string> = {
   in_progress: "In progress",
-  quiz_passed: "Quiz passed",
+  quiz_passed: "Quizzes passed",
   certified: "Certified",
   withdrawn: "Withdrawn",
 };
@@ -87,7 +87,7 @@ export default async function PdpSubcategoryProgressPage({
     memberContacts.get(teamMemberIdByEnrollment.get(enrollmentId) ?? "")?.full_name;
 
   const enrollmentIds = (enrollments ?? []).map((e) => e.id);
-  const [{ data: checkins }, { data: quizAttempts }, { data: tasks }, { data: taskSubmissions }] = await Promise.all([
+  const [{ data: checkins }, { data: quizAttempts }, { data: tasks }, { data: taskSubmissions }, { data: quizzes }] = await Promise.all([
     enrollmentIds.length > 0
       ? supabase
           .from("pdp_checkin_submissions")
@@ -98,10 +98,10 @@ export default async function PdpSubcategoryProgressPage({
     enrollmentIds.length > 0
       ? supabase
           .from("pdp_quiz_attempts")
-          .select("enrollment_id, attempt_number, score, max_score, passed, submitted_at")
+          .select("enrollment_id, quiz_id, attempt_number, score, max_score, passed, submitted_at")
           .in("enrollment_id", enrollmentIds)
           .order("attempt_number", { ascending: false })
-      : Promise.resolve({ data: [] as { enrollment_id: string; attempt_number: number; score: number; max_score: number; passed: boolean; submitted_at: string }[] }),
+      : Promise.resolve({ data: [] as { enrollment_id: string; quiz_id: string; attempt_number: number; score: number; max_score: number; passed: boolean; submitted_at: string }[] }),
     supabase
       .from("pdp_tasks")
       .select("id, is_published, assignments:pdp_task_assignments(team_member_id)")
@@ -126,10 +126,12 @@ export default async function PdpSubcategoryProgressPage({
             task: { title: string } | null;
           }[],
         }),
+    supabase.from("pdp_quizzes").select("id, title").eq("subcategory_id", subcategoryId).order("quiz_order"),
   ]);
 
   type QuizAttemptRow = {
     enrollment_id: string;
+    quiz_id: string;
     attempt_number: number;
     score: number;
     max_score: number;
@@ -141,9 +143,13 @@ export default async function PdpSubcategoryProgressPage({
   for (const c of checkins ?? []) {
     checkinsByEnrollment.set(c.enrollment_id, [...(checkinsByEnrollment.get(c.enrollment_id) ?? []), c]);
   }
-  const latestAttemptByEnrollment = new Map<string, QuizAttemptRow>();
+  // Per enrollment, per quiz: the passing attempt if there is one, else the
+  // latest (attempts arrive newest first).
+  const attemptByEnrollmentQuiz = new Map<string, QuizAttemptRow>();
   for (const a of (quizAttempts ?? []) as QuizAttemptRow[]) {
-    if (!latestAttemptByEnrollment.has(a.enrollment_id)) latestAttemptByEnrollment.set(a.enrollment_id, a);
+    const key = `${a.enrollment_id}:${a.quiz_id}`;
+    const current = attemptByEnrollmentQuiz.get(key);
+    if (!current || (a.passed && !current.passed)) attemptByEnrollmentQuiz.set(key, a);
   }
 
   // Per-JM assigned-task count follows the same "empty assignments = everyone"
@@ -185,7 +191,7 @@ export default async function PdpSubcategoryProgressPage({
                   <TableHead>In WhatsApp group</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Check-ins</TableHead>
-                  <TableHead>Latest quiz attempt</TableHead>
+                  <TableHead>Quizzes</TableHead>
                   <TableHead>Tasks</TableHead>
                   <TableHead>Certificate</TableHead>
                   {canManage && <TableHead className="text-right">Actions</TableHead>}
@@ -193,7 +199,6 @@ export default async function PdpSubcategoryProgressPage({
               </TableHeader>
               <TableBody>
                 {enrollments.map((e) => {
-                  const attempt = latestAttemptByEnrollment.get(e.id);
                   const checkinCount = checkinsByEnrollment.get(e.id)?.length ?? 0;
                   const assignedTaskCount = assignedTaskIdsFor(e.team_member_id).length;
                   const approvedTaskCount = approvedTaskCountByEnrollment.get(e.id) ?? 0;
@@ -222,9 +227,23 @@ export default async function PdpSubcategoryProgressPage({
                       </TableCell>
                       <TableCell>{checkinCount}</TableCell>
                       <TableCell>
-                        {attempt
-                          ? `#${attempt.attempt_number} · ${attempt.score}/${attempt.max_score} · ${attempt.passed ? "Passed" : "Failed"}`
-                          : "—"}
+                        {(quizzes ?? []).length === 0 ? (
+                          "—"
+                        ) : (
+                          <ul className="space-y-0.5 text-xs">
+                            {(quizzes ?? []).map((quiz) => {
+                              const attempt = attemptByEnrollmentQuiz.get(`${e.id}:${quiz.id}`);
+                              return (
+                                <li key={quiz.id} className="whitespace-nowrap">
+                                  <span className="font-medium">{quiz.title}:</span>{" "}
+                                  {attempt
+                                    ? `#${attempt.attempt_number} · ${attempt.score}/${attempt.max_score} · ${attempt.passed ? "Passed" : "Failed"}`
+                                    : "Not taken"}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
                       </TableCell>
                       <TableCell>{assignedTaskCount > 0 ? `${approvedTaskCount}/${assignedTaskCount} approved` : "—"}</TableCell>
                       <TableCell>

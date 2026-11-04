@@ -11,6 +11,7 @@ import {
   pdpResourceFormSchema,
   pdpCheckinQuestionFormSchema,
   pdpCheckinAnswersSchema,
+  pdpQuizFormSchema,
   pdpQuizQuestionFormSchema,
   pdpQuizAnswersSchema,
   pdpCertificateTemplateFormSchema,
@@ -21,6 +22,7 @@ import {
   type PdpCertificateFontFamily,
 } from "@/lib/validation/pdp-tribes";
 import { gradePdpQuiz, type PdpQuizQuestionForGrading } from "@/lib/pdp-tribes/grading";
+import { pdpQuizWindowState } from "@/lib/pdp-tribes/quiz-window";
 import { generateCertificatePdf } from "@/lib/pdp-tribes/certificate";
 import { getEffectiveTribeLeaderIds, isPdpCategoryResponsible } from "@/lib/pdp-tribes/access";
 import { r2PutObject, r2PublicUrl, R2_PUBLIC_BUCKET } from "@/lib/r2-client";
@@ -442,6 +444,98 @@ export async function removePdpCheckinQuestion(id: string, subcategoryId: string
   revalidatePath("/pdp-tribes/console");
 }
 
+// ---------- Quizzes ----------
+
+// A subcategory can have several quizzes; questions and attempts belong to
+// one. Throws unless the quiz exists and belongs to this subcategory, so a
+// question can't be attached to another subcategory's quiz.
+async function assertQuizInSubcategory(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  quizId: string,
+  subcategoryId: string,
+) {
+  const { data } = await supabase.from("pdp_quizzes").select("subcategory_id").eq("id", quizId).maybeSingle();
+  if (!data || data.subcategory_id !== subcategoryId) throw new Error("Quiz not found");
+}
+
+function quizFields(parsed: ReturnType<typeof pdpQuizFormSchema.parse>) {
+  return {
+    title: parsed.title,
+    description: parsed.description || null,
+    is_timed: parsed.is_timed,
+    allow_retakes: parsed.allow_retakes,
+    starts_at: parsed.is_timed ? parsed.starts_at : null,
+    ends_at: parsed.is_timed ? parsed.ends_at : null,
+  };
+}
+
+export async function createPdpQuiz(values: unknown) {
+  const actor = await requireUser();
+  const parsed = parseOrThrow(pdpQuizFormSchema, values);
+  await assertTribeWriteAccess(actor, parsed.subcategory_id);
+
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("pdp_quizzes")
+    .select("id", { count: "exact", head: true })
+    .eq("subcategory_id", parsed.subcategory_id);
+
+  const { data, error } = await supabase
+    .from("pdp_quizzes")
+    .insert({
+      subcategory_id: parsed.subcategory_id,
+      ...quizFields(parsed),
+      quiz_order: count ?? 0,
+      created_by: actor.id,
+    })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "pdp_quizzes", recordId: data.id, action: "create", newValue: data });
+  revalidatePath("/pdp-tribes/console");
+  revalidatePath(`/pdp-tribes/${parsed.subcategory_id}`);
+  return data;
+}
+
+export async function updatePdpQuiz(id: string, values: unknown) {
+  const actor = await requireUser();
+  const parsed = parseOrThrow(pdpQuizFormSchema, values);
+  await assertTribeWriteAccess(actor, parsed.subcategory_id);
+
+  const supabase = await createClient();
+  await assertQuizInSubcategory(supabase, id, parsed.subcategory_id);
+  const { data: before } = await supabase.from("pdp_quizzes").select("*").eq("id", id).single();
+  const { data, error } = await supabase
+    .from("pdp_quizzes")
+    .update({ ...quizFields(parsed), updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "pdp_quizzes", recordId: id, action: "update", previousValue: before, newValue: data });
+  revalidatePath("/pdp-tribes/console");
+  revalidatePath(`/pdp-tribes/${parsed.subcategory_id}`);
+  return data;
+}
+
+// Deleting a quiz deletes its questions and everyone's attempts at it.
+export async function removePdpQuiz(id: string, subcategoryId: string) {
+  const actor = await requireUser();
+  await assertTribeWriteAccess(actor, subcategoryId);
+
+  const supabase = await createClient();
+  await assertQuizInSubcategory(supabase, id, subcategoryId);
+  const { data: before } = await supabase.from("pdp_quizzes").select("*").eq("id", id).single();
+  const { error } = await supabase.from("pdp_quizzes").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
+  await logActivity({ actor, module: "pdp_quizzes", recordId: id, action: "delete", previousValue: before });
+  revalidatePath("/pdp-tribes/console");
+  revalidatePath(`/pdp-tribes/${subcategoryId}`);
+}
+
 // ---------- Quiz questions ----------
 
 export async function addPdpQuizQuestion(values: unknown) {
@@ -450,15 +544,17 @@ export async function addPdpQuizQuestion(values: unknown) {
   await assertTribeWriteAccess(actor, parsed.subcategory_id);
 
   const supabase = await createClient();
+  await assertQuizInSubcategory(supabase, parsed.quiz_id, parsed.subcategory_id);
   const { count } = await supabase
     .from("pdp_quiz_questions")
     .select("id", { count: "exact", head: true })
-    .eq("subcategory_id", parsed.subcategory_id);
+    .eq("quiz_id", parsed.quiz_id);
 
   const { data, error } = await supabase
     .from("pdp_quiz_questions")
     .insert({
       subcategory_id: parsed.subcategory_id,
+      quiz_id: parsed.quiz_id,
       question_text: parsed.question_text,
       question_type: parsed.question_type,
       options: parsed.options as Json,
@@ -919,7 +1015,29 @@ export async function submitPdpCheckin(enrollmentId: string, answersInput: unkno
   return data;
 }
 
-export async function submitPdpQuizAttempt(enrollmentId: string, answersInput: unknown) {
+// The quizzes of a subcategory a Junior Manager actually has to take — those
+// with at least one published question visible to them (untargeted, or
+// assigned to them) — each with just those questions.
+async function quizzesForMember(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  subcategoryId: string,
+  teamMemberId: string,
+) {
+  const { data: questions } = await supabase
+    .from("pdp_quiz_questions")
+    .select("id, quiz_id, question_type, options, points, assignments:pdp_quiz_question_assignments(team_member_id)")
+    .eq("subcategory_id", subcategoryId)
+    .eq("is_published", true)
+    .order("question_order");
+  const byQuiz = new Map<string, PdpQuizQuestionForGrading[]>();
+  for (const q of questions ?? []) {
+    if (q.assignments.length > 0 && !q.assignments.some((a) => a.team_member_id === teamMemberId)) continue;
+    byQuiz.set(q.quiz_id, [...(byQuiz.get(q.quiz_id) ?? []), q as unknown as PdpQuizQuestionForGrading]);
+  }
+  return byQuiz;
+}
+
+export async function submitPdpQuizAttempt(enrollmentId: string, quizId: string, answersInput: unknown) {
   const actor = await requireRole("junior_manager");
   const teamMemberId = requireOwnTeamMemberId(actor);
   const answers = parseOrThrow(pdpQuizAnswersSchema, answersInput);
@@ -933,29 +1051,32 @@ export async function submitPdpQuizAttempt(enrollmentId: string, answersInput: u
   if (!enrollment || enrollment.team_member_id !== teamMemberId) throw new Error("Enrollment not found");
   if (!enrollment.subcategory) throw new Error("Program not found");
 
-  const { data: questions } = await supabase
-    .from("pdp_quiz_questions")
-    .select("id, question_type, options, points")
-    .eq("subcategory_id", enrollment.subcategory_id)
-    .order("question_order");
-  if (!questions || questions.length === 0) throw new Error("This program has no quiz configured yet.");
+  const { data: quiz } = await supabase.from("pdp_quizzes").select("*").eq("id", quizId).maybeSingle();
+  if (!quiz || quiz.subcategory_id !== enrollment.subcategory_id) throw new Error("Quiz not found");
+  const windowState = pdpQuizWindowState(quiz);
+  if (windowState === "upcoming") throw new Error("This quiz hasn't opened yet.");
+  if (windowState === "closed") throw new Error("This quiz has closed.");
 
-  const grading = gradePdpQuiz(
-    questions as PdpQuizQuestionForGrading[],
-    answers,
-    enrollment.subcategory.pass_threshold_pct,
-  );
-
-  const { count } = await supabase
+  const { data: previousAttempts } = await supabase
     .from("pdp_quiz_attempts")
-    .select("id", { count: "exact", head: true })
+    .select("quiz_id, score, max_score, passed")
     .eq("enrollment_id", enrollmentId);
+  const myAttempts = (previousAttempts ?? []).filter((a) => a.quiz_id === quizId);
+  if (myAttempts.some((a) => a.passed)) throw new Error("You've already passed this quiz.");
+  if (myAttempts.length > 0 && !quiz.allow_retakes) throw new Error("You've already taken this quiz.");
+
+  const quizzes = await quizzesForMember(supabase, enrollment.subcategory_id, teamMemberId);
+  const questions = quizzes.get(quizId);
+  if (!questions || questions.length === 0) throw new Error("This quiz has no questions yet.");
+
+  const grading = gradePdpQuiz(questions, answers, enrollment.subcategory.pass_threshold_pct);
 
   const { data: attempt, error } = await supabase
     .from("pdp_quiz_attempts")
     .insert({
       enrollment_id: enrollmentId,
-      attempt_number: (count ?? 0) + 1,
+      quiz_id: quizId,
+      attempt_number: myAttempts.length + 1,
       answers: answers as Json,
       score: grading.score,
       max_score: grading.maxScore,
@@ -967,21 +1088,25 @@ export async function submitPdpQuizAttempt(enrollmentId: string, answersInput: u
 
   await logActivity({ actor, module: "pdp_quiz_attempts", recordId: attempt.id, action: "create", newValue: attempt });
 
-  // Quiz-pass is a system-computed state transition — written with the
-  // service-role client (see pdp_enrollments_guard_update trigger, which
-  // blocks a JM's own session from writing these fields directly) rather
-  // than the caller's own RLS-scoped client. This is informational only:
-  // it no longer auto-issues a certificate — the tribe responsible/org
-  // manager decides that explicitly via certifyPdpEnrollment, informed by
-  // (not gated by) this score plus any task approvals.
-  if (grading.passed && enrollment.status === "in_progress") {
+  // "Quiz passed" means every quiz this JM has to take is passed; the score
+  // kept on the enrollment is the total of those passing attempts. A
+  // system-computed state transition — written with the service-role client
+  // (see pdp_enrollments_guard_update trigger, which blocks a JM's own
+  // session from writing these fields directly). Informational only: the
+  // tribe responsible/org manager still decides on the certificate via
+  // certifyPdpEnrollment.
+  const passedByQuiz = new Map<string, { score: number; max_score: number }>();
+  for (const a of [...(previousAttempts ?? []), attempt]) if (a.passed) passedByQuiz.set(a.quiz_id, a);
+  const allPassed = [...quizzes.keys()].every((id) => passedByQuiz.has(id));
+  if (grading.passed && allPassed && enrollment.status === "in_progress") {
+    const passing = [...quizzes.keys()].map((id) => passedByQuiz.get(id)!);
     const admin = createAdminClient();
     const { data: updatedEnrollment, error: updateError } = await admin
       .from("pdp_enrollments")
       .update({
         status: "quiz_passed",
-        quiz_score: grading.score,
-        quiz_max_score: grading.maxScore,
+        quiz_score: passing.reduce((sum, a) => sum + a.score, 0),
+        quiz_max_score: passing.reduce((sum, a) => sum + a.max_score, 0),
         quiz_passed_at: new Date().toISOString(),
       })
       .eq("id", enrollmentId)

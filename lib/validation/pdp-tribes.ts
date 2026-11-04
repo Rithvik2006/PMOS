@@ -104,8 +104,32 @@ export const PDP_QUIZ_QUESTION_TYPE_LABELS: Record<PdpQuizQuestionType, string> 
 // and `answers` columns) rather than a rigid discriminated union — the
 // per-type editors in the builder UI are the real validation, this schema
 // just gates the envelope fields.
+// A quiz within a subcategory. A timed one can only be taken between
+// starts_at and ends_at — ISO instants by the time they reach the server
+// (the dialog converts its IST datetime-local inputs via istInputToISOString).
+export const pdpQuizFormSchema = z
+  .object({
+    subcategory_id: z.string().uuid(),
+    title: z.string().trim().min(1, "Quiz name is required").max(150),
+    description: z.string().trim().max(2000).optional().or(z.literal("")),
+    is_timed: z.boolean(),
+    // Off: one attempt. On: a Junior Manager who fails can try again while
+    // the quiz is open.
+    allow_retakes: z.boolean(),
+    starts_at: z.string().nullable(),
+    ends_at: z.string().nullable(),
+  })
+  .refine((v) => !v.is_timed || !!v.starts_at, { message: "Pick a start date and time", path: ["starts_at"] })
+  .refine((v) => !v.is_timed || !!v.ends_at, { message: "Pick an end date and time", path: ["ends_at"] })
+  .refine((v) => !v.is_timed || !v.starts_at || !v.ends_at || new Date(v.ends_at) > new Date(v.starts_at), {
+    message: "The end must be after the start",
+    path: ["ends_at"],
+  });
+export type PdpQuizFormValues = z.infer<typeof pdpQuizFormSchema>;
+
 export const pdpQuizQuestionFormSchema = z.object({
   subcategory_id: z.string().uuid(),
+  quiz_id: z.string().uuid(),
   question_text: z.string().trim().min(1, "Question text is required").max(500),
   question_type: z.enum(PDP_QUIZ_QUESTION_TYPES),
   options: z.record(z.string(), z.unknown()),

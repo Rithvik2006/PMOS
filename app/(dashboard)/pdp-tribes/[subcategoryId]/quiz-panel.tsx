@@ -9,6 +9,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { submitPdpQuizAttempt } from "@/lib/actions/pdp-tribes";
 import type { PdpQuizQuestionType } from "@/lib/validation/pdp-tribes";
+import type { PdpQuizWindowState } from "@/lib/pdp-tribes/quiz-window";
+import { formatIST } from "@/lib/date";
 import type { Tables } from "@/lib/types/database.types";
 
 type PublicQuestion = {
@@ -143,13 +145,21 @@ function QuestionInput({
   }
 }
 
+// One quiz on a Junior Manager's program page. Questions are only passed in
+// while the quiz can be taken: a timed quiz outside its window, one already
+// passed, or one already attempted without retakes allowed shows its status
+// instead of the form.
 export function QuizPanel({
   enrollmentId,
+  quiz,
+  windowState,
   questions,
   passThresholdPct,
   lastAttempt,
 }: {
   enrollmentId: string;
+  quiz: Pick<Tables<"pdp_quizzes">, "id" | "title" | "description" | "is_timed" | "starts_at" | "ends_at" | "allow_retakes">;
+  windowState: PdpQuizWindowState;
   questions: PublicQuestion[];
   passThresholdPct: number;
   lastAttempt: Tables<"pdp_quiz_attempts"> | null;
@@ -158,17 +168,21 @@ export function QuizPanel({
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<{ score: number; maxScore: number; passed: boolean } | null>(null);
+  const passed = lastAttempt?.passed ?? false;
+  // Includes an attempt just failed here, before the refresh brings it in.
+  const usedUp = !quiz.allow_retakes && ((!!lastAttempt && !passed) || (!!result && !result.passed));
 
   async function handleSubmit() {
     setIsSubmitting(true);
     try {
-      const attempt = await submitPdpQuizAttempt(enrollmentId, answers);
+      const attempt = await submitPdpQuizAttempt(enrollmentId, quiz.id, answers);
       setResult({ score: attempt.score, maxScore: attempt.max_score, passed: attempt.passed });
       if (attempt.passed) {
-        toast.success("You passed! Your certificate is being generated.");
+        toast.success("You passed!");
         router.refresh();
       } else {
-        toast.error("Not quite — you can try again.");
+        toast.error(quiz.allow_retakes ? "Not quite — you can try again." : "Not passed.");
+        if (!quiz.allow_retakes) router.refresh();
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to submit quiz");
@@ -180,22 +194,31 @@ export function QuizPanel({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Quiz</CardTitle>
-        <p className="text-muted-foreground text-sm">Pass threshold: {passThresholdPct}%</p>
+        <CardTitle>{quiz.title}</CardTitle>
+        {quiz.description && <p className="text-muted-foreground text-sm whitespace-pre-line">{quiz.description}</p>}
+        <p className="text-muted-foreground text-xs">
+          Pass threshold: {passThresholdPct}% · {quiz.allow_retakes ? "Retakes allowed" : "One attempt"}
+          {quiz.is_timed && ` · Open ${formatIST(quiz.starts_at)} to ${formatIST(quiz.ends_at)}`}
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
-        {questions.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No quiz configured for this program yet.</p>
+        {lastAttempt && (
+          <p className={passed ? "text-success text-sm font-medium" : "text-sm"}>
+            {passed ? "Passed" : "Last attempt"}: {lastAttempt.score}/{lastAttempt.max_score}
+            {!passed && " — Failed"}
+          </p>
+        )}
+        {passed ? null : usedUp ? (
+          <p className="text-muted-foreground text-sm">You&apos;ve used your one attempt at this quiz.</p>
+        ) : windowState === "upcoming" ? (
+          <p className="text-muted-foreground text-sm">This quiz opens at {formatIST(quiz.starts_at)}.</p>
+        ) : windowState === "closed" ? (
+          <p className="text-muted-foreground text-sm">This quiz closed at {formatIST(quiz.ends_at)}.</p>
         ) : (
           <>
-            {lastAttempt && (
-              <p className="text-sm">
-                Last attempt: {lastAttempt.score}/{lastAttempt.max_score} — {lastAttempt.passed ? "Passed" : "Failed"}
-              </p>
-            )}
             {result && (
               <p className={result.passed ? "text-success text-sm font-medium" : "text-destructive text-sm font-medium"}>
-                {result.score}/{result.maxScore} — {result.passed ? "Passed!" : "Not passed — try again."}
+                {result.score}/{result.maxScore} — {result.passed ? "Passed!" : quiz.allow_retakes ? "Not passed — try again." : "Not passed."}
               </p>
             )}
             <div className="space-y-4">

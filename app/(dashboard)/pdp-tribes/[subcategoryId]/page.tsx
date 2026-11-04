@@ -15,6 +15,7 @@ import { CheckinPanel } from "./checkin-panel";
 import { QuizPanel } from "./quiz-panel";
 import { TaskPanel } from "./task-panel";
 import { eventHasStarted } from "@/lib/date";
+import { pdpQuizWindowState } from "@/lib/pdp-tribes/quiz-window";
 
 // An item is visible to this JM if it's published and either untargeted
 // (visible to everyone enrolled) or specifically assigned to them.
@@ -57,6 +58,7 @@ export default async function PdpSubcategoryDetailPage({
     { data: resources },
     { data: checkinQuestions },
     { data: myCheckins },
+    { data: quizzes },
     { data: quizQuestions },
     { data: myAttempts },
     { data: tasks },
@@ -73,6 +75,7 @@ export default async function PdpSubcategoryDetailPage({
       .select("*")
       .eq("enrollment_id", enrollment.id)
       .order("submitted_at", { ascending: false }),
+    supabase.from("pdp_quizzes").select("*").eq("subcategory_id", subcategoryId).order("quiz_order"),
     supabase
       .from("pdp_quiz_questions")
       .select("*, assignments:pdp_quiz_question_assignments(team_member_id)")
@@ -128,6 +131,7 @@ export default async function PdpSubcategoryDetailPage({
 
   const publicQuizQuestions = visibleQuizQuestions.map((q) => ({
     id: q.id,
+    quiz_id: q.quiz_id,
     question_text: q.question_text,
     question_type: q.question_type as PdpQuizQuestionType,
     points: q.points,
@@ -137,10 +141,20 @@ export default async function PdpSubcategoryDetailPage({
   const submissionsByTaskId = new Map((myTaskSubmissions ?? []).map((s) => [s.task_id, s]));
 
   const isDone = enrollment.status === "certified";
-  // The quiz itself only needs to be taken once — once passed, show the
-  // result instead of the retake form. Certification is now a separate,
-  // manual decision, so this no longer implies "done" overall.
-  const quizDone = enrollment.status === "quiz_passed" || enrollment.status === "certified";
+  // Each quiz with at least one question visible to this JM, with its latest
+  // attempt (a passing one if there is one — a passed quiz isn't retaken,
+  // nor is any attempted quiz unless its responsibles allow retakes).
+  const myQuizzes = (quizzes ?? [])
+    .map((quiz) => {
+      const attempts = (myAttempts ?? []).filter((a) => a.quiz_id === quiz.id);
+      return {
+        quiz,
+        windowState: pdpQuizWindowState(quiz),
+        questions: publicQuizQuestions.filter((q) => q.quiz_id === quiz.id),
+        lastAttempt: attempts.find((a) => a.passed) ?? attempts[0] ?? null,
+      };
+    })
+    .filter((q) => q.questions.length > 0);
 
   return (
     <div className="space-y-6">
@@ -149,7 +163,7 @@ export default async function PdpSubcategoryDetailPage({
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">{subcategory.title}</h1>
           <Badge variant={isDone ? "success" : "outline"}>
-            {enrollment.status === "certified" ? "Certified" : enrollment.status === "quiz_passed" ? "Quiz passed" : "In progress"}
+            {enrollment.status === "certified" ? "Certified" : enrollment.status === "quiz_passed" ? "Quizzes passed" : "In progress"}
           </Badge>
         </div>
         <p className="text-muted-foreground">{subcategory.category?.title}</p>
@@ -276,27 +290,17 @@ export default async function PdpSubcategoryDetailPage({
         <TaskPanel enrollmentId={enrollment.id} tasks={visibleTasks} submissionsByTaskId={submissionsByTaskId} />
       )}
 
-      {publicQuizQuestions.length > 0 && !quizDone && (
+      {myQuizzes.map(({ quiz, windowState, questions, lastAttempt }) => (
         <QuizPanel
+          key={quiz.id}
           enrollmentId={enrollment.id}
-          questions={publicQuizQuestions}
+          quiz={quiz}
+          windowState={windowState}
+          questions={windowState === "open" && (!lastAttempt || (!lastAttempt.passed && quiz.allow_retakes)) ? questions : []}
           passThresholdPct={subcategory.pass_threshold_pct}
-          lastAttempt={myAttempts?.[0] ?? null}
+          lastAttempt={lastAttempt}
         />
-      )}
-
-      {publicQuizQuestions.length > 0 && quizDone && myAttempts && myAttempts.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Quiz result</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm">
-              {myAttempts[0].score} / {myAttempts[0].max_score} — {myAttempts[0].passed ? "Passed" : "Failed"}
-            </p>
-          </CardContent>
-        </Card>
-      )}
+      ))}
     </div>
   );
 }

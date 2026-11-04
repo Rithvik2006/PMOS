@@ -20,6 +20,9 @@ import { getEnrolledMemberNames } from "@/lib/pdp-tribes/member-names";
 import { AddResourceDialog, DeleteResourceButton } from "./resource-dialogs";
 import { AddCheckinQuestionDialog, EditCheckinQuestionDialog, DeleteCheckinQuestionButton } from "./checkin-question-dialogs";
 import { AddQuizQuestionDialog, EditQuizQuestionDialog, DeleteQuizQuestionButton } from "./quiz-question-dialogs";
+import { AddQuizDialog, EditQuizDialog, DeleteQuizButton } from "./quiz-dialogs";
+import { formatIST } from "@/lib/date";
+import { pdpQuizWindowState } from "@/lib/pdp-tribes/quiz-window";
 import { AddTaskDialog, EditTaskDialog, DeleteTaskButton } from "./task-dialogs";
 import { PDP_QUIZ_QUESTION_TYPE_LABELS, type PdpQuizQuestionType, type PdpResourceType } from "@/lib/validation/pdp-tribes";
 
@@ -59,14 +62,21 @@ export default async function PdpSubcategoryBuildPage({
     if (!leaderIds.includes(user.id)) redirect("/pdp-tribes/console");
   }
 
-  const [{ data: resources }, { data: checkinQuestions }, { data: quizQuestions }, { data: tasks }, { data: enrollments }] =
-    await Promise.all([
+  const [
+    { data: resources },
+    { data: checkinQuestions },
+    { data: quizzes },
+    { data: quizQuestions },
+    { data: tasks },
+    { data: enrollments },
+  ] = await Promise.all([
       supabase.from("pdp_resources").select("*").eq("subcategory_id", subcategoryId).order("display_order"),
       supabase
         .from("pdp_checkin_questions")
         .select("*, assignments:pdp_checkin_question_assignments(team_member_id)")
         .eq("subcategory_id", subcategoryId)
         .order("question_order"),
+      supabase.from("pdp_quizzes").select("*").eq("subcategory_id", subcategoryId).order("quiz_order"),
       supabase
         .from("pdp_quiz_questions")
         .select("*, assignments:pdp_quiz_question_assignments(team_member_id)")
@@ -103,7 +113,7 @@ export default async function PdpSubcategoryBuildPage({
         <TabsList>
           <TabsTrigger value="resources">Resources</TabsTrigger>
           <TabsTrigger value="checkins">Check-in questions</TabsTrigger>
-          <TabsTrigger value="quiz">Quiz</TabsTrigger>
+          <TabsTrigger value="quiz">Quizzes</TabsTrigger>
           <TabsTrigger value="tasks">Tasks</TabsTrigger>
         </TabsList>
 
@@ -204,52 +214,88 @@ export default async function PdpSubcategoryBuildPage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="quiz">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Quiz questions</CardTitle>
-              <AddQuizQuestionDialog subcategoryId={subcategoryId} members={members} />
-            </CardHeader>
-            <CardContent className="p-0">
-              {!quizQuestions || quizQuestions.length === 0 ? (
-                <p className="text-muted-foreground p-6 text-sm">No quiz questions added yet.</p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Question</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Points</TableHead>
-                      <TableHead>Visible</TableHead>
-                      <TableHead>Assigned to</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {quizQuestions.map((q) => (
-                      <TableRow key={q.id}>
-                        <TableCell className="font-medium">{q.question_text}</TableCell>
-                        <TableCell>{PDP_QUIZ_QUESTION_TYPE_LABELS[q.question_type as PdpQuizQuestionType]}</TableCell>
-                        <TableCell>{q.points}</TableCell>
-                        <TableCell>
-                          <VisibleBadge isPublished={q.is_published} />
-                        </TableCell>
-                        <TableCell>
-                          <AssignedToBadge count={q.assignments.length} total={members.length} />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <EditQuizQuestionDialog question={q} members={members} />
-                            <DeleteQuizQuestionButton id={q.id} subcategoryId={subcategoryId} />
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+        <TabsContent value="quiz" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-muted-foreground text-sm">
+              {(quizzes ?? []).length === 0
+                ? "No quizzes yet."
+                : `${quizzes!.length} quiz${quizzes!.length === 1 ? "" : "zes"}`}
+            </p>
+            <AddQuizDialog subcategoryId={subcategoryId} />
+          </div>
+          {(quizzes ?? []).map((quiz) => {
+            const questions = (quizQuestions ?? []).filter((q) => q.quiz_id === quiz.id);
+            const windowState = pdpQuizWindowState(quiz);
+            return (
+              <Card key={quiz.id}>
+                <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <CardTitle className="flex flex-wrap items-center gap-2">
+                      {quiz.title}
+                      {quiz.is_timed ? (
+                        <Badge variant={windowState === "open" ? "success" : "outline"}>
+                          {windowState === "open" ? "Open now" : windowState === "upcoming" ? "Not open yet" : "Closed"}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline">Not timed</Badge>
+                      )}
+                      <Badge variant="outline">{quiz.allow_retakes ? "Retakes allowed" : "One attempt"}</Badge>
+                    </CardTitle>
+                    {quiz.is_timed && (
+                      <p className="text-muted-foreground text-xs">
+                        {formatIST(quiz.starts_at)} → {formatIST(quiz.ends_at)}
+                      </p>
+                    )}
+                    {quiz.description && <p className="text-muted-foreground text-sm whitespace-pre-line">{quiz.description}</p>}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    <AddQuizQuestionDialog subcategoryId={subcategoryId} quizId={quiz.id} members={members} />
+                    <EditQuizDialog quiz={quiz} />
+                    <DeleteQuizButton quiz={quiz} />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  {questions.length === 0 ? (
+                    <p className="text-muted-foreground p-6 text-sm">No questions in this quiz yet.</p>
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Question</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Points</TableHead>
+                          <TableHead>Visible</TableHead>
+                          <TableHead>Assigned to</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {questions.map((q) => (
+                          <TableRow key={q.id}>
+                            <TableCell className="font-medium">{q.question_text}</TableCell>
+                            <TableCell>{PDP_QUIZ_QUESTION_TYPE_LABELS[q.question_type as PdpQuizQuestionType]}</TableCell>
+                            <TableCell>{q.points}</TableCell>
+                            <TableCell>
+                              <VisibleBadge isPublished={q.is_published} />
+                            </TableCell>
+                            <TableCell>
+                              <AssignedToBadge count={q.assignments.length} total={members.length} />
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex justify-end gap-1">
+                                <EditQuizQuestionDialog question={q} members={members} />
+                                <DeleteQuizQuestionButton id={q.id} subcategoryId={subcategoryId} />
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </TabsContent>
 
         <TabsContent value="tasks">

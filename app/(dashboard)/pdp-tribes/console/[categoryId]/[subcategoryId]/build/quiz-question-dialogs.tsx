@@ -388,9 +388,11 @@ function QuizQuestionFields({
 
 export function AddQuizQuestionDialog({
   subcategoryId,
+  quizId,
   members,
 }: {
   subcategoryId: string;
+  quizId: string;
   members: EnrolledMemberOption[];
 }) {
   const [open, setOpen] = useState(false);
@@ -403,6 +405,7 @@ export function AddQuizQuestionDialog({
     try {
       const values = pdpQuizQuestionFormSchema.parse({
         subcategory_id: subcategoryId,
+        quiz_id: quizId,
         question_text: state.question_text,
         question_type: state.question_type,
         options: buildOptions(state),
@@ -424,7 +427,7 @@ export function AddQuizQuestionDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" />}>Add quiz question</DialogTrigger>
+      <DialogTrigger render={<Button size="sm" />}>Add question</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Add quiz question</DialogTitle>
@@ -459,6 +462,7 @@ export function EditQuizQuestionDialog({
     try {
       const values = pdpQuizQuestionFormSchema.parse({
         subcategory_id: question.subcategory_id,
+        quiz_id: question.quiz_id,
         question_text: state.question_text,
         question_type: state.question_type,
         options: buildOptions(state),
