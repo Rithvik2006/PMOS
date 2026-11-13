@@ -1,21 +1,18 @@
 import "server-only";
-import type { DeepCutsTier } from "@/lib/games/deep-cuts";
 
 // The prompt pool for AIESEC Deep Cuts. Server-only: which options are
-// right (and how obvious each is) must not reach the browser before the
-// player picks.
+// right must not reach the browser before the player taps them.
 //
-// Each prompt has several right answers (`answers`, with a tier: 1 = the
-// one most people would say, 3 = the deep cut) and some wrong ones
-// (`decoys`). Every prompt needs at least one tier-3 answer so a perfect
-// day is always possible. Ids are stored in players' rows: keep them
-// lowercase letters, digits and dashes, and don't rename one once it's live.
-// To add a prompt, append it here; it joins the daily rotation by itself.
+// Each prompt has several right answers (`answers`) and some wrong ones
+// (`decoys`), shown together on one board. Ids are stored in players' rows:
+// keep them lowercase letters, digits and dashes, and don't rename one once
+// it's live. To add a prompt, append it here; it joins the daily rotation by
+// itself. More decoys make a prompt harder.
 
 export type DeepCutsPrompt = {
   id: string;
   question: string;
-  answers: { id: string; label: string; tier: Exclude<DeepCutsTier, 0> }[];
+  answers: { id: string; label: string }[];
   decoys: { id: string; label: string }[];
   fact: string;
 };
@@ -24,15 +21,15 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   // ---- AIESEC, the organisation ----
   {
     id: "founding-countries",
-    question: "Pick a country whose students founded AIESEC in 1948.",
+    question: "Which countries' students founded AIESEC in 1948?",
     answers: [
-      { id: "france", label: "France", tier: 1 },
-      { id: "netherlands", label: "Netherlands", tier: 1 },
-      { id: "sweden", label: "Sweden", tier: 1 },
-      { id: "belgium", label: "Belgium", tier: 2 },
-      { id: "denmark", label: "Denmark", tier: 2 },
-      { id: "norway", label: "Norway", tier: 2 },
-      { id: "finland", label: "Finland", tier: 3 },
+      { id: "france", label: "France" },
+      { id: "netherlands", label: "Netherlands" },
+      { id: "sweden", label: "Sweden" },
+      { id: "belgium", label: "Belgium" },
+      { id: "denmark", label: "Denmark" },
+      { id: "norway", label: "Norway" },
+      { id: "finland", label: "Finland" },
     ],
     decoys: [
       { id: "germany", label: "Germany" },
@@ -44,14 +41,14 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "values",
-    question: "Pick one of AIESEC's six values.",
+    question: "Which of these are AIESEC's values?",
     answers: [
-      { id: "activating-leadership", label: "Activating Leadership", tier: 1 },
-      { id: "striving-for-excellence", label: "Striving for Excellence", tier: 1 },
-      { id: "living-diversity", label: "Living Diversity", tier: 2 },
-      { id: "demonstrating-integrity", label: "Demonstrating Integrity", tier: 2 },
-      { id: "enjoying-participation", label: "Enjoying Participation", tier: 3 },
-      { id: "acting-sustainably", label: "Acting Sustainably", tier: 3 },
+      { id: "activating-leadership", label: "Activating Leadership" },
+      { id: "striving-for-excellence", label: "Striving for Excellence" },
+      { id: "living-diversity", label: "Living Diversity" },
+      { id: "demonstrating-integrity", label: "Demonstrating Integrity" },
+      { id: "enjoying-participation", label: "Enjoying Participation" },
+      { id: "acting-sustainably", label: "Acting Sustainably" },
     ],
     decoys: [
       { id: "embracing-innovation", label: "Embracing Innovation" },
@@ -63,12 +60,12 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "leadership-qualities",
-    question: "Pick one of the four leadership qualities AIESEC develops.",
+    question: "Which of these are the leadership qualities AIESEC develops?",
     answers: [
-      { id: "world-citizen", label: "World Citizen", tier: 1 },
-      { id: "self-aware", label: "Self Aware", tier: 2 },
-      { id: "solution-oriented", label: "Solution Oriented", tier: 2 },
-      { id: "empowering-others", label: "Empowering Others", tier: 3 },
+      { id: "world-citizen", label: "World Citizen" },
+      { id: "self-aware", label: "Self Aware" },
+      { id: "solution-oriented", label: "Solution Oriented" },
+      { id: "empowering-others", label: "Empowering Others" },
     ],
     decoys: [
       { id: "risk-taker", label: "Risk Taker" },
@@ -80,11 +77,11 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "exchange-products",
-    question: "Pick one of AIESEC's exchange products.",
+    question: "Which of these are AIESEC's exchange products?",
     answers: [
-      { id: "global-volunteer", label: "Global Volunteer", tier: 1 },
-      { id: "global-talent", label: "Global Talent", tier: 2 },
-      { id: "global-teacher", label: "Global Teacher", tier: 3 },
+      { id: "global-volunteer", label: "Global Volunteer" },
+      { id: "global-talent", label: "Global Talent" },
+      { id: "global-teacher", label: "Global Teacher" },
     ],
     decoys: [
       { id: "global-leader", label: "Global Leader" },
@@ -96,14 +93,14 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "french-name",
-    question: "AIESEC began as the initials of a French name. Pick a word from that name.",
+    question: "AIESEC began as the initials of a French name. Which of these words are in it?",
     answers: [
-      { id: "internationale", label: "Internationale", tier: 1 },
-      { id: "association", label: "Association", tier: 1 },
-      { id: "etudiants", label: "Étudiants", tier: 2 },
-      { id: "economiques", label: "Économiques", tier: 2 },
-      { id: "sciences", label: "Sciences", tier: 3 },
-      { id: "commerciales", label: "Commerciales", tier: 3 },
+      { id: "internationale", label: "Internationale" },
+      { id: "association", label: "Association" },
+      { id: "etudiants", label: "Étudiants" },
+      { id: "economiques", label: "Économiques" },
+      { id: "sciences", label: "Sciences" },
+      { id: "commerciales", label: "Commerciales" },
     ],
     decoys: [
       { id: "echange", label: "Échange" },
@@ -115,13 +112,13 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "true-about-aiesec",
-    question: "Pick a statement that is true about AIESEC.",
+    question: "Which of these are true about AIESEC?",
     answers: [
-      { id: "founded-1948", label: "It was founded in 1948", tier: 1 },
-      { id: "youth-run", label: "It is run by young people", tier: 1 },
-      { id: "not-for-profit", label: "It is a not-for-profit", tier: 2 },
-      { id: "non-political", label: "It is non-political", tier: 2 },
-      { id: "hq-montreal", label: "Its global office is in Montreal", tier: 3 },
+      { id: "founded-1948", label: "It was founded in 1948" },
+      { id: "youth-run", label: "It is run by young people" },
+      { id: "not-for-profit", label: "It is a not-for-profit" },
+      { id: "non-political", label: "It is non-political" },
+      { id: "hq-montreal", label: "Its global office is in Montreal" },
     ],
     decoys: [
       { id: "founded-1968", label: "It was founded in 1968" },
@@ -133,12 +130,12 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "beginnings",
-    question: "Pick a statement that is true about how AIESEC began.",
+    question: "Which of these are true about how AIESEC began?",
     answers: [
-      { id: "after-ww2", label: "It started after the Second World War", tier: 1 },
-      { id: "seven-countries", label: "Students from seven countries founded it", tier: 2 },
-      { id: "economics-students", label: "It began with economics and business students", tier: 2 },
-      { id: "french-name", label: "Its name was originally French", tier: 3 },
+      { id: "after-ww2", label: "It started after the Second World War" },
+      { id: "seven-countries", label: "Students from seven countries founded it" },
+      { id: "economics-students", label: "It began with economics and business students" },
+      { id: "french-name", label: "Its name was originally French" },
     ],
     decoys: [
       { id: "began-usa", label: "It began in the United States" },
@@ -150,12 +147,12 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "regions",
-    question: "Pick one of AIESEC's four regions.",
+    question: "Which of these are AIESEC's regions?",
     answers: [
-      { id: "asia-pacific", label: "Asia Pacific", tier: 1 },
-      { id: "europe", label: "Europe", tier: 1 },
-      { id: "americas", label: "Americas", tier: 2 },
-      { id: "middle-east-africa", label: "Middle East and Africa", tier: 3 },
+      { id: "asia-pacific", label: "Asia Pacific" },
+      { id: "europe", label: "Europe" },
+      { id: "americas", label: "Americas" },
+      { id: "middle-east-africa", label: "Middle East and Africa" },
     ],
     decoys: [
       { id: "oceania", label: "Oceania" },
@@ -167,14 +164,14 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "exchange-stages",
-    question: "Pick a stage an AIESEC exchange goes through, from signing up to coming home.",
+    question: "Which of these are stages an AIESEC exchange goes through, from signing up to coming home?",
     answers: [
-      { id: "applied", label: "Applied", tier: 1 },
-      { id: "accepted", label: "Accepted", tier: 1 },
-      { id: "approved", label: "Approved", tier: 2 },
-      { id: "realized", label: "Realized", tier: 2 },
-      { id: "finished", label: "Finished", tier: 3 },
-      { id: "completed", label: "Completed", tier: 3 },
+      { id: "applied", label: "Applied" },
+      { id: "accepted", label: "Accepted" },
+      { id: "approved", label: "Approved" },
+      { id: "realized", label: "Realized" },
+      { id: "finished", label: "Finished" },
+      { id: "completed", label: "Completed" },
     ],
     decoys: [
       { id: "shortlisted", label: "Shortlisted" },
@@ -186,14 +183,14 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "abbreviations",
-    question: "Pick an abbreviation that is expanded correctly.",
+    question: "Which of these abbreviations are expanded correctly?",
     answers: [
-      { id: "lc", label: "LC = Local Committee", tier: 1 },
-      { id: "lcp", label: "LCP = Local Committee President", tier: 1 },
-      { id: "igv", label: "iGV = Incoming Global Volunteer", tier: 2 },
-      { id: "mc", label: "MC = Member Committee", tier: 2 },
-      { id: "ai", label: "AI = AIESEC International", tier: 3 },
-      { id: "ogta", label: "oGTa = Outgoing Global Talent", tier: 3 },
+      { id: "lc", label: "LC = Local Committee" },
+      { id: "lcp", label: "LCP = Local Committee President" },
+      { id: "igv", label: "iGV = Incoming Global Volunteer" },
+      { id: "mc", label: "MC = Member Committee" },
+      { id: "ai", label: "AI = AIESEC International" },
+      { id: "ogta", label: "oGTa = Outgoing Global Talent" },
     ],
     decoys: [
       { id: "mc-main-council", label: "MC = Main Council" },
@@ -207,13 +204,13 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   // ---- The Global Goals ----
   {
     id: "sdg-1-to-5",
-    question: "Pick one of the first five Global Goals (SDGs 1 to 5).",
+    question: "Which of these are the first five Global Goals (SDGs 1 to 5)?",
     answers: [
-      { id: "no-poverty", label: "No Poverty", tier: 1 },
-      { id: "zero-hunger", label: "Zero Hunger", tier: 1 },
-      { id: "quality-education", label: "Quality Education", tier: 2 },
-      { id: "good-health", label: "Good Health and Well-being", tier: 2 },
-      { id: "gender-equality", label: "Gender Equality", tier: 3 },
+      { id: "no-poverty", label: "No Poverty" },
+      { id: "zero-hunger", label: "Zero Hunger" },
+      { id: "quality-education", label: "Quality Education" },
+      { id: "good-health", label: "Good Health and Well-being" },
+      { id: "gender-equality", label: "Gender Equality" },
     ],
     decoys: [
       { id: "climate-action", label: "Climate Action" },
@@ -225,15 +222,15 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "sdg-6-to-12",
-    question: "Pick a Global Goal numbered between 6 and 12.",
+    question: "Which of these Global Goals are numbered between 6 and 12?",
     answers: [
-      { id: "clean-water", label: "Clean Water and Sanitation", tier: 1 },
-      { id: "clean-energy", label: "Affordable and Clean Energy", tier: 1 },
-      { id: "decent-work", label: "Decent Work and Economic Growth", tier: 2 },
-      { id: "sustainable-cities", label: "Sustainable Cities and Communities", tier: 2 },
-      { id: "reduced-inequalities", label: "Reduced Inequalities", tier: 2 },
-      { id: "responsible-consumption", label: "Responsible Consumption and Production", tier: 3 },
-      { id: "industry-innovation", label: "Industry, Innovation and Infrastructure", tier: 3 },
+      { id: "clean-water", label: "Clean Water and Sanitation" },
+      { id: "clean-energy", label: "Affordable and Clean Energy" },
+      { id: "decent-work", label: "Decent Work and Economic Growth" },
+      { id: "sustainable-cities", label: "Sustainable Cities and Communities" },
+      { id: "reduced-inequalities", label: "Reduced Inequalities" },
+      { id: "responsible-consumption", label: "Responsible Consumption and Production" },
+      { id: "industry-innovation", label: "Industry, Innovation and Infrastructure" },
     ],
     decoys: [
       { id: "no-poverty", label: "No Poverty" },
@@ -244,13 +241,13 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "sdg-13-to-17",
-    question: "Pick one of the last five Global Goals (SDGs 13 to 17).",
+    question: "Which of these are the last five Global Goals (SDGs 13 to 17)?",
     answers: [
-      { id: "climate-action", label: "Climate Action", tier: 1 },
-      { id: "life-below-water", label: "Life Below Water", tier: 2 },
-      { id: "life-on-land", label: "Life on Land", tier: 2 },
-      { id: "peace-justice", label: "Peace, Justice and Strong Institutions", tier: 2 },
-      { id: "partnerships", label: "Partnerships for the Goals", tier: 3 },
+      { id: "climate-action", label: "Climate Action" },
+      { id: "life-below-water", label: "Life Below Water" },
+      { id: "life-on-land", label: "Life on Land" },
+      { id: "peace-justice", label: "Peace, Justice and Strong Institutions" },
+      { id: "partnerships", label: "Partnerships for the Goals" },
     ],
     decoys: [
       { id: "zero-hunger", label: "Zero Hunger" },
@@ -262,14 +259,14 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "sdg-real",
-    question: "Only some of these are real Global Goals. Pick a real one.",
+    question: "Which of these are real Global Goals?",
     answers: [
-      { id: "zero-hunger", label: "Zero Hunger", tier: 1 },
-      { id: "quality-education", label: "Quality Education", tier: 1 },
-      { id: "decent-work", label: "Decent Work and Economic Growth", tier: 2 },
-      { id: "life-below-water", label: "Life Below Water", tier: 2 },
-      { id: "partnerships", label: "Partnerships for the Goals", tier: 3 },
-      { id: "industry-innovation", label: "Industry, Innovation and Infrastructure", tier: 3 },
+      { id: "zero-hunger", label: "Zero Hunger" },
+      { id: "quality-education", label: "Quality Education" },
+      { id: "decent-work", label: "Decent Work and Economic Growth" },
+      { id: "life-below-water", label: "Life Below Water" },
+      { id: "partnerships", label: "Partnerships for the Goals" },
+      { id: "industry-innovation", label: "Industry, Innovation and Infrastructure" },
     ],
     decoys: [
       { id: "digital-access", label: "Digital Access for All" },
@@ -283,13 +280,13 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   // ---- AIESEC in Bengaluru and TEA ----
   {
     id: "front-office",
-    question: "Pick a front office department in AIESEC in Bengaluru.",
+    question: "Which of these are front office departments in AIESEC in Bengaluru?",
     answers: [
-      { id: "igv", label: "iGV", tier: 1 },
-      { id: "ogv", label: "oGV", tier: 1 },
-      { id: "igta", label: "iGTa", tier: 2 },
-      { id: "ogta", label: "oGTa", tier: 2 },
-      { id: "igte", label: "iGTe", tier: 3 },
+      { id: "igv", label: "iGV" },
+      { id: "ogv", label: "oGV" },
+      { id: "igta", label: "iGTa" },
+      { id: "ogta", label: "oGTa" },
+      { id: "igte", label: "iGTe" },
     ],
     decoys: [
       { id: "business-development", label: "Business Development" },
@@ -301,12 +298,12 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "not-front-office",
-    question: "Pick a department in AIESEC in Bengaluru that does not run exchanges itself.",
+    question: "Which of these departments in AIESEC in Bengaluru do not run exchanges themselves?",
     answers: [
-      { id: "marketing", label: "Marketing", tier: 1 },
-      { id: "people-management", label: "People Management", tier: 1 },
-      { id: "business-development", label: "Business Development", tier: 2 },
-      { id: "finance-legalities", label: "Finance & Legalities", tier: 3 },
+      { id: "marketing", label: "Marketing" },
+      { id: "people-management", label: "People Management" },
+      { id: "business-development", label: "Business Development" },
+      { id: "finance-legalities", label: "Finance & Legalities" },
     ],
     decoys: [
       { id: "igv", label: "iGV" },
@@ -318,11 +315,11 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "incoming-departments",
-    question: "Pick a department that brings people to India on exchange.",
+    question: "Which of these departments bring people to India on exchange?",
     answers: [
-      { id: "igv", label: "iGV", tier: 1 },
-      { id: "igta", label: "iGTa", tier: 2 },
-      { id: "igte", label: "iGTe", tier: 3 },
+      { id: "igv", label: "iGV" },
+      { id: "igta", label: "iGTa" },
+      { id: "igte", label: "iGTe" },
     ],
     decoys: [
       { id: "ogv", label: "oGV" },
@@ -334,13 +331,13 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "tea-roles",
-    question: "Pick a role someone can have on TEA.",
+    question: "Which of these are roles someone can have on TEA?",
     answers: [
-      { id: "junior-manager", label: "Junior Manager", tier: 1 },
-      { id: "senior-manager", label: "Senior Manager", tier: 1 },
-      { id: "vice-president", label: "Vice President", tier: 2 },
-      { id: "lcp", label: "LCP", tier: 2 },
-      { id: "pm-manager", label: "PM Manager", tier: 3 },
+      { id: "junior-manager", label: "Junior Manager" },
+      { id: "senior-manager", label: "Senior Manager" },
+      { id: "vice-president", label: "Vice President" },
+      { id: "lcp", label: "LCP" },
+      { id: "pm-manager", label: "PM Manager" },
     ],
     decoys: [
       { id: "regional-director", label: "Regional Director" },
@@ -352,12 +349,12 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "engagement-types",
-    question: "Pick a kind of engagement a Senior Manager logs on TEA.",
+    question: "Which of these are kinds of engagement a Senior Manager logs on TEA?",
     answers: [
-      { id: "o2o", label: "O2O", tier: 1 },
-      { id: "team-meet", label: "Team Meet", tier: 1 },
-      { id: "synergy-meet", label: "Synergy Meet", tier: 2 },
-      { id: "chill-space", label: "Chill Space", tier: 3 },
+      { id: "o2o", label: "O2O" },
+      { id: "team-meet", label: "Team Meet" },
+      { id: "synergy-meet", label: "Synergy Meet" },
+      { id: "chill-space", label: "Chill Space" },
     ],
     decoys: [
       { id: "town-hall", label: "Town Hall" },
@@ -369,14 +366,14 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "tea-pages",
-    question: "Pick something that has its own page on TEA.",
+    question: "Which of these have their own page on TEA?",
     answers: [
-      { id: "attendance", label: "Attendance", tier: 1 },
-      { id: "personal-pdp", label: "Personal PDP", tier: 1 },
-      { id: "membership-status", label: "Membership Status", tier: 2 },
-      { id: "lec-phases", label: "LEC Phases", tier: 2 },
-      { id: "ixp", label: "iXP", tier: 3 },
-      { id: "gcp", label: "Good Case Practices", tier: 3 },
+      { id: "attendance", label: "Attendance" },
+      { id: "personal-pdp", label: "Personal PDP" },
+      { id: "membership-status", label: "Membership Status" },
+      { id: "lec-phases", label: "LEC Phases" },
+      { id: "ixp", label: "iXP" },
+      { id: "gcp", label: "Good Case Practices" },
     ],
     decoys: [
       { id: "payroll", label: "Payroll" },
@@ -388,11 +385,11 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "quarter-one",
-    question: "Pick a month in the first quarter (Q1) of the AIESEC year.",
+    question: "Which of these months are in the first quarter (Q1) of the AIESEC year?",
     answers: [
-      { id: "march", label: "March", tier: 1 },
-      { id: "april", label: "April", tier: 2 },
-      { id: "february", label: "February", tier: 3 },
+      { id: "march", label: "March" },
+      { id: "april", label: "April" },
+      { id: "february", label: "February" },
     ],
     decoys: [
       { id: "january", label: "January" },
@@ -404,11 +401,11 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "quarter-four",
-    question: "Pick a month in the last quarter (Q4) of the AIESEC year.",
+    question: "Which of these months are in the last quarter (Q4) of the AIESEC year?",
     answers: [
-      { id: "december", label: "December", tier: 1 },
-      { id: "november", label: "November", tier: 2 },
-      { id: "january", label: "January", tier: 3 },
+      { id: "december", label: "December" },
+      { id: "november", label: "November" },
+      { id: "january", label: "January" },
     ],
     decoys: [
       { id: "october", label: "October" },
@@ -420,11 +417,11 @@ export const DEEP_CUTS_PROMPTS: DeepCutsPrompt[] = [
   },
   {
     id: "runner-obstacles",
-    question: "Pick something the AIESEC Runner has to get past on the way to their exchange.",
+    question: "Which of these does the AIESEC Runner have to get past on the way to their exchange?",
     answers: [
-      { id: "luggage", label: "Luggage", tier: 1 },
-      { id: "planes", label: "Planes", tier: 2 },
-      { id: "passports", label: "Passports", tier: 3 },
+      { id: "luggage", label: "Luggage" },
+      { id: "planes", label: "Planes" },
+      { id: "passports", label: "Passports" },
     ],
     decoys: [
       { id: "taxis", label: "Taxis" },

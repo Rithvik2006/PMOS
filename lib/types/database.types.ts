@@ -87,6 +87,8 @@ export type Database = {
           finished_at: string | null
           picks: string[]
           puzzle_date: string
+          rev: number
+          rounds: Json | null
           score: number
           user_id: string
         }
@@ -95,6 +97,8 @@ export type Database = {
           finished_at?: string | null
           picks?: string[]
           puzzle_date: string
+          rev?: number
+          rounds?: Json | null
           score?: number
           user_id: string
         }
@@ -103,6 +107,8 @@ export type Database = {
           finished_at?: string | null
           picks?: string[]
           puzzle_date?: string
+          rev?: number
+          rounds?: Json | null
           score?: number
           user_id?: string
         }

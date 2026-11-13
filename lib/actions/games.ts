@@ -8,7 +8,8 @@ import { istToday } from "@/lib/games/ist";
 import { AIESECDLE_MAX_GUESSES } from "@/lib/games/aiesecdle";
 import { todaysWord, toState, type AiesecdleState } from "@/lib/games/aiesecdle-server";
 import type { DeepCutsState } from "@/lib/games/deep-cuts";
-import { hasOption, scoreOf, todaysPrompts, toState as toDeepCutsState } from "@/lib/games/deep-cuts-server";
+import { evaluate, hasOption, parseRounds, todaysPrompts, toState as toDeepCutsState, type DeepCutsRound } from "@/lib/games/deep-cuts-server";
+import type { DeepCutsPrompt } from "@/lib/games/deep-cuts-prompts";
 
 // ---------- AIESEC Runner ----------
 
@@ -111,10 +112,14 @@ export async function submitAiesecdleGuess(puzzleDate: string, rawGuess: string)
 
 // ---------- AIESEC Deep Cuts ----------
 
-// One pick per prompt, in order, no changing it afterwards. `promptIndex`
-// is the prompt the player thinks they're answering, so a second tab can't
-// answer the wrong one.
-export async function submitDeepCutsPick(puzzleDate: string, promptIndex: number, optionId: string): Promise<DeepCutsState> {
+// Applies one move (a tap or banking) to the prompt the player is on.
+// `promptIndex` is the prompt the player thinks they're playing, so a
+// stale second tab can't act on a different one.
+async function playDeepCuts(
+  puzzleDate: string,
+  promptIndex: number,
+  move: (round: DeepCutsRound, prompt: DeepCutsPrompt) => DeepCutsRound,
+): Promise<DeepCutsState> {
   const user = await requireUser();
   const today = istToday();
   if (puzzleDate !== today) throw new Error("A new Deep Cuts has started — refresh to play today's.");
@@ -128,34 +133,49 @@ export async function submitDeepCutsPick(puzzleDate: string, promptIndex: number
     .eq("puzzle_date", today)
     .maybeSingle();
   if (play?.finished_at) throw new Error("You've already finished today's Deep Cuts.");
-  const before = play?.picks ?? [];
-  if (promptIndex !== before.length) throw new Error("You've already answered that one — refresh to carry on.");
-  if (!hasOption(prompts[promptIndex], optionId)) throw new Error("That isn't one of the options.");
+  const before = parseRounds(play?.rounds);
+  if (evaluate(prompts, before).openIndex !== promptIndex) throw new Error("That prompt is already closed — refresh to carry on.");
 
-  const picks = [...before, optionId];
-  const finished = picks.length >= prompts.length;
+  const rounds = prompts.map((_, i) => before[i] ?? { picks: [], banked: false });
+  rounds[promptIndex] = move(rounds[promptIndex], prompts[promptIndex]);
+  const outcome = evaluate(prompts, rounds);
   const row = {
     user_id: user.id,
     puzzle_date: today,
-    picks,
-    score: scoreOf(prompts, picks),
-    finished_at: finished ? new Date().toISOString() : null,
+    rounds,
+    rev: (play?.rev ?? 0) + 1,
+    score: outcome.score,
+    finished_at: outcome.finished ? new Date().toISOString() : null,
   };
-  // Only append to the picks we just read: if two tabs race, one fails
-  // instead of answering the same prompt twice.
+  // Only build on the state we just read: if two tabs race, one fails
+  // instead of both moves counting.
   const { data: saved, error } = play
     ? await admin
         .from("deep_cuts_plays")
         .update(row)
         .eq("user_id", user.id)
         .eq("puzzle_date", today)
-        .filter("picks", "eq", `{${before.join(",")}}`)
+        .eq("rev", play.rev)
         .select("user_id")
     : await admin.from("deep_cuts_plays").insert(row).select("user_id");
-  if (error || !saved?.length) throw new Error("Couldn't save that pick — refresh and try again.");
+  if (error || !saved?.length) throw new Error("Couldn't save that — refresh and try again.");
 
-  if (finished) revalidatePath("/game/deep-cuts");
-  return toDeepCutsState(today, prompts, picks);
+  if (outcome.finished) revalidatePath("/game/deep-cuts");
+  return toDeepCutsState(today, prompts, rounds);
+}
+
+// Tap an option on the prompt being played.
+export async function tapDeepCuts(puzzleDate: string, promptIndex: number, optionId: string): Promise<DeepCutsState> {
+  return playDeepCuts(puzzleDate, promptIndex, (round, prompt) => {
+    if (!hasOption(prompt, optionId)) throw new Error("That isn't one of the options.");
+    if (round.picks.includes(optionId)) throw new Error("You've already tapped that one.");
+    return { ...round, picks: [...round.picks, optionId] };
+  });
+}
+
+// Close the prompt being played, keeping the points it has earned.
+export async function bankDeepCuts(puzzleDate: string, promptIndex: number): Promise<DeepCutsState> {
+  return playDeepCuts(puzzleDate, promptIndex, (round) => ({ ...round, banked: true }));
 }
 
 // ---------- Settings ----------

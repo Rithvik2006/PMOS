@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { istToday, istWeekStart } from "@/lib/games/ist";
 import { addDays, aiesecdlePoints, streaks } from "@/lib/games/aiesecdle";
+import { deepCutsLegacyScore } from "@/lib/games/deep-cuts";
 import { loadPlayers, loadTeams, viewerTeamId, type Player } from "@/lib/games/players";
 
 // Leaderboards for the games page. Built on the server from every player's
@@ -251,13 +252,14 @@ export async function deepCutsBoards(viewerId: string): Promise<DeepCutsBoards> 
   for (let from = 0; ; from += 1000) {
     const { data } = await admin
       .from("deep_cuts_plays")
-      .select("user_id, puzzle_date, score, finished_at")
+      .select("user_id, puzzle_date, score, rev, finished_at")
       .gte("puzzle_date", since)
       .not("finished_at", "is", null)
       .order("puzzle_date")
       .order("user_id")
       .range(from, from + 999);
-    plays.push(...(data ?? []));
+    // rev 0 is a play from before the tap-and-bank rules, scored out of 250.
+    plays.push(...(data ?? []).map((p) => (p.rev === 0 ? { ...p, score: deepCutsLegacyScore(p.score) } : p)));
     if (!data || data.length < 1000) break;
   }
   const { players } = await loadPlayers([...plays.map((p) => p.user_id), viewerId]);

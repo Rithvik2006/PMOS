@@ -10,8 +10,9 @@ import { DeepCutsGame } from "./deep-cuts-game";
 import { DeepCutsBoardsCard, DeepCutsStats } from "./deep-cuts-boards";
 
 // A daily AIESEC-facts game. Everyone gets the same five prompts each day
-// (IST); each has several right answers and the less obvious ones score
-// more. Which options are right stays on the server until you've picked.
+// (IST); each has several right answers to tap, worth more as you go, and
+// a wrong tap can wipe the prompt. Which options are right stays on the
+// server until you tap them.
 export default async function DeepCutsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
@@ -29,7 +30,7 @@ export default async function DeepCutsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">AIESEC Deep Cuts #{deepCutsNumber(state.puzzleDate)}</h1>
           <p className="text-muted-foreground">
-            Five AIESEC prompts a day, each with several right answers. The less obvious your right answer, the more it scores.
+            Five AIESEC prompts a day, each with several right answers. Tap the ones you know and bank your points before a wrong tap.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

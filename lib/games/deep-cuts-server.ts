@@ -2,14 +2,29 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { istToday } from "@/lib/games/ist";
 import {
-  DEEP_CUTS_POINTS,
   DEEP_CUTS_PROMPTS_PER_DAY,
+  DEEP_CUTS_SAVES,
+  deepCutsLegacyScore,
+  deepCutsPoints,
+  isClosed,
   type DeepCutsState,
-  type DeepCutsTier,
+  type DeepCutsStatus,
 } from "@/lib/games/deep-cuts";
 import { DEEP_CUTS_PROMPTS, type DeepCutsPrompt } from "@/lib/games/deep-cuts-prompts";
 
 const PROMPTS_BY_ID = new Map(DEEP_CUTS_PROMPTS.map((p) => [p.id, p]));
+
+// What a play stores per prompt: the options tapped, in order, and whether
+// the player banked it. Everything else is worked out from the prompts.
+export type DeepCutsRound = { picks: string[]; banked: boolean };
+
+export function parseRounds(value: unknown): DeepCutsRound[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((r) => {
+    const round = (r ?? {}) as { picks?: unknown; banked?: unknown };
+    return { picks: Array.isArray(round.picks) ? round.picks.filter((p): p is string => typeof p === "string") : [], banked: round.banked === true };
+  });
+}
 
 // A small seeded generator, so everyone sees a day's options in the same
 // (shuffled) order without storing it.
@@ -65,40 +80,106 @@ export async function todaysPrompts(puzzleDate: string): Promise<DeepCutsPrompt[
   return prompts;
 }
 
-export function tierOf(prompt: DeepCutsPrompt, optionId: string): DeepCutsTier {
-  return prompt.answers.find((a) => a.id === optionId)?.tier ?? 0;
-}
-
 export function hasOption(prompt: DeepCutsPrompt, optionId: string): boolean {
   return prompt.answers.some((a) => a.id === optionId) || prompt.decoys.some((d) => d.id === optionId);
 }
 
-export function scoreOf(prompts: DeepCutsPrompt[], picks: string[]): number {
-  return picks.reduce((sum, optionId, i) => sum + (prompts[i] ? DEEP_CUTS_POINTS[tierOf(prompts[i], optionId)] : 0), 0);
+export type DeepCutsOutcome = {
+  rounds: { status: DeepCutsStatus; found: number; points: number }[];
+  score: number;
+  savesLeft: number;
+  // The prompt being played, or -1 once all are closed.
+  openIndex: number;
+  finished: boolean;
+};
+
+// Replays a play's taps against the day's prompts. Prompts are played in
+// order; a wrong tap uses one of the day's saves, and with none left it
+// wipes that prompt.
+export function evaluate(prompts: DeepCutsPrompt[], rounds: DeepCutsRound[]): DeepCutsOutcome {
+  let savesLeft = DEEP_CUTS_SAVES;
+  let openIndex = -1;
+  const out = prompts.map((prompt, i) => {
+    if (openIndex !== -1) return { status: "pending" as DeepCutsStatus, found: 0, points: 0 };
+    const round = rounds[i] ?? { picks: [], banked: false };
+    const answers = new Set(prompt.answers.map((a) => a.id));
+    let found = 0;
+    let wiped = false;
+    for (const pick of round.picks) {
+      if (answers.has(pick)) found += 1;
+      else if (savesLeft > 0) savesLeft -= 1;
+      else {
+        wiped = true;
+        break;
+      }
+    }
+    const status: DeepCutsStatus = wiped ? "wiped" : found >= answers.size ? "complete" : round.banked ? "banked" : "open";
+    if (status === "open") openIndex = i;
+    return { status, found, points: wiped ? 0 : deepCutsPoints(found, answers.size) };
+  });
+  return { rounds: out, score: out.reduce((sum, r) => sum + r.points, 0), savesLeft, openIndex, finished: openIndex === -1 };
 }
 
-// What the browser may see: a prompt's tiers and fact only once the player
-// has picked for it.
-export function toState(puzzleDate: string, prompts: DeepCutsPrompt[], picks: string[]): DeepCutsState {
+// What the browser may see: whether an option is right only once it has
+// been tapped, and the rest of a prompt once it's closed.
+export function toState(puzzleDate: string, prompts: DeepCutsPrompt[], rounds: DeepCutsRound[]): DeepCutsState {
+  const outcome = evaluate(prompts, rounds);
   return {
     puzzleDate,
     prompts: prompts.map((prompt, i) => {
-      const picked = picks[i] ?? null;
-      const options = shuffled(
-        [...prompt.answers.map((a) => ({ id: a.id, label: a.label, tier: a.tier as DeepCutsTier })), ...prompt.decoys.map((d) => ({ id: d.id, label: d.label, tier: 0 as DeepCutsTier }))],
-        seeded(`${puzzleDate}:${prompt.id}`),
-      );
-      const tier = picked ? tierOf(prompt, picked) : 0;
+      const { status, found, points } = outcome.rounds[i];
+      const closed = isClosed(status);
+      const answers = new Set(prompt.answers.map((a) => a.id));
+      const tapped = new Set(status === "pending" ? [] : (rounds[i]?.picks ?? []));
+      const options = shuffled([...prompt.answers, ...prompt.decoys], seeded(`${puzzleDate}:${prompt.id}`));
       return {
         id: prompt.id,
         question: prompt.question,
-        options: options.map((o) => ({ id: o.id, label: o.label, tier: picked ? o.tier : null })),
-        pick: picked ? { optionId: picked, tier, points: DEEP_CUTS_POINTS[tier] } : null,
-        fact: picked ? prompt.fact : null,
+        // A prompt that hasn't been reached keeps its board to itself.
+        options:
+          status === "pending"
+            ? []
+            : options.map((o) => ({
+                id: o.id,
+                label: o.label,
+                tapped: tapped.has(o.id) ? (answers.has(o.id) ? ("right" as const) : ("wrong" as const)) : null,
+                isAnswer: closed ? answers.has(o.id) : null,
+              })),
+        total: answers.size,
+        found,
+        status,
+        points,
+        nextWorth: status === "open" ? deepCutsPoints(found + 1, answers.size) - points : null,
+        fact: closed ? prompt.fact : null,
       };
     }),
-    score: scoreOf(prompts, picks),
-    finished: picks.length >= prompts.length,
+    score: outcome.score,
+    savesLeft: outcome.savesLeft,
+    finished: outcome.finished,
+    legacy: false,
+  };
+}
+
+// A play finished under the old one-pick rules: its total, on today's scale,
+// and nothing per prompt.
+function legacyState(puzzleDate: string, prompts: DeepCutsPrompt[], score: number): DeepCutsState {
+  return {
+    puzzleDate,
+    prompts: prompts.map((prompt) => ({
+      id: prompt.id,
+      question: prompt.question,
+      options: [],
+      total: prompt.answers.length,
+      found: 0,
+      status: "banked",
+      points: 0,
+      nextWorth: null,
+      fact: prompt.fact,
+    })),
+    score: deepCutsLegacyScore(score),
+    savesLeft: 0,
+    finished: true,
+    legacy: true,
   };
 }
 
@@ -109,9 +190,10 @@ export async function getDeepCutsState(userId: string): Promise<DeepCutsState> {
   const prompts = await todaysPrompts(puzzleDate);
   const { data: play } = await createAdminClient()
     .from("deep_cuts_plays")
-    .select("picks")
+    .select("rounds, score, finished_at")
     .eq("user_id", userId)
     .eq("puzzle_date", puzzleDate)
     .maybeSingle();
-  return toState(puzzleDate, prompts, play?.picks ?? []);
+  if (play && play.rounds === null && play.finished_at) return legacyState(puzzleDate, prompts, play.score);
+  return toState(puzzleDate, prompts, parseRounds(play?.rounds));
 }
