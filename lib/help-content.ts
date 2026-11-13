@@ -135,7 +135,7 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "/game/deep-cuts": {
     default:
-      "A daily AIESEC-facts game. Everyone gets the same five prompts each day (they change at midnight IST). Each prompt shows a board of answers and tells you how many are right. Tap the ones you know: each right answer is worth more than the last, up to 20 points a prompt and 100 a day. Bank at any time to keep what a prompt has earned and move on. A wrong tap uses one of your 2 saves for the day; with no saves left, a wrong tap wipes that prompt. When a prompt closes you see every right answer and a fact about it. Leaderboards for today (highest score), this week (total points) and streaks (days in a row played). Share result copies your coloured squares without giving answers away.",
+      "A daily facts game. Everyone gets the same five prompts each day (they change at midnight IST), each from a different topic: AIESEC, how the LC works, the Global Goals and the UN, the world and going on exchange, India and Bengaluru, and leadership and business concepts. Each prompt shows a board of answers and tells you how many are right. Tap the ones you know: each right answer is worth more than the last, up to 20 points a prompt and 100 a day. Bank at any time to keep what a prompt has earned and move on. A wrong tap uses one of your 2 saves for the day; with no saves left, a wrong tap wipes that prompt. When a prompt closes you see every right answer and a fact about it. Leaderboards for today (highest score), this week (total points) and streaks (days in a row played). Share result copies your coloured squares without giving answers away.",
   },
   "/profile": {
     default:

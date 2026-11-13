@@ -11,8 +11,11 @@ import {
   type DeepCutsStatus,
 } from "@/lib/games/deep-cuts";
 import { DEEP_CUTS_PROMPTS, type DeepCutsPrompt } from "@/lib/games/deep-cuts-prompts";
+import { RETIRED_DEEP_CUTS_PROMPTS } from "@/lib/games/deep-cuts-retired-prompts";
 
-const PROMPTS_BY_ID = new Map(DEEP_CUTS_PROMPTS.map((p) => [p.id, p]));
+// Retired prompts are never picked for a new day, but days that used them
+// still resolve.
+const PROMPTS_BY_ID = new Map([...RETIRED_DEEP_CUTS_PROMPTS, ...DEEP_CUTS_PROMPTS].map((p) => [p.id, p]));
 
 // What a play stores per prompt: the options tapped, in order, and whether
 // the player banked it. Everything else is worked out from the prompts.
@@ -49,8 +52,30 @@ function shuffled<T>(items: T[], random: () => number): T[] {
   return copy;
 }
 
-// The day's prompts, picked the first time anyone plays: the ones used
-// longest ago (never-used first), at random among equals.
+// Picks a day's prompts: the ones used longest ago (never-used first), at
+// random among equals, from different topics and never two with the same
+// question wording. `recent` is earlier days' puzzles, newest first.
+export function pickPrompts(puzzleDate: string, recent: { puzzle_date: string; prompt_ids: string[] }[]): string[] {
+  const lastUsed = new Map<string, string>();
+  for (const row of recent) for (const id of row.prompt_ids) if (!lastUsed.has(id)) lastUsed.set(id, row.puzzle_date);
+  const ordered = shuffled(DEEP_CUTS_PROMPTS, seeded(puzzleDate)).sort((a, b) =>
+    (lastUsed.get(a.id) ?? "").localeCompare(lastUsed.get(b.id) ?? ""),
+  );
+  const picked: DeepCutsPrompt[] = [];
+  for (const prompt of ordered) {
+    if (picked.length >= DEEP_CUTS_PROMPTS_PER_DAY) break;
+    if (picked.some((p) => p.question === prompt.question || (p.topic && p.topic === prompt.topic))) continue;
+    picked.push(prompt);
+  }
+  // Fewer topics than slots: fill up with whatever is next.
+  for (const prompt of ordered) {
+    if (picked.length >= DEEP_CUTS_PROMPTS_PER_DAY) break;
+    if (!picked.includes(prompt)) picked.push(prompt);
+  }
+  return picked.map((p) => p.id);
+}
+
+// The day's prompts, fixed the first time anyone plays that day.
 export async function todaysPrompts(puzzleDate: string): Promise<DeepCutsPrompt[]> {
   const admin = createAdminClient();
   const read = async () => {
@@ -65,12 +90,7 @@ export async function todaysPrompts(puzzleDate: string): Promise<DeepCutsPrompt[
       .lt("puzzle_date", puzzleDate)
       .order("puzzle_date", { ascending: false })
       .limit(DEEP_CUTS_PROMPTS.length);
-    const lastUsed = new Map<string, string>();
-    for (const row of recent ?? []) for (const id of row.prompt_ids) if (!lastUsed.has(id)) lastUsed.set(id, row.puzzle_date);
-    const picked = shuffled(DEEP_CUTS_PROMPTS, seeded(puzzleDate))
-      .sort((a, b) => (lastUsed.get(a.id) ?? "").localeCompare(lastUsed.get(b.id) ?? ""))
-      .slice(0, DEEP_CUTS_PROMPTS_PER_DAY)
-      .map((p) => p.id);
+    const picked = pickPrompts(puzzleDate, recent ?? []);
     // If two players open the day at once, the first insert wins.
     await admin.from("deep_cuts_puzzles").upsert({ puzzle_date: puzzleDate, prompt_ids: picked }, { onConflict: "puzzle_date", ignoreDuplicates: true });
     ids = (await read()) ?? picked;
