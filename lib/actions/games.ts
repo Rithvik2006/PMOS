@@ -7,6 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { istToday } from "@/lib/games/ist";
 import { AIESECDLE_MAX_GUESSES } from "@/lib/games/aiesecdle";
 import { todaysWord, toState, type AiesecdleState } from "@/lib/games/aiesecdle-server";
+import type { DeepCutsState } from "@/lib/games/deep-cuts";
+import { hasOption, scoreOf, todaysPrompts, toState as toDeepCutsState } from "@/lib/games/deep-cuts-server";
 
 // ---------- AIESEC Runner ----------
 
@@ -107,6 +109,55 @@ export async function submitAiesecdleGuess(puzzleDate: string, rawGuess: string)
   return toState(today, answer, guesses, solved, finished);
 }
 
+// ---------- AIESEC Deep Cuts ----------
+
+// One pick per prompt, in order, no changing it afterwards. `promptIndex`
+// is the prompt the player thinks they're answering, so a second tab can't
+// answer the wrong one.
+export async function submitDeepCutsPick(puzzleDate: string, promptIndex: number, optionId: string): Promise<DeepCutsState> {
+  const user = await requireUser();
+  const today = istToday();
+  if (puzzleDate !== today) throw new Error("A new Deep Cuts has started — refresh to play today's.");
+  const prompts = await todaysPrompts(today);
+
+  const admin = createAdminClient();
+  const { data: play } = await admin
+    .from("deep_cuts_plays")
+    .select("*")
+    .eq("user_id", user.id)
+    .eq("puzzle_date", today)
+    .maybeSingle();
+  if (play?.finished_at) throw new Error("You've already finished today's Deep Cuts.");
+  const before = play?.picks ?? [];
+  if (promptIndex !== before.length) throw new Error("You've already answered that one — refresh to carry on.");
+  if (!hasOption(prompts[promptIndex], optionId)) throw new Error("That isn't one of the options.");
+
+  const picks = [...before, optionId];
+  const finished = picks.length >= prompts.length;
+  const row = {
+    user_id: user.id,
+    puzzle_date: today,
+    picks,
+    score: scoreOf(prompts, picks),
+    finished_at: finished ? new Date().toISOString() : null,
+  };
+  // Only append to the picks we just read: if two tabs race, one fails
+  // instead of answering the same prompt twice.
+  const { data: saved, error } = play
+    ? await admin
+        .from("deep_cuts_plays")
+        .update(row)
+        .eq("user_id", user.id)
+        .eq("puzzle_date", today)
+        .filter("picks", "eq", `{${before.join(",")}}`)
+        .select("user_id")
+    : await admin.from("deep_cuts_plays").insert(row).select("user_id");
+  if (error || !saved?.length) throw new Error("Couldn't save that pick — refresh and try again.");
+
+  if (finished) revalidatePath("/game/deep-cuts");
+  return toDeepCutsState(today, prompts, picks);
+}
+
 // ---------- Settings ----------
 
 export async function setHideFromLeaderboards(hidden: boolean) {
@@ -118,4 +169,5 @@ export async function setHideFromLeaderboards(hidden: boolean) {
   if (error) throw new Error(error.message);
   revalidatePath("/game");
   revalidatePath("/game/aiesecdle");
+  revalidatePath("/game/deep-cuts");
 }

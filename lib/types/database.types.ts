@@ -81,6 +81,56 @@ export type Database = {
           },
         ]
       }
+      deep_cuts_plays: {
+        Row: {
+          created_at: string
+          finished_at: string | null
+          picks: string[]
+          puzzle_date: string
+          score: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          finished_at?: string | null
+          picks?: string[]
+          puzzle_date: string
+          score?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          finished_at?: string | null
+          picks?: string[]
+          puzzle_date?: string
+          score?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deep_cuts_plays_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deep_cuts_puzzles: {
+        Row: {
+          prompt_ids: string[]
+          puzzle_date: string
+        }
+        Insert: {
+          prompt_ids: string[]
+          puzzle_date: string
+        }
+        Update: {
+          prompt_ids?: string[]
+          puzzle_date?: string
+        }
+        Relationships: []
+      }
       aiesecdle_plays: {
         Row: {
           created_at: string

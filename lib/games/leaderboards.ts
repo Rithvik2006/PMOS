@@ -228,3 +228,86 @@ export async function aiesecdleBoards(viewerId: string): Promise<AiesecdleBoards
     my: { ...streaks(solvedDates.get(viewerId) ?? [], today), played: mine.length, won: mine.filter((p) => p.solved).length, distribution },
   };
 }
+
+// ---------- AIESEC Deep Cuts ----------
+
+export type DeepCutsBoards = {
+  today: (BoardRow & { position: number })[];
+  todayPlayers: number;
+  week: (BoardRow & { position: number })[];
+  streaks: (BoardRow & { position: number })[];
+  my: { current: number; best: number; played: number; bestScore: number; average: number };
+};
+
+type DeepCutsPlayRow = { user_id: string; puzzle_date: string; score: number; finished_at: string | null };
+
+export async function deepCutsBoards(viewerId: string): Promise<DeepCutsBoards> {
+  const admin = createAdminClient();
+  const today = istToday();
+  const weekStart = istWeekStart().date;
+  // A year of finished games is plenty for streaks.
+  const since = addDays(today, -366);
+  const plays: DeepCutsPlayRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await admin
+      .from("deep_cuts_plays")
+      .select("user_id, puzzle_date, score, finished_at")
+      .gte("puzzle_date", since)
+      .not("finished_at", "is", null)
+      .order("puzzle_date")
+      .order("user_id")
+      .range(from, from + 999);
+    plays.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const { players } = await loadPlayers([...plays.map((p) => p.user_id), viewerId]);
+
+  // Today: highest score, then who finished first.
+  const todays = plays.filter((p) => p.puzzle_date === today);
+  const todayRows = todays
+    .map((p) => ({ p, player: players.get(p.user_id) }))
+    .filter((r) => visible(r.player, viewerId))
+    .sort((a, b) => b.p.score - a.p.score || a.p.finished_at!.localeCompare(b.p.finished_at!))
+    .map((r) => toRow(r.player!, viewerId, r.p.score));
+
+  // This week: every day's score added up.
+  const weekTotals = new Map<string, { points: number; days: number }>();
+  for (const p of plays) {
+    if (p.puzzle_date < weekStart) continue;
+    const w = weekTotals.get(p.user_id) ?? { points: 0, days: 0 };
+    w.points += p.score;
+    w.days += 1;
+    weekTotals.set(p.user_id, w);
+  }
+  const weekRows = rank(
+    [...weekTotals.entries()]
+      .map(([id, w]) => ({ w, player: players.get(id) }))
+      .filter((r) => visible(r.player, viewerId))
+      .map((r) => toRow(r.player!, viewerId, r.w.points, `${r.w.days} ${r.w.days === 1 ? "day" : "days"} played`)),
+  );
+
+  // Streaks: consecutive days played to the end.
+  const playedDates = new Map<string, string[]>();
+  for (const p of plays) playedDates.set(p.user_id, [...(playedDates.get(p.user_id) ?? []), p.puzzle_date]);
+  const streakRows = rank(
+    [...playedDates.entries()]
+      .map(([id, dates]) => ({ s: streaks(dates, today), player: players.get(id) }))
+      .filter((r) => visible(r.player, viewerId) && r.s.current > 0)
+      .map((r) => ({ ...toRow(r.player!, viewerId, r.s.current, `best ${r.s.best}`), best: r.s.best })),
+    (a, b) => b.best - a.best,
+  );
+
+  const mine = plays.filter((p) => p.user_id === viewerId);
+  return {
+    today: topWithYou(todayRows),
+    todayPlayers: todays.length,
+    week: topWithYou(weekRows),
+    streaks: topWithYou(streakRows),
+    my: {
+      ...streaks(playedDates.get(viewerId) ?? [], today),
+      played: mine.length,
+      bestScore: Math.max(0, ...mine.map((p) => p.score)),
+      average: mine.length ? Math.round(mine.reduce((sum, p) => sum + p.score, 0) / mine.length) : 0,
+    },
+  };
+}

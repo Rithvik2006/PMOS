@@ -33,9 +33,14 @@ export default async function AiesecdlePage() {
             spot, yellow is in the word but elsewhere. Words come from AIESEC, travel, the global goals and Bengaluru.
           </p>
         </div>
-        <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/game" prefetch={false} />}>
-          AIESEC Runner
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/game" prefetch={false} />}>
+            AIESEC Runner
+          </Button>
+          <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/game/deep-cuts" prefetch={false} />}>
+            Deep Cuts
+          </Button>
+        </div>
       </div>
 
       <AiesecdleGame key={state.puzzleDate} initial={state} />

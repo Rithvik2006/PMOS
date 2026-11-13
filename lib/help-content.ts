@@ -133,6 +133,10 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
     default:
       "A daily word game like Wordle, with AIESEC, travel, global-goals and Bengaluru words. Everyone gets the same word each day (it changes at midnight IST) and has 6 tries; green letters are in the right spot, yellow ones are in the word somewhere else. Leaderboards for today (fewest guesses), this week (points) and streaks (days in a row solved). Share result copies your emoji grid without giving the word away.",
   },
+  "/game/deep-cuts": {
+    default:
+      "A daily AIESEC-facts game. Everyone gets the same five prompts each day (they change at midnight IST), and each prompt has several right answers. Pick one: a well-known answer scores 20, a lesser-known one 35 and a deep cut 50, so the less obvious your right answer, the more you score. A wrong pick scores 0 and you can't change a pick. After each pick you see every right answer and a fact about it. Leaderboards for today (highest score), this week (total points) and streaks (days in a row played). Share result copies your coloured squares without giving answers away.",
+  },
   "/profile": {
     default:
       "Your own account: profile picture, personal details, and password. Everyone lands here to manage their own info regardless of role.",

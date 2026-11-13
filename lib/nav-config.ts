@@ -42,6 +42,7 @@ const MEMBER_DEVELOPMENT_SECTION = section("Member Development", [
 const FUN_SECTION = section("Fun", [
   { label: "AIESEC Runner", href: "/game" },
   { label: "AIESECdle", href: "/game/aiesecdle" },
+  { label: "Deep Cuts", href: "/game/deep-cuts" },
 ]);
 
 // Help and Profile live in the avatar menu (top right) and the page search.

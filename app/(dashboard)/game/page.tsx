@@ -27,9 +27,14 @@ export default async function GamePage() {
             Help the AIESECer dodge the luggage, passports and planes on the way to their exchange — and beat your SM.
           </p>
         </div>
-        <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/game/aiesecdle" prefetch={false} />}>
-          Play today&apos;s AIESECdle
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/game/aiesecdle" prefetch={false} />}>
+            Play today&apos;s AIESECdle
+          </Button>
+          <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/game/deep-cuts" prefetch={false} />}>
+            Play today&apos;s Deep Cuts
+          </Button>
+        </div>
       </div>
       <RunnerArena boards={boards} hidden={!!settings?.hide_from_leaderboards} />
     </div>
