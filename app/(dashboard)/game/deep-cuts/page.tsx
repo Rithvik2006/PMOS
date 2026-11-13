@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { getDeepCutsState } from "@/lib/games/deep-cuts-server";
 import { deepCutsBoards } from "@/lib/games/leaderboards";
-import { DEEP_CUTS_POINTS, deepCutsNumber } from "@/lib/games/deep-cuts";
+import { deepCutsNumber } from "@/lib/games/deep-cuts";
 import { Button } from "@/components/ui/button";
 import { DeepCutsGame } from "./deep-cuts-game";
 import { DeepCutsBoardsCard, DeepCutsStats } from "./deep-cuts-boards";
@@ -24,14 +24,12 @@ export default async function DeepCutsPage() {
   ]);
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">AIESEC Deep Cuts #{deepCutsNumber(state.puzzleDate)}</h1>
           <p className="text-muted-foreground">
-            {state.prompts.length} prompts about AIESEC, each with several right answers. Pick one: the less obvious your right
-            answer, the more it scores ({DEEP_CUTS_POINTS[1]}, {DEEP_CUTS_POINTS[2]} or {DEEP_CUTS_POINTS[3]} points). A wrong
-            pick scores 0, and you can&apos;t change a pick.
+            Five AIESEC prompts a day, each with several right answers. The less obvious your right answer, the more it scores.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -45,8 +43,10 @@ export default async function DeepCutsPage() {
       </div>
 
       <DeepCutsGame key={state.puzzleDate} initial={state} />
-      <DeepCutsStats my={boards.my} />
-      <DeepCutsBoardsCard boards={boards} hidden={!!settings?.hide_from_leaderboards} />
+      <div className="max-w-3xl space-y-6">
+        <DeepCutsStats my={boards.my} />
+        <DeepCutsBoardsCard boards={boards} hidden={!!settings?.hide_from_leaderboards} />
+      </div>
     </div>
   );
 }
