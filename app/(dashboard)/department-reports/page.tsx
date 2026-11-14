@@ -9,7 +9,9 @@ import { getDepartmentReport } from "@/lib/department-report";
 import { buildDepartmentReportDoc } from "@/lib/department-report-doc";
 import { getTeamReport, listDepartmentTeams } from "@/lib/team-report";
 import { buildTeamReportDoc } from "@/lib/team-report-doc";
+import { isSmTeamReportEnabled } from "@/lib/report-access";
 import { ReportFilters } from "./report-filters";
+import { SmTeamReportToggle } from "./sm-team-report-toggle";
 
 export default async function DepartmentReportsPage({
   searchParams,
@@ -29,7 +31,10 @@ export default async function DepartmentReportsPage({
 
   // A team narrows the report to that team; it has to be one of the
   // chosen department's.
-  const teams = departmentId ? await listDepartmentTeams(supabase, departmentId) : [];
+  const [teams, smTeamReportEnabled] = await Promise.all([
+    departmentId ? listDepartmentTeams(supabase, departmentId) : [],
+    isSmTeamReportEnabled(supabase),
+  ]);
   const teamId = teams.some((t) => t.id === params.team) ? params.team! : null;
 
   const now = new Date();
@@ -64,6 +69,8 @@ export default async function DepartmentReportsPage({
         nextKey={shiftReportPeriod(period, 1)}
         currentKeys={{ week: currentPeriodKey("week"), month: currentPeriodKey("month"), quarter: currentPeriodKey("quarter") }}
       />
+
+      <SmTeamReportToggle enabled={smTeamReportEnabled} />
 
       {doc ? (
         <ReportDocView doc={doc} />

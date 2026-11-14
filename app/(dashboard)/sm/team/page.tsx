@@ -17,6 +17,8 @@ import {
   RemoveTeamMemberButton,
   CreateJmLoginDialog,
 } from "./team-member-dialogs";
+import { isSmTeamReportEnabled } from "@/lib/report-access";
+import { TeamReportDownload } from "./team-report-download";
 
 const STATUS_LABELS: Record<string, string> = {
   active: "Active",
@@ -48,6 +50,8 @@ export default async function SmTeamPage() {
     : { data: [] };
 
   const activeCount = (members ?? []).filter((m) => m.is_active).length;
+  // Offered only while an org manager has switched it on (Department Reports).
+  const canDownloadReport = !!team && (await isSmTeamReportEnabled(supabase));
 
   const memberIds = (members ?? []).map((m) => m.id);
   const { data: logins } =
@@ -67,6 +71,8 @@ export default async function SmTeamPage() {
         </div>
         <AddTeamMemberDialog />
       </div>
+
+      {team && canDownloadReport && <TeamReportDownload teamId={team.id} />}
 
       <Card>
         <CardContent className="p-0">

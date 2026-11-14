@@ -1,6 +1,5 @@
 import { getCurrentUser } from "@/lib/auth/session";
-import { isOrgManager } from "@/lib/auth/guards";
-import { createClient } from "@/lib/supabase/server";
+import { reportDownloadAccess } from "@/lib/report-access";
 import { buildReportPeriod } from "@/lib/report-period";
 import { getDepartmentReport } from "@/lib/department-report";
 import { buildDepartmentReportDoc } from "@/lib/department-report-doc";
@@ -14,15 +13,18 @@ import { renderReportPdf, pdfResponse } from "@/lib/report-doc/pdf";
 export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) return new Response("Not signed in", { status: 401 });
-  if (!isOrgManager(user)) return new Response("Forbidden", { status: 403 });
 
   const url = new URL(request.url);
   const departmentId = url.searchParams.get("department");
   const teamId = url.searchParams.get("team");
+  // Org managers get any report; a Senior Manager only their own team's,
+  // and only while that's switched on.
+  const access = await reportDownloadAccess(user, teamId);
+  if (!access.ok) return new Response(access.message, { status: access.status });
   if (!departmentId && !teamId) return new Response("Choose a department", { status: 400 });
   const period = buildReportPeriod(url.searchParams.get("period") ?? undefined, url.searchParams.get("key") ?? undefined);
 
-  const supabase = await createClient();
+  const supabase = access.supabase;
   if (teamId) {
     const data = await getTeamReport(supabase, teamId, period);
     if (!data) return new Response("Team not found", { status: 404 });

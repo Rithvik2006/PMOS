@@ -119,7 +119,7 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "/department-reports": {
     default:
-      "A full report for one department over a week, month or AIESEC quarter (Q1 Feb–Apr, Q2 May–Jul, Q3 Aug–Oct, Q4 Nov–Jan): HR size (JMs, SMs, VPs, joiners and leavers), tasks assigned to and completed by JMs and SMs, targets (TVA) achieved, every performance parameter totalled (e.g. oGV approvals), engagements and attendance, rewards given, and a per-team breakdown. Download PDF gives the same report as a document with its charts, and Download PPT gives it as a presentation. Pick a team to get the same report for just that team, broken down by Junior Manager, with the same downloads.",
+      "A full report for one department over a week, month or AIESEC quarter (Q1 Feb–Apr, Q2 May–Jul, Q3 Aug–Oct, Q4 Nov–Jan): HR size (JMs, SMs, VPs, joiners and leavers), tasks assigned to and completed by JMs and SMs, targets (TVA) achieved, every performance parameter totalled (e.g. oGV approvals), engagements and attendance, rewards given, and a per-team breakdown. Download PDF gives the same report as a document with its charts, and Download PPT gives it as a presentation. Pick a team to get the same report for just that team, broken down by Junior Manager, with the same downloads. The switch under the filters lets Senior Managers download their own team's report from My Team; it is off until you turn it on.",
   },
   "/gb-meetings": {
     default:
@@ -147,7 +147,7 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "/sm/team": {
     default:
-      "Your Junior Manager roster — add members, edit their details, remove them, and create their TEA logins so they can see their own PDP, performance, and engagement.",
+      "Your Junior Manager roster — add members, edit their details, remove them, and create their TEA logins so they can see their own PDP, performance, and engagement. When it has been switched on for Senior Managers, a Team report card lets you download your team's report for a week, month or quarter as a PDF or a presentation.",
   },
   "/my-tasks": {
     default: "Tasks and Target-vs-Achieved goals assigned to you by a VP, PM Manager, LCP, or Administrator — check off tasks as you complete them.",
