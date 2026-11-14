@@ -119,7 +119,7 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "/department-reports": {
     default:
-      "A full report for one department over a week, month or AIESEC quarter (Q1 Feb–Apr, Q2 May–Jul, Q3 Aug–Oct, Q4 Nov–Jan): HR size (JMs, SMs, VPs, joiners and leavers), tasks assigned to and completed by JMs and SMs, targets (TVA) achieved, every performance parameter totalled (e.g. oGV approvals), engagements and attendance, rewards given, and a per-team breakdown. Download PDF gives the same report as a document with its charts.",
+      "A full report for one department over a week, month or AIESEC quarter (Q1 Feb–Apr, Q2 May–Jul, Q3 Aug–Oct, Q4 Nov–Jan): HR size (JMs, SMs, VPs, joiners and leavers), tasks assigned to and completed by JMs and SMs, targets (TVA) achieved, every performance parameter totalled (e.g. oGV approvals), engagements and attendance, rewards given, and a per-team breakdown. Download PDF gives the same report as a document with its charts, and Download PPT gives it as a presentation. Pick a team to get the same report for just that team, broken down by Junior Manager, with the same downloads.",
   },
   "/gb-meetings": {
     default:

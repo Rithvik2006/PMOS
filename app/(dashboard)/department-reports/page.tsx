@@ -7,12 +7,14 @@ import { ReportDocView } from "@/components/shared/report-doc-view";
 import { buildReportPeriod, shiftReportPeriod, currentPeriodKey } from "@/lib/report-period";
 import { getDepartmentReport } from "@/lib/department-report";
 import { buildDepartmentReportDoc } from "@/lib/department-report-doc";
+import { getTeamReport, listDepartmentTeams } from "@/lib/team-report";
+import { buildTeamReportDoc } from "@/lib/team-report-doc";
 import { ReportFilters } from "./report-filters";
 
 export default async function DepartmentReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ department?: string; period?: string; key?: string }>;
+  searchParams: Promise<{ department?: string; team?: string; period?: string; key?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
@@ -25,22 +27,36 @@ export default async function DepartmentReportsPage({
   const departmentId = list.some((d) => d.id === params.department) ? params.department! : list[0]?.id;
   const period = buildReportPeriod(params.period, params.key);
 
-  const data = departmentId ? await getDepartmentReport(supabase, departmentId, period) : null;
-  const doc = data ? buildDepartmentReportDoc(data, period, new Date()) : null;
+  // A team narrows the report to that team; it has to be one of the
+  // chosen department's.
+  const teams = departmentId ? await listDepartmentTeams(supabase, departmentId) : [];
+  const teamId = teams.some((t) => t.id === params.team) ? params.team! : null;
+
+  const now = new Date();
+  let doc = null;
+  if (teamId) {
+    const data = await getTeamReport(supabase, teamId, period);
+    doc = data ? buildTeamReportDoc(data, period, now) : null;
+  } else if (departmentId) {
+    const data = await getDepartmentReport(supabase, departmentId, period);
+    doc = data ? buildDepartmentReportDoc(data, period, now) : null;
+  }
 
   return (
     <div className="max-w-6xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Department Reports</h1>
         <p className="text-muted-foreground">
-          Everything happening in a department for a week, month or quarter: HR size, tasks, targets, performance
-          parameters, engagements and rewards.
+          Everything happening in a department, or in one of its teams, for a week, month or quarter: HR size, tasks,
+          targets, performance parameters, engagements and rewards.
         </p>
       </div>
 
       <ReportFilters
         departments={list}
         departmentId={departmentId ?? null}
+        teams={teams}
+        teamId={teamId}
         kind={period.kind}
         periodKey={period.key}
         label={period.label}

@@ -9,10 +9,14 @@ import { cn } from "@/lib/utils";
 import { REPORT_PERIOD_KINDS, type ReportPeriodKind } from "@/lib/report-period";
 
 const KIND_LABELS: Record<ReportPeriodKind, string> = { week: "Week", month: "Month", quarter: "Quarter" };
+// The team picker's value for the whole department.
+const ALL_TEAMS = "all";
 
 export function ReportFilters({
   departments,
   departmentId,
+  teams,
+  teamId,
   kind,
   periodKey,
   label,
@@ -22,6 +26,9 @@ export function ReportFilters({
 }: {
   departments: { id: string; name: string }[];
   departmentId: string | null;
+  teams: { id: string; label: string }[];
+  // Null for the whole department.
+  teamId: string | null;
   kind: ReportPeriodKind;
   periodKey: string;
   label: string;
@@ -30,10 +37,16 @@ export function ReportFilters({
   currentKeys: Record<ReportPeriodKind, string>;
 }) {
   const router = useRouter();
-  const href = (patch: { department?: string | null; period?: ReportPeriodKind; key?: string }, base = "/department-reports") => {
+  const href = (
+    patch: { department?: string | null; team?: string | null; period?: ReportPeriodKind; key?: string },
+    base = "/department-reports",
+  ) => {
     const qs = new URLSearchParams();
     const dep = patch.department !== undefined ? patch.department : departmentId;
     if (dep) qs.set("department", dep);
+    // Changing department drops the team: it belongs to the old one.
+    const team = patch.team !== undefined ? patch.team : patch.department !== undefined ? null : teamId;
+    if (team) qs.set("team", team);
     qs.set("period", patch.period ?? kind);
     qs.set("key", patch.key ?? periodKey);
     return `${base}?${qs.toString()}`;
@@ -55,6 +68,24 @@ export function ReportFilters({
           ))}
         </SelectContent>
       </Select>
+
+      {departmentId && (
+        <Select value={teamId ?? ALL_TEAMS} onValueChange={(v) => v && router.push(href({ team: v === ALL_TEAMS ? null : v }))}>
+          <SelectTrigger className="w-60" aria-label="Team">
+            <SelectValue placeholder="All teams">
+              {(v: string | null) => teams.find((t) => t.id === v)?.label ?? "All teams"}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_TEAMS}>All teams</SelectItem>
+            {teams.map((t) => (
+              <SelectItem key={t.id} value={t.id}>
+                {t.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
 
       <div className="bg-muted inline-flex rounded-md p-0.5 text-sm">
         {REPORT_PERIOD_KINDS.map((k) => (
