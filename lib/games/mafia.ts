@@ -106,6 +106,7 @@ export type MafiaView = {
   joined: boolean;
   // Server clock, so countdowns don't depend on the device's.
   now: number;
+  phaseStartedAt: number;
   phaseEndsAt: number | null;
   players: MafiaPlayerView[];
   you: { role: MafiaRole | null; alive: boolean } | null;

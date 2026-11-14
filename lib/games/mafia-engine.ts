@@ -409,6 +409,7 @@ export function mafiaView(
     youId: viewerId,
     joined: !!me,
     now,
+    phaseStartedAt: state.phaseStartedAt,
     phaseEndsAt: state.phaseEndsAt,
     players: state.players.map((p) => ({
       id: p.id,
