@@ -1,0 +1,110 @@
+import "server-only";
+import { randomInt } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { Json } from "@/lib/types/database.types";
+import { MAFIA_CODE_ALPHABET, MAFIA_CODE_LENGTH, type MafiaView } from "@/lib/games/mafia";
+import { advanceMafia, leaveMafia, mafiaView, newMafiaState, type MafiaState, type Rng } from "@/lib/games/mafia-engine";
+
+// Where Mafia tables are kept. Rows are read and written with the service
+// role (the table has no policies), so every function here takes the
+// signed-in user's id and only ever hands back that user's view.
+
+const rng: Rng = (n) => randomInt(n);
+const statusOf = (state: MafiaState) => (state.phase === "lobby" ? "lobby" : state.phase === "ended" ? "ended" : "playing");
+// Tables nobody has touched for this long are cleared away.
+const STALE_MS = 24 * 60 * 60 * 1000;
+
+type Table = { code: string; hostId: string; rev: number; state: MafiaState };
+
+async function load(code: string): Promise<Table | null> {
+  const { data } = await createAdminClient().from("mafia_games").select("code, host_id, rev, state").eq("code", code).maybeSingle();
+  return data ? { code: data.code, hostId: data.host_id, rev: data.rev, state: data.state as unknown as MafiaState } : null;
+}
+
+// Writes only on top of the revision that was read; false means someone
+// else got there first.
+async function save(table: Table): Promise<boolean> {
+  const { data, error } = await createAdminClient()
+    .from("mafia_games")
+    .update({
+      host_id: table.hostId,
+      state: table.state as unknown as Json,
+      status: statusOf(table.state),
+      rev: table.rev + 1,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("code", table.code)
+    .eq("rev", table.rev)
+    .select("code");
+  if (error) throw new Error(error.message);
+  return !!data?.length;
+}
+
+export async function createMafiaTable(host: { id: string; name: string }): Promise<string> {
+  const admin = createAdminClient();
+  await admin.from("mafia_games").delete().lt("updated_at", new Date(Date.now() - STALE_MS).toISOString());
+  // Someone who already has a table waiting in the lobby gets that one back.
+  const { data: open } = await admin.from("mafia_games").select("code").eq("host_id", host.id).eq("status", "lobby").limit(1);
+  if (open?.[0]) return open[0].code;
+
+  const state = newMafiaState(host, Date.now());
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = Array.from({ length: MAFIA_CODE_LENGTH }, () => MAFIA_CODE_ALPHABET[randomInt(MAFIA_CODE_ALPHABET.length)]).join("");
+    const { error } = await admin.from("mafia_games").insert({ code, host_id: host.id, state: state as unknown as Json });
+    if (!error) return code;
+    if (error.code !== "23505") throw new Error(error.message);
+  }
+  throw new Error("Couldn't open a table — try again.");
+}
+
+// The table as `userId` sees it, moved on first if a clock has run out.
+// Null when there's no such table.
+export async function getMafiaView(code: string, userId: string): Promise<MafiaView | null> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const table = await load(code);
+    if (!table) return null;
+    const now = Date.now();
+    if (!advanceMafia(table.state, now, rng)) return mafiaView(table.state, table, userId, now);
+    if (await save(table)) return mafiaView(table.state, { ...table, rev: table.rev + 1 }, userId, now);
+  }
+  const table = await load(code);
+  return table ? mafiaView(table.state, table, userId, Date.now()) : null;
+}
+
+// Applies one move to a table and returns the mover's new view. `move`
+// throws a MafiaError to refuse; it may run more than once if two players
+// act at the same moment.
+export async function changeMafiaTable(
+  code: string,
+  userId: string,
+  move: (state: MafiaState, table: { hostId: string }, now: number, rng: Rng) => void,
+): Promise<MafiaView | null> {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const table = await load(code);
+    if (!table) return null;
+    const now = Date.now();
+    advanceMafia(table.state, now, rng);
+    move(table.state, table, now, rng);
+    advanceMafia(table.state, now, rng);
+    if (await save(table)) return mafiaView(table.state, { ...table, rev: table.rev + 1 }, userId, now);
+  }
+  throw new Error("The table is busy — try again.");
+}
+
+// Takes a player off a table. The host's seat passes to the next player;
+// an empty table is removed. Returns false when the table is gone.
+export async function leaveMafiaTable(code: string, userId: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const table = await load(code);
+    if (!table) return false;
+    advanceMafia(table.state, Date.now(), rng);
+    if (!table.state.players.some((p) => p.id === userId)) return true;
+    if (!leaveMafia(table.state, userId)) {
+      await createAdminClient().from("mafia_games").delete().eq("code", code).eq("rev", table.rev);
+      return false;
+    }
+    if (table.hostId === userId) table.hostId = table.state.players[0].id;
+    if (await save(table)) return true;
+  }
+  throw new Error("The table is busy — try again.");
+}

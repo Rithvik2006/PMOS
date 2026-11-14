@@ -44,6 +44,7 @@ import {
   FileChartColumn,
   Grid3x3,
   Gem,
+  VenetianMask,
   ChevronRight,
 } from "lucide-react";
 import type { ComponentType } from "react";
@@ -118,6 +119,7 @@ const ICONS: Record<string, NavIcon> = {
   "/game": AiesecWalkerIcon,
   "/game/aiesecdle": Grid3x3,
   "/game/deep-cuts": Gem,
+  "/game/mafia": VenetianMask,
   "/weekly-reports": CalendarRange,
   "/applications": Briefcase,
   "/membership-growth": ChartLine,

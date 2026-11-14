@@ -2642,6 +2642,44 @@ export type Database = {
           },
         ]
       }
+      mafia_games: {
+        Row: {
+          code: string
+          created_at: string
+          host_id: string
+          rev: number
+          state: Json
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          host_id: string
+          rev?: number
+          state: Json
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          host_id?: string
+          rev?: number
+          state?: Json
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mafia_games_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mb_identity: {
         Row: {
           created_at: string

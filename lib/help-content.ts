@@ -137,6 +137,10 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
     default:
       "A daily facts game. Everyone gets the same five prompts each day (they change at midnight IST), each from a different topic: AIESEC, how the LC works, the Global Goals and the UN, the world and going on exchange, India and Bengaluru, and leadership and business concepts. Each prompt shows a board of answers and tells you how many are right. Tap the ones you know: each right answer is worth more than the last, up to 20 points a prompt and 100 a day. Bank at any time to keep what a prompt has earned and move on. A wrong tap uses one of your 2 saves for the day; with no saves left, a wrong tap wipes that prompt. When a prompt closes you see every right answer and a fact about it. Leaderboards for today (highest score), this week (total points) and streaks (days in a row played). Share result copies your coloured squares without giving answers away.",
   },
+  "/game/mafia": {
+    default:
+      "A live party game for 5 to 16 people, best played on a call or in the same room. Open a table and share its code (or the invite link); once everyone has joined, the host deals each player a secret card. At night the Mafia pick someone to remove, the Doctor protects one player and the Detective investigates one. By day everyone talks it over and votes someone out; a tie means nobody goes. The town wins when all the Mafia are out, the Mafia win when they are as many as everyone else, and with 8 or more players a Jester wins alone by getting voted out. Players who are out become ghosts who see every card. Your card stays hidden on screen until you tap See my card.",
+  },
   "/profile": {
     default:
       "Your own account: profile picture, personal details, and password. Everyone lands here to manage their own info regardless of role.",
