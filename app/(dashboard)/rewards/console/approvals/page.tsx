@@ -10,6 +10,7 @@ import {
   ApproveAllButton,
   ApproveSelectedDialog,
   RejectDialog,
+  RejectedEntryActions,
   UnapproveButton,
 } from "../approval-actions";
 
@@ -46,6 +47,18 @@ export default async function RewardApprovalsPage() {
       "*, team_member:team_members(full_name), awarder:users!reward_entries_awarded_by_fkey(full_name), task:reward_tasks(name)",
     )
     .eq("status", "approved")
+    .gte("reviewed_at", sinceIso)
+    .order("reviewed_at", { ascending: false })
+    .limit(300);
+
+  // Recently rejected awards (last 60 days), so a rejection made by mistake,
+  // or one that has since been sorted out, can be approved after all.
+  const { data: rejectedRows } = await supabase
+    .from("reward_entries")
+    .select(
+      "*, team_member:team_members(full_name), awarder:users!reward_entries_awarded_by_fkey(full_name), task:reward_tasks(name)",
+    )
+    .eq("status", "rejected")
     .gte("reviewed_at", sinceIso)
     .order("reviewed_at", { ascending: false })
     .limit(300);
@@ -128,34 +141,40 @@ export default async function RewardApprovalsPage() {
     }));
   const totalSubmissions = batches.size;
 
-  // Same Team Leader -> Junior Manager grouping for the approved list.
-  const approvedByTl = new Map<string, { name: string; members: Map<string, { name: string; entries: NonNullable<typeof approvedRows> }> }>();
+  // Same Team Leader -> Junior Manager grouping for the approved and
+  // rejected lists.
+  function groupReviewed(entries: NonNullable<typeof approvedRows>) {
+    const byTl = new Map<string, { name: string; members: Map<string, { name: string; entries: NonNullable<typeof approvedRows> }> }>();
+    for (const r of entries) {
+      let tl = byTl.get(r.awarded_by);
+      if (!tl) {
+        tl = { name: r.awarder?.full_name ?? "—", members: new Map() };
+        byTl.set(r.awarded_by, tl);
+      }
+      const memberId = r.team_member_id ?? `self:${r.awarded_by}`;
+      let m = tl.members.get(memberId);
+      if (!m) {
+        m = { name: r.team_member?.full_name ?? `${r.awarder?.full_name ?? "—"} — own points`, entries: [] };
+        tl.members.set(memberId, m);
+      }
+      m.entries.push(r);
+    }
+    return [...byTl.entries()]
+      .sort((a, b) => a[1].name.localeCompare(b[1].name))
+      .map(([id, tl]) => ({
+        id,
+        name: tl.name,
+        members: [...tl.members.entries()]
+          .sort((a, b) => a[1].name.localeCompare(b[1].name))
+          .map(([memberId, m]) => ({ memberId, ...m })),
+      }));
+  }
   // Only entries that went through approval: SM → JM awards and SMs' own
   // claims (not org managers' direct awards to Senior Managers).
   const reviewedRows = (approvedRows ?? []).filter((r) => r.team_member_id !== null || r.user_id === r.awarded_by);
-  for (const r of reviewedRows) {
-    let tl = approvedByTl.get(r.awarded_by);
-    if (!tl) {
-      tl = { name: r.awarder?.full_name ?? "—", members: new Map() };
-      approvedByTl.set(r.awarded_by, tl);
-    }
-    const memberId = r.team_member_id ?? `self:${r.awarded_by}`;
-    let m = tl.members.get(memberId);
-    if (!m) {
-      m = { name: r.team_member?.full_name ?? `${r.awarder?.full_name ?? "—"} — own points`, entries: [] };
-      tl.members.set(memberId, m);
-    }
-    m.entries.push(r);
-  }
-  const approvedGroups = [...approvedByTl.entries()]
-    .sort((a, b) => a[1].name.localeCompare(b[1].name))
-    .map(([id, tl]) => ({
-      id,
-      name: tl.name,
-      members: [...tl.members.entries()]
-        .sort((a, b) => a[1].name.localeCompare(b[1].name))
-        .map(([memberId, m]) => ({ memberId, ...m })),
-    }));
+  const approvedGroups = groupReviewed(reviewedRows);
+  const rejectedGroups = groupReviewed(rejectedRows ?? []);
+  const rejectedCount = (rejectedRows ?? []).length;
 
   return (
     <div className="space-y-6">
@@ -257,7 +276,7 @@ export default async function RewardApprovalsPage() {
                         </div>
 
                         <div className="flex items-center justify-end gap-2">
-                          {s.items.length > 1 ? (
+                          {s.items.length > 1 || s.items.some((i) => i.multiplier > 1) ? (
                             <ApproveSelectedDialog
                               key={s.items.map((i) => i.id).join(",")}
                               memberName={member.name}
@@ -267,6 +286,7 @@ export default async function RewardApprovalsPage() {
                                 label: i.task_label ?? i.task?.name ?? "Manual amount",
                                 points: i.points,
                                 note: i.note,
+                                multiplier: i.multiplier,
                               }))}
                             />
                           ) : (
@@ -319,6 +339,55 @@ export default async function RewardApprovalsPage() {
                           </div>
                           <Badge variant={item.points < 0 ? "destructive" : "success"}>{signed(item.points)}</Badge>
                           <UnapproveButton id={item.id} />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+
+      {rejectedGroups.length > 0 && (
+        <details className="rounded-lg border">
+          <summary className="cursor-pointer px-4 py-3 font-medium">
+            Recently rejected
+            <span className="text-muted-foreground ml-2 text-sm font-normal">
+              last 60 days · {rejectedCount} entr{rejectedCount === 1 ? "y" : "ies"} — approve one after all, or move
+              it back to pending
+            </span>
+          </summary>
+          <div className="space-y-4 border-t p-4">
+            {rejectedGroups.map((tl) => (
+              <div key={tl.id} className="space-y-2">
+                <h3 className="font-medium">{tl.name}</h3>
+                {tl.members.map((member) => (
+                  <section key={member.memberId} className="space-y-1 rounded-lg border p-3">
+                    <h4 className="text-sm font-medium">{member.name}</h4>
+                    <div className="divide-y rounded-md border">
+                      {member.entries.map((item) => (
+                        <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
+                          <div className="min-w-0 flex-1 text-sm">
+                            <span>
+                              {item.task_label ?? item.task?.name ?? "Manual amount"}
+                              {item.multiplier !== 1 && (
+                                <span className="text-muted-foreground"> × {item.multiplier}</span>
+                              )}
+                            </span>
+                            <span className="text-muted-foreground block text-xs">
+                              {formatPeriod(item.period)}
+                              {item.reviewed_at &&
+                                ` · rejected ${new Date(item.reviewed_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
+                              {item.note && ` · ${item.note}`}
+                            </span>
+                            {item.rejection_reason && (
+                              <span className="text-destructive block text-xs">Reason: {item.rejection_reason}</span>
+                            )}
+                          </div>
+                          <Badge variant={item.points < 0 ? "destructive" : "success"}>{signed(item.points)}</Badge>
+                          <RejectedEntryActions id={item.id} />
                         </div>
                       ))}
                     </div>

@@ -348,7 +348,15 @@ export async function unapproveRewardEntry(id: string): Promise<{ error: string 
 // Approves just the chosen entries of a submission (the picker on the approvals
 // page). The ones not chosen stay pending — still approvable later, or
 // rejectable with a reason. Each Team Leader gets one combined notification.
-export async function approveRewardEntries(entryIds: string[]): Promise<{ error: string | null; approved: number }> {
+//
+// `quantities` approves less than was asked for on an entry: "OC applied × 2"
+// with a quantity of 1 is approved as × 1, with its points scaled down to
+// match. The part not approved is dropped (the change is in the activity log
+// and the Team Leader is told), not left pending.
+export async function approveRewardEntries(
+  entryIds: string[],
+  quantities: Record<string, number> = {},
+): Promise<{ error: string | null; approved: number }> {
   try {
     const actor = await requireRole(...ORG_MANAGER_ROLES);
     const ids = [...new Set(entryIds)];
@@ -365,34 +373,75 @@ export async function approveRewardEntries(entryIds: string[]): Promise<{ error:
       throw new Error("Something was already reviewed or not found — refresh and try again");
     }
 
+    // Entries being approved for less than their full quantity.
+    const reduced = new Map<string, { multiplier: number; points: number }>();
+    for (const entry of before) {
+      const quantity = quantities[entry.id];
+      if (quantity === undefined || quantity === entry.multiplier) continue;
+      if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0 || quantity > entry.multiplier) {
+        throw new Error(`Approve between 0 and ${entry.multiplier} of "${entry.task_label ?? entry.note ?? "this entry"}"`);
+      }
+      const multiplier = Math.round(quantity * 100) / 100;
+      const points = Math.round((entry.points * multiplier) / entry.multiplier);
+      if (points === 0) throw new Error("That quantity would be worth 0 points");
+      reduced.set(entry.id, { multiplier, points });
+    }
+
     const nowIso = new Date().toISOString();
-    const { data, error } = await supabase
-      .from("reward_entries")
-      .update({ status: "approved", reviewed_by: actor.id, reviewed_at: nowIso })
-      .in("id", ids)
-      .eq("status", "pending")
-      .select();
-    if (error) throw new Error(error.message);
+    const review = { status: "approved" as const, reviewed_by: actor.id, reviewed_at: nowIso };
+    const wholeIds = ids.filter((id) => !reduced.has(id));
+    const data: typeof before = [];
+    if (wholeIds.length > 0) {
+      const { data: whole, error } = await supabase
+        .from("reward_entries")
+        .update(review)
+        .in("id", wholeIds)
+        .eq("status", "pending")
+        .select();
+      if (error) throw new Error(error.message);
+      data.push(...whole);
+    }
+    for (const [id, change] of reduced) {
+      const { data: part, error } = await supabase
+        .from("reward_entries")
+        .update({ ...review, ...change })
+        .eq("id", id)
+        .eq("status", "pending")
+        .select();
+      if (error) throw new Error(error.message);
+      data.push(...part);
+    }
 
     for (const entry of data) {
+      const was = before.find((e) => e.id === entry.id);
       await logActivity({
         actor,
         module: "reward_entries",
         recordId: entry.id,
         action: "update",
-        previousValue: before.find((e) => e.id === entry.id),
+        previousValue: was,
         newValue: entry,
+        reason: reduced.has(entry.id) && was ? `Approved ${entry.multiplier} of ${was.multiplier}` : undefined,
       });
     }
 
-    const totalByAwarder = new Map<string, number>();
-    for (const e of before) totalByAwarder.set(e.awarded_by, (totalByAwarder.get(e.awarded_by) ?? 0) + e.points);
-    for (const [awardedBy, total] of totalByAwarder) {
+    // Each Team Leader hears the approved total, and what was cut down.
+    const byAwarder = new Map<string, { total: number; cuts: string[] }>();
+    for (const entry of data) {
+      const was = before.find((e) => e.id === entry.id);
+      const summary = byAwarder.get(entry.awarded_by) ?? { total: 0, cuts: [] };
+      summary.total += entry.points;
+      if (was && reduced.has(entry.id)) {
+        summary.cuts.push(`${entry.task_label ?? entry.note ?? "An entry"}: ${entry.multiplier} of ${was.multiplier} approved`);
+      }
+      byAwarder.set(entry.awarded_by, summary);
+    }
+    for (const [awardedBy, { total, cuts }] of byAwarder) {
       await notifyAwarder(
         supabase,
         awardedBy,
         "Points award approved",
-        `${total >= 0 ? "+" : ""}${total} points was approved.`,
+        `${total >= 0 ? "+" : ""}${total} points was approved.${cuts.length ? ` ${cuts.join("; ")}.` : ""}`,
       );
     }
 
@@ -508,6 +557,67 @@ export async function rejectRewardBatch(batchId: string, values: unknown) {
   revalidatePath("/rewards/console");
   revalidatePath("/rewards/console/approvals");
   return data;
+}
+
+// Gives a rejected entry another chance: approves it outright, or moves it
+// back to pending so it shows on the approvals page again (where it can be
+// approved in part). The rejection reason is cleared either way; the
+// activity log keeps it.
+export async function reviveRejectedRewardEntry(id: string, to: "approved" | "pending"): Promise<{ error: string | null }> {
+  try {
+    const actor = await requireRole(...ORG_MANAGER_ROLES);
+    if (to !== "approved" && to !== "pending") throw new Error("Choose approve or pending");
+    const supabase = await createClient();
+
+    const { data: before, error: beforeError } = await supabase
+      .from("reward_entries")
+      .select("*")
+      .eq("id", id)
+      .single();
+    if (beforeError) throw new Error(beforeError.message);
+    if (before.status !== "rejected") throw new Error("This entry isn't rejected any more — refresh and try again");
+
+    const approving = to === "approved";
+    const { data, error } = await supabase
+      .from("reward_entries")
+      .update({
+        status: to,
+        reviewed_by: approving ? actor.id : null,
+        reviewed_at: approving ? new Date().toISOString() : null,
+        rejection_reason: null,
+      })
+      .eq("id", id)
+      .eq("status", "rejected")
+      .select()
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("Couldn't update this entry — refresh and try again");
+
+    await logActivity({
+      actor,
+      module: "reward_entries",
+      recordId: id,
+      action: "update",
+      previousValue: before,
+      newValue: data,
+    });
+
+    const what = `${before.points >= 0 ? "+" : ""}${before.points} points${before.note ? ` — ${before.note}` : ""}`;
+    await notifyAwarder(
+      supabase,
+      before.awarded_by,
+      approving ? "Rejected points award approved" : "Rejected points award moved back to pending",
+      approving ? `${what} was rejected earlier and has now been approved.` : `${what} was rejected earlier and is awaiting approval again.`,
+    );
+
+    revalidatePath("/rewards/console");
+    revalidatePath("/rewards/console/approvals");
+    revalidatePath("/rewards/leaderboard");
+    revalidatePath("/rewards/recognitions");
+    return { error: null };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to update this entry" };
+  }
 }
 
 async function notifyAwarder(

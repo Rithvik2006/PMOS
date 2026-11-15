@@ -19,9 +19,11 @@ import {
   approveRewardEntries,
   rejectRewardBatch,
   deleteRewardEntry,
+  reviveRejectedRewardEntry,
   unapproveRewardEntry,
 } from "@/lib/actions/rewards";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 
 // Acts on every entry in one member's submission (batch_id) at once —
 // approve/reject is a single member-wise decision, not one click per
@@ -50,11 +52,12 @@ export function ApproveButton({ batchId }: { batchId: string }) {
   );
 }
 
-// Approve with a picker: choose which entries of this submission to approve.
-// Everything is ticked by default, so approving it all is still one click +
-// confirm; anything left unticked stays pending (approve it later, or reject
-// it). A single-entry submission has nothing to choose, so it uses the plain
-// ApproveButton instead.
+// Approve with a picker: choose which entries of this submission to approve,
+// and for an entry counted more than once ("OC applied × 2") how many of
+// them. Everything is ticked at its full quantity by default, so approving
+// it all is still one click + confirm; anything left unticked stays pending
+// (approve it later, or reject it). A single entry counted once has nothing
+// to choose, so it uses the plain ApproveButton instead.
 export function ApproveSelectedDialog({
   memberName,
   periodLabel,
@@ -62,14 +65,28 @@ export function ApproveSelectedDialog({
 }: {
   memberName: string;
   periodLabel: string;
-  items: { id: string; label: string; points: number; note: string | null }[];
+  items: { id: string; label: string; points: number; note: string | null; multiplier: number }[];
 }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set(items.map((i) => i.id)));
+  // How many of each to approve, as typed; an entry not listed here is
+  // approved at its full quantity.
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [isPending, setIsPending] = useState(false);
   const router = useRouter();
 
-  const selectedTotal = items.filter((i) => selected.has(i.id)).reduce((sum, i) => sum + i.points, 0);
+  const quantityOf = (item: (typeof items)[number]) => (item.id in quantities ? Number(quantities[item.id]) : item.multiplier);
+  const validQuantity = (item: (typeof items)[number]) => {
+    const q = quantityOf(item);
+    return Number.isFinite(q) && q > 0 && q <= item.multiplier && Math.round((item.points * q) / item.multiplier) !== 0;
+  };
+  // What an entry is worth at the quantity chosen for it.
+  const pointsOf = (item: (typeof items)[number]) =>
+    validQuantity(item) ? Math.round((item.points * quantityOf(item)) / item.multiplier) : item.points;
+  const chosen = items.filter((i) => selected.has(i.id));
+  const selectedTotal = chosen.reduce((sum, i) => sum + pointsOf(i), 0);
+  const reducedCount = chosen.filter((i) => validQuantity(i) && quantityOf(i) !== i.multiplier).length;
+  const invalid = chosen.some((i) => !validQuantity(i));
 
   function toggle(id: string, on: boolean) {
     setSelected((prev) => {
@@ -82,14 +99,19 @@ export function ApproveSelectedDialog({
 
   async function handleApprove() {
     setIsPending(true);
-    const { error, approved } = await approveRewardEntries([...selected]);
+    const reduced: Record<string, number> = {};
+    for (const item of chosen) if (quantityOf(item) !== item.multiplier) reduced[item.id] = quantityOf(item);
+    const { error, approved } = await approveRewardEntries([...selected], reduced);
     setIsPending(false);
     if (error) {
       toast.error(error);
       return;
     }
+    const cut = reducedCount > 0 ? ` (${reducedCount} at a lower quantity)` : "";
     toast.success(
-      approved === items.length ? "Submission approved" : `${approved} of ${items.length} approved — the rest are still pending`,
+      approved === items.length
+        ? `Submission approved${cut}`
+        : `${approved} of ${items.length} approved${cut} — the rest are still pending`,
     );
     setOpen(false);
     router.refresh();
@@ -100,7 +122,10 @@ export function ApproveSelectedDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) setSelected(new Set(items.map((i) => i.id)));
+        if (next) {
+          setSelected(new Set(items.map((i) => i.id)));
+          setQuantities({});
+        }
       }}
     >
       <DialogTrigger render={<Button size="sm" />}>Approve…</DialogTrigger>
@@ -125,27 +150,52 @@ export function ApproveSelectedDialog({
           </div>
           <div className="divide-y rounded-md border">
             {items.map((item) => (
-              <label key={item.id} className="flex cursor-pointer items-start gap-3 px-3 py-2">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={selected.has(item.id)}
-                  onCheckedChange={(v) => toggle(item.id, !!v)}
-                />
-                <span className="min-w-0 flex-1 text-sm">
-                  {item.label}
-                  {item.note && <span className="text-muted-foreground block text-xs">{item.note}</span>}
-                </span>
-                <span className={`text-sm font-medium ${item.points < 0 ? "text-destructive" : "text-success"}`}>
-                  {item.points >= 0 ? "+" : ""}
-                  {item.points}
-                </span>
-              </label>
+              <div key={item.id} className="px-3 py-2">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={selected.has(item.id)}
+                    onCheckedChange={(v) => toggle(item.id, !!v)}
+                  />
+                  <span className="min-w-0 flex-1 text-sm">
+                    {item.label}
+                    {item.multiplier !== 1 && <span className="text-muted-foreground"> × {item.multiplier}</span>}
+                    {item.note && <span className="text-muted-foreground block text-xs">{item.note}</span>}
+                  </span>
+                  <span className={`text-sm font-medium ${item.points < 0 ? "text-destructive" : "text-success"}`}>
+                    {pointsOf(item) >= 0 ? "+" : ""}
+                    {pointsOf(item)}
+                  </span>
+                </label>
+                {item.multiplier > 1 && selected.has(item.id) && (
+                  <div className="mt-2 flex items-center gap-2 pl-7 text-sm">
+                    <span>Approve</span>
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      min={Number.isInteger(item.multiplier) ? 1 : 0.1}
+                      max={item.multiplier}
+                      step={Number.isInteger(item.multiplier) ? 1 : 0.1}
+                      value={quantities[item.id] ?? String(item.multiplier)}
+                      onChange={(e) => setQuantities((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                      aria-label={`How many of ${item.label} to approve`}
+                      aria-invalid={!validQuantity(item)}
+                      className="h-8 w-20"
+                    />
+                    <span>of {item.multiplier}</span>
+                    {!validQuantity(item) && <span className="text-destructive text-xs">Enter 1 to {item.multiplier}</span>}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
-          <p className="text-muted-foreground text-xs">Anything you leave unticked stays pending.</p>
+          <p className="text-muted-foreground text-xs">
+            Anything you leave unticked stays pending. Lowering a quantity approves just that many; the rest of that
+            entry is dropped.
+          </p>
         </div>
         <DialogFooter>
-          <Button onClick={handleApprove} disabled={isPending || selected.size === 0}>
+          <Button onClick={handleApprove} disabled={isPending || selected.size === 0 || invalid}>
             {isPending
               ? "Approving..."
               : `Approve ${selected.size} (${selectedTotal >= 0 ? "+" : ""}${selectedTotal} pts)`}
@@ -178,6 +228,41 @@ export function UnapproveButton({ id }: { id: string }) {
     <Button size="sm" variant="outline" onClick={handleUnapprove} disabled={isPending}>
       {isPending ? "Unapproving..." : "Unapprove"}
     </Button>
+  );
+}
+
+// A rejected entry's second chance (see reviveRejectedRewardEntry): approve
+// it as it stands, or send it back to pending to be reviewed again.
+export function RejectedEntryActions({ id }: { id: string }) {
+  const [busy, setBusy] = useState<"approved" | "pending" | null>(null);
+  const router = useRouter();
+
+  async function revive(to: "approved" | "pending") {
+    const question =
+      to === "approved"
+        ? "Approve this rejected entry? Its points will count."
+        : "Move this rejected entry back to pending? It will show on this page to be reviewed again.";
+    if (!confirm(question)) return;
+    setBusy(to);
+    const { error } = await reviveRejectedRewardEntry(id, to);
+    setBusy(null);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    toast.success(to === "approved" ? "Approved" : "Moved back to pending");
+    router.refresh();
+  }
+
+  return (
+    <div className="flex shrink-0 gap-2">
+      <Button size="sm" onClick={() => revive("approved")} disabled={busy !== null}>
+        {busy === "approved" ? "Approving..." : "Approve"}
+      </Button>
+      <Button size="sm" variant="outline" onClick={() => revive("pending")} disabled={busy !== null}>
+        {busy === "pending" ? "Moving..." : "Back to pending"}
+      </Button>
+    </div>
   );
 }
 
