@@ -34,6 +34,8 @@ class MafiaCall {
     private code: string,
     private me: string,
     private onPeers: (update: (peers: Peers) => Peers) => void,
+    // Called if the camera stops on its own (unplugged, or taken by another app).
+    private onCameraLost: () => void,
   ) {}
 
   private send(to: string[], signal: MafiaSignal) {
@@ -216,6 +218,7 @@ class MafiaCall {
       return null;
     }
     this.local = stream;
+    for (const track of stream.getVideoTracks()) track.addEventListener("ended", () => this.local === stream && this.onCameraLost());
     this.active = true;
     this.startedAt = Date.now();
     this.send(
@@ -256,11 +259,20 @@ class MafiaCall {
 
 export function useMafiaCall(code: string, youId: string, playerIds: string[], heard: boolean) {
   const [peers, setPeers] = useState<Peers>({});
-  const [call] = useState(() => new MafiaCall(code, youId, setPeers));
+  // False once the camera has stopped on its own during the call.
+  const [cameraLive, setCameraLive] = useState(true);
+  const [camOn, setCamOn] = useState(true);
+  const [call] = useState(
+    () =>
+      new MafiaCall(code, youId, setPeers, () => {
+        setCameraLive(false);
+        setCamOn(false);
+        toast.message("Your camera stopped, so the others now see your character. Leave and rejoin the call to try it again.");
+      }),
+  );
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
   const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(true);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
 
   const playerKey = playerIds.join(",");
@@ -285,6 +297,7 @@ export function useMafiaCall(code: string, youId: string, playerIds: string[], h
         return;
       }
       setLocalStream(call.local);
+      setCameraLive(true);
       setCamOn(granted.camera);
       setMicOn(granted.microphone);
       setActive(true);
@@ -309,7 +322,7 @@ export function useMafiaCall(code: string, youId: string, playerIds: string[], h
     localStream,
     micOn,
     camOn,
-    hasCamera: !!localStream?.getVideoTracks().length,
+    hasCamera: cameraLive && !!localStream?.getVideoTracks().length,
     hasMicrophone: !!localStream?.getAudioTracks().length,
     join,
     leave,
