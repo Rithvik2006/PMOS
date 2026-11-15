@@ -21,7 +21,7 @@ export default async function MafiaTablePage({ params }: { params: Promise<{ cod
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Mafia</h1>
-          <p className="text-muted-foreground">Keep your card to yourself. Talk it out on your call or in the room, and vote here.</p>
+          <p className="text-muted-foreground">Keep your card to yourself. Join the call to see and hear the table, talk it out, and vote here.</p>
         </div>
         <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/game/mafia" prefetch={false} />}>
           All tables

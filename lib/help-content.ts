@@ -139,7 +139,7 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "/game/mafia": {
     default:
-      "A live party game for 5 to 16 people, best played on a call or in the same room. Open a table and share its code (or the invite link); once everyone has joined, the host deals each player a secret card. At night the Mafia pick someone to remove, the Doctor protects one player and the Detective investigates one. By day everyone talks it over and votes someone out; a tie means nobody goes. The town wins when all the Mafia are out, the Mafia win when they are as many as everyone else, and with 8 or more players a Jester wins alone by getting voted out. Players who are out become ghosts who see every card. Your card stays hidden on screen until you tap See my card.",
+      "A live party game for 5 to 16 people, best played on a call or in the same room. Open a table and share its code (or the invite link); once everyone has joined, the host deals each player a secret card. At night the Mafia pick someone to remove, the Doctor protects one player and the Detective investigates one. By day everyone talks it over and votes someone out; a tie means nobody goes. The town wins when all the Mafia are out, the Mafia win when they are as many as everyone else, and with 8 or more players a Jester wins alone by getting voted out. Players who are out become ghosts who see every card. Your card stays hidden on screen until you tap See my card. Tap Join call to see and hear the others: your camera shows in your seat, and you can turn your microphone or camera off at any time. Microphones are switched off for everyone during the night, and players who are out can only be heard by other ghosts.",
   },
   "/profile": {
     default:

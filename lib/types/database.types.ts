@@ -2680,6 +2680,33 @@ export type Database = {
           },
         ]
       }
+      mafia_signals: {
+        Row: {
+          code: string
+          created_at: string
+          from_id: string
+          id: number
+          payload: Json
+          to_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          from_id: string
+          id?: never
+          payload: Json
+          to_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          from_id?: string
+          id?: never
+          payload?: Json
+          to_id?: string
+        }
+        Relationships: []
+      }
       mb_identity: {
         Row: {
           created_at: string

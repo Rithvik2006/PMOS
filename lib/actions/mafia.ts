@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth/guards";
-import { normalizeMafiaCode, type MafiaChannel, type MafiaResult } from "@/lib/games/mafia";
+import { normalizeMafiaCode, parseMafiaSignal, type MafiaChannel, type MafiaResult } from "@/lib/games/mafia";
 import {
   MafiaError,
   joinMafia,
@@ -16,7 +16,7 @@ import {
   type MafiaState,
   type Rng,
 } from "@/lib/games/mafia-engine";
-import { changeMafiaTable, createMafiaTable, leaveMafiaTable } from "@/lib/games/mafia-server";
+import { changeMafiaTable, createMafiaTable, leaveMafiaTable, mafiaIceServers, sendMafiaSignal } from "@/lib/games/mafia-server";
 
 // Mafia moves. Each one checks who is asking, applies the move on the
 // server's copy of the game and returns only that player's view. Refusals
@@ -93,6 +93,23 @@ export async function mafiaCastVote(code: string, targetId: string): Promise<Maf
 export async function mafiaSend(code: string, channel: MafiaChannel, text: string): Promise<MafiaResult> {
   if (channel !== "table" && channel !== "mafia" && channel !== "ghost") return { ok: false, error: "You can't talk there." };
   return play(code, (state, userId, _table, now) => mafiaSay(state, userId, channel, String(text), now));
+}
+
+// ---------- The call ----------
+
+// What a browser needs before it joins the table's call.
+export async function mafiaCallConfig(): Promise<{ iceServers: ReturnType<typeof mafiaIceServers> }> {
+  await requireUser();
+  return { iceServers: mafiaIceServers() };
+}
+
+// Passes a call setup message to other players at the same table.
+export async function mafiaSignal(rawCode: string, toIds: string[], rawSignal: unknown): Promise<{ ok: boolean }> {
+  const user = await requireUser();
+  const code = normalizeMafiaCode(rawCode);
+  const signal = parseMafiaSignal(rawSignal);
+  if (!code || !signal || !Array.isArray(toIds) || toIds.length > 32 || toIds.some((id) => typeof id !== "string")) return { ok: false };
+  return { ok: await sendMafiaSignal(code, user.id, toIds, signal) };
 }
 
 export async function mafiaPlayAgain(code: string): Promise<MafiaResult> {

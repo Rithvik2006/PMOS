@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Copy, Crosshair, Crown, Moon, Send, Sun, ThumbsUp, Users, Vote } from "lucide-react";
+import { Check, Copy, Crosshair, Crown, Mic, MicOff, Moon, PhoneOff, Send, Sun, ThumbsUp, Users, Video, VideoOff, Vote } from "lucide-react";
 import {
   joinMafiaTable,
   leaveMafia,
@@ -26,6 +26,7 @@ import {
   mafiaTablePath,
   type MafiaChannel,
   type MafiaChatMessage,
+  type MafiaIncomingSignal,
   type MafiaPhase,
   type MafiaPlayerView,
   type MafiaResult,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/games/mafia";
 import { cn } from "@/lib/utils";
 import { MafiaAvatar, mafiaSeedNumber, type MafiaMood } from "../mafia-avatar";
+import { useMafiaCall } from "./use-mafia-call";
 import "../mafia.css";
 
 const LABEL = "font-mono text-[11px] tracking-[0.2em] uppercase";
@@ -44,6 +46,8 @@ const ACTION =
   "border-foreground/80 bg-primary text-primary-foreground hover:bg-primary/90 border-2 px-4 py-2.5 font-mono text-sm font-semibold tracking-[0.15em] uppercase transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50";
 const QUIET =
   "border-foreground/80 hover:bg-muted border-2 px-4 py-2.5 font-mono text-sm font-semibold tracking-[0.15em] uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+
+const ROUND = "border-foreground/80 flex h-9 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-50";
 
 const ROLE_STYLE: Record<MafiaRole, string> = {
   mafia: "border-[#D93025] bg-[#D93025] text-white",
@@ -122,6 +126,19 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
   const chatEnd = useRef<HTMLDivElement>(null);
   const code = view.code;
 
+  // The call. In the lobby and after the game everyone hears everyone;
+  // during play the living are muted at night and ghosts are heard only by
+  // other ghosts.
+  const openFloor = view.phase === "lobby" || view.phase === "ended";
+  const youAlive = !!view.you?.alive;
+  const rtc = useMafiaCall(
+    code,
+    view.youId,
+    view.players.map((p) => p.id),
+    openFloor || !youAlive || view.phase !== "night",
+  );
+  const { call } = rtc;
+
   function accept(next: MafiaView) {
     // Answers can arrive out of order; never step back to an older one.
     if (next.rev < revRef.current) return;
@@ -137,14 +154,19 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
     // answered, so a slow connection never builds up a queue.
     async function poll() {
       try {
-        const res = await fetch(`${mafiaTablePath(code)}/state`, { cache: "no-store" });
+        const res = await fetch(`${mafiaTablePath(code)}/state${call.active ? "?call=1" : ""}`, { cache: "no-store" });
         if (stopped) return;
         if (res.status === 404) setGone(true);
-        else if (res.ok) accept((await res.json()) as MafiaView);
+        else if (res.ok) {
+          const data = (await res.json()) as { view: MafiaView; signals: MafiaIncomingSignal[] };
+          accept(data.view);
+          call.handle(data.signals);
+        }
       } catch {
         // Offline for a moment; the next poll catches up.
       }
-      if (!stopped) next = setTimeout(poll, POLL_MS);
+      // Checks in faster while call links are still being set up.
+      if (!stopped) next = setTimeout(poll, call.busy() ? 500 : POLL_MS);
     }
     void poll();
     const ticking = setInterval(() => setServerNow(Date.now() + skewRef.current), 500);
@@ -153,7 +175,7 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
       clearTimeout(next);
       clearInterval(ticking);
     };
-  }, [code]);
+  }, [code, call]);
 
   const lastChatId = view.chat.at(-1)?.id;
   useEffect(() => {
@@ -349,10 +371,35 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
               {clock(remaining)}
             </p>
           )}
-          <button type="button" onClick={copyInvite} className={cn(LABEL, "hover:text-primary flex items-center gap-2")} aria-label="Copy invite link">
-            Table <b className="text-base tracking-[0.3em]">{code}</b>
-            <Copy className="size-3.5" />
-          </button>
+          <div className="flex items-center gap-3">
+            {view.joined && !rtc.active && (
+              <button type="button" className={cn(ROUND, "bg-[#0F9D58] px-3 text-white")} disabled={rtc.starting} onClick={rtc.join} aria-label="Join call">
+                <Video className="size-4" />
+                <span className={cn(LABEL, "ml-1.5")}>{rtc.starting ? "Joining…" : "Join call"}</span>
+              </button>
+            )}
+            {rtc.active && (
+              <div className="flex items-center gap-1.5" role="group" aria-label="Call controls">
+                {rtc.hasMicrophone && (
+                  <button type="button" className={cn(ROUND, "w-9", !rtc.micOn && "bg-[#D93025] text-white")} aria-pressed={rtc.micOn} aria-label={rtc.micOn ? "Mute microphone" : "Unmute microphone"} onClick={rtc.toggleMic}>
+                    {rtc.micOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
+                  </button>
+                )}
+                {rtc.hasCamera && (
+                  <button type="button" className={cn(ROUND, "w-9", !rtc.camOn && "bg-[#D93025] text-white")} aria-pressed={rtc.camOn} aria-label={rtc.camOn ? "Turn camera off" : "Turn camera on"} onClick={rtc.toggleCam}>
+                    {rtc.camOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
+                  </button>
+                )}
+                <button type="button" className={cn(ROUND, "w-9 bg-[#D93025] text-white")} aria-label="Leave call" onClick={rtc.leave}>
+                  <PhoneOff className="size-4" />
+                </button>
+              </div>
+            )}
+            <button type="button" onClick={copyInvite} className={cn(LABEL, "hover:text-primary flex items-center gap-2")} aria-label="Copy invite link">
+              Table <b className="text-base tracking-[0.3em]">{code}</b>
+              <Copy className="size-3.5" />
+            </button>
+          </div>
         </div>
 
         {/* The room */}
@@ -427,6 +474,11 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
               const mafiaPickers = night?.mafiaPicks.filter((m) => m.target === p.id && m.id !== view.youId).map((m) => nameOf(m.id)) ?? [];
               const mood = moodOf(p, shownRole, isYou);
               const bubble = bubbles.get(p.id);
+              // Their camera, when they're on the call and the game lets them be seen.
+              const peer = isYou ? undefined : rtc.peers[p.id];
+              const feed = !rtc.active ? null : isYou ? (rtc.camOn && rtc.hasCamera ? rtc.localStream : null) : peer?.cam && peer.stream?.getVideoTracks().length ? peer.stream : null;
+              const onCamera = !!feed && (openFloor || (p.alive && phase !== "night"));
+              const micOff = rtc.active && (isYou ? !rtc.micOn : !!peer && !peer.mic);
               return (
                 <li
                   key={p.id}
@@ -464,13 +516,18 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
                           phase === "night" && mood === "asleep" && "brightness-75",
                         )}
                       >
-                        <MafiaAvatar seed={p.id} role={shownRole} mood={mood} className="h-[118%] w-full" />
+                        {onCamera && feed ? <StreamVideo stream={feed} mirrored={isYou} /> : <MafiaAvatar seed={p.id} role={shownRole} mood={mood} className="h-[118%] w-full" />}
                       </span>
                       {canPick && !isPicked && <span className="mafia-pulse pointer-events-none absolute inset-x-[6%] top-0 aspect-square rounded-full border-2 border-[#FDE047]" />}
                       {p.id === view.hostId && <Crown className="absolute -top-2.5 left-1/2 size-4 -translate-x-1/2 fill-[#FDE047] text-[#B45309]" aria-label="Host" />}
                       {mood === "asleep" && (
                         <span className="mafia-zzz absolute top-0 right-0 font-mono text-xs font-bold text-white" style={{ animationDelay: `${(mafiaSeedNumber(p.id) % 5) * 0.5}s` }}>
                           z
+                        </span>
+                      )}
+                      {micOff && (
+                        <span className="absolute top-0 -left-0.5 flex size-5 items-center justify-center rounded-full bg-black/70 text-white shadow" title="Microphone off">
+                          <MicOff className="size-3" />
                         </span>
                       )}
                       {p.done && (
@@ -510,6 +567,14 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
               );
             })}
           </ul>
+
+          {rtc.active &&
+            Object.entries(rtc.peers).map(([id, peer]) => {
+              const speaker = players.find((p) => p.id === id);
+              if (!peer.stream || !speaker) return null;
+              const audible = openFloor || (speaker.alive ? phase !== "night" : !youAlive);
+              return <StreamAudio key={id} stream={peer.stream} muted={!audible} />;
+            })}
 
           {banner && (
             <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/35" key={phaseKey}>
@@ -590,6 +655,8 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
               Leave table
             </button>
           )}
+          {rtc.active && phase === "night" && youAlive && <p className="text-muted-foreground text-sm">Mics are off for the night.</p>}
+          {rtc.active && !openFloor && view.joined && !youAlive && <p className="text-muted-foreground text-sm">Only other ghosts can hear you.</p>}
           {(phase === "night" || phase === "day" || phase === "vote") && isHost && (
             <button
               type="button"
@@ -709,4 +776,24 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
       </div>
     </div>
   );
+}
+
+function StreamVideo({ stream, mirrored }: { stream: MediaStream; mirrored: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
+  }, [stream]);
+  // Always muted: sound is played by StreamAudio so the game can mute it.
+  return <video ref={ref} autoPlay playsInline muted className={cn("h-full w-full bg-black object-cover", mirrored && "-scale-x-100")} />;
+}
+
+function StreamAudio({ stream, muted }: { stream: MediaStream; muted: boolean }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
+  }, [stream]);
+  useEffect(() => {
+    if (ref.current) ref.current.muted = muted;
+  }, [muted]);
+  return <audio ref={ref} autoPlay data-muted={muted} />;
 }

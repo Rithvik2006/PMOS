@@ -122,6 +122,27 @@ export type MafiaView = {
   winner: MafiaWinner | null;
 };
 
+// Setup messages two players' browsers pass (through the server) to start
+// or end the voice and video link between them.
+export type MafiaSignal =
+  | { type: "hello" | "ready" | "bye" }
+  // `attempt` ties an answer to the offer it replies to.
+  | { type: "offer" | "answer"; attempt: string; sdp: string; cam: boolean; mic: boolean }
+  | { type: "state"; cam: boolean; mic: boolean };
+export type MafiaIncomingSignal = { from: string; signal: MafiaSignal };
+
+// Checks a signal that came from a browser before it is stored or used.
+export function parseMafiaSignal(raw: unknown): MafiaSignal | null {
+  if (!raw || typeof raw !== "object") return null;
+  const s = raw as Record<string, unknown>;
+  if (s.type === "hello" || s.type === "ready" || s.type === "bye") return { type: s.type };
+  if (typeof s.cam !== "boolean" || typeof s.mic !== "boolean") return null;
+  if (s.type === "state") return { type: "state", cam: s.cam, mic: s.mic };
+  if ((s.type === "offer" || s.type === "answer") && typeof s.sdp === "string" && s.sdp.length < 30_000 && typeof s.attempt === "string" && s.attempt.length <= 64)
+    return { type: s.type, attempt: s.attempt, sdp: s.sdp, cam: s.cam, mic: s.mic };
+  return null;
+}
+
 export type MafiaResult = { ok: true; view: MafiaView } | { ok: false; error: string };
 
 export const mafiaTablePath = (code: string) => `/game/mafia/${code}`;

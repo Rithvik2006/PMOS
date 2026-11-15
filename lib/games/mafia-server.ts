@@ -2,7 +2,14 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/types/database.types";
-import { MAFIA_CODE_ALPHABET, MAFIA_CODE_LENGTH, type MafiaView } from "@/lib/games/mafia";
+import {
+  MAFIA_CODE_ALPHABET,
+  MAFIA_CODE_LENGTH,
+  parseMafiaSignal,
+  type MafiaIncomingSignal,
+  type MafiaSignal,
+  type MafiaView,
+} from "@/lib/games/mafia";
 import { advanceMafia, leaveMafia, mafiaView, newMafiaState, type MafiaState, type Rng } from "@/lib/games/mafia-engine";
 
 // Where Mafia tables are kept. Rows are read and written with the service
@@ -89,6 +96,56 @@ export async function changeMafiaTable(
     if (await save(table)) return mafiaView(table.state, { ...table, rev: table.rev + 1 }, userId, now);
   }
   throw new Error("The table is busy — try again.");
+}
+
+// ---------- The call ----------
+
+// A signal nobody has collected after this long is thrown away.
+const SIGNAL_STALE_MS = 60_000;
+
+// Leaves a call signal for other players at the table. Returns false if the
+// sender isn't at the table; receivers who aren't are skipped.
+export async function sendMafiaSignal(code: string, fromId: string, toIds: string[], signal: MafiaSignal): Promise<boolean> {
+  const table = await load(code);
+  const seated = new Set(table?.state.players.map((p) => p.id));
+  if (!seated.has(fromId)) return false;
+  const rows = [...new Set(toIds)]
+    .filter((id) => id !== fromId && seated.has(id))
+    .map((to_id) => ({ code, from_id: fromId, to_id, payload: signal as unknown as Json }));
+  if (rows.length === 0) return true;
+  const { error } = await createAdminClient().from("mafia_signals").insert(rows);
+  if (error) throw new Error(error.message);
+  return true;
+}
+
+// Hands a player the signals waiting for them, oldest first, and removes them.
+export async function takeMafiaSignals(code: string, userId: string): Promise<MafiaIncomingSignal[]> {
+  const { data } = await createAdminClient()
+    .from("mafia_signals")
+    .delete()
+    .eq("code", code)
+    .eq("to_id", userId)
+    .select("id, from_id, payload, created_at");
+  const fresh = Date.now() - SIGNAL_STALE_MS;
+  return (data ?? [])
+    .filter((row) => Date.parse(row.created_at) >= fresh)
+    .sort((a, b) => a.id - b.id)
+    .flatMap((row) => {
+      const signal = parseMafiaSignal(row.payload);
+      return signal ? [{ from: row.from_id, signal }] : [];
+    });
+}
+
+// Where browsers ask for help finding each other. MAFIA_ICE_SERVERS can
+// hold a JSON list (for example with a TURN relay) to replace the default.
+export function mafiaIceServers(): { urls: string | string[]; username?: string; credential?: string }[] {
+  try {
+    const custom = JSON.parse(process.env.MAFIA_ICE_SERVERS ?? "null");
+    if (Array.isArray(custom) && custom.length > 0) return custom;
+  } catch {
+    // Fall through to the default.
+  }
+  return [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
 }
 
 // Takes a player off a table. The host's seat passes to the next player;
