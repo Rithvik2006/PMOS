@@ -146,6 +146,11 @@ export default async function RewardsConsolePage() {
               </Link>
             </>
           )}
+          {canPublishStandings && (
+            <Link href="/rewards/console/standings" className="text-primary text-sm hover:underline">
+              Standings
+            </Link>
+          )}
           {canPublishStandings && <StandingsToggle isPublic={settings?.standings_public ?? false} />}
           {!isOrgManager && (
             <AwardPointsDialog
