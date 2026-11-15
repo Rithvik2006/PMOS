@@ -136,16 +136,57 @@ export async function takeMafiaSignals(code: string, userId: string): Promise<Ma
     });
 }
 
-// Where browsers ask for help finding each other. MAFIA_ICE_SERVERS can
-// hold a JSON list (for example with a TURN relay) to replace the default.
-export function mafiaIceServers(): { urls: string | string[]; username?: string; credential?: string }[] {
+export type MafiaIceServer = { urls: string | string[]; username?: string; credential?: string };
+
+// Enough for most home and office networks: it tells each browser its
+// public address so two of them can link directly.
+const DIRECT_ONLY: MafiaIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+// How long a relay login handed to a browser stays valid.
+const RELAY_TTL_SECONDS = 6 * 60 * 60;
+
+// Where browsers ask for help finding each other, and (when a relay is set
+// up) the relay their call can pass through on networks that block direct
+// links, such as some mobile data and campus Wi-Fi.
+//
+// With CLOUDFLARE_TURN_KEY_ID and CLOUDFLARE_TURN_API_TOKEN set, each
+// player joining a call gets a short-lived login for Cloudflare's relay;
+// the key itself never leaves the server. MAFIA_ICE_SERVERS (a JSON list)
+// overrides everything, for a relay from somewhere else.
+export async function mafiaIceServers(): Promise<{ iceServers: MafiaIceServer[]; relay: boolean }> {
   try {
     const custom = JSON.parse(process.env.MAFIA_ICE_SERVERS ?? "null");
-    if (Array.isArray(custom) && custom.length > 0) return custom;
+    if (Array.isArray(custom) && custom.length > 0) return { iceServers: custom, relay: true };
   } catch {
-    // Fall through to the default.
+    // Not valid JSON: carry on as if it weren't set.
   }
-  return [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+
+  const keyId = process.env.CLOUDFLARE_TURN_KEY_ID;
+  const token = process.env.CLOUDFLARE_TURN_API_TOKEN;
+  if (!keyId || !token) return { iceServers: DIRECT_ONLY, relay: false };
+  try {
+    const res = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ttl: RELAY_TTL_SECONDS }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`relay login refused (${res.status})`);
+    const body = (await res.json()) as { iceServers?: MafiaIceServer[] };
+    const iceServers = (body.iceServers ?? [])
+      .map((server) => ({
+        ...server,
+        // Browsers refuse port 53, and waiting on it would slow every call down.
+        urls: [server.urls].flat().filter((url) => !/:53(\?|$)/.test(url)),
+      }))
+      .filter((server) => server.urls.length > 0);
+    if (!iceServers.some((server) => server.credential)) throw new Error("no relay in the reply");
+    return { iceServers, relay: true };
+  } catch (e) {
+    // The call still works on most networks without the relay.
+    console.error("Mafia call: couldn't get a relay login, falling back to direct links only.", e instanceof Error ? e.message : e);
+    return { iceServers: DIRECT_ONLY, relay: false };
+  }
 }
 
 // Takes a player off a table. The host's seat passes to the next player;

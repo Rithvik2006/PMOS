@@ -15,7 +15,8 @@ type Peers = Record<string, MafiaCallPeer>;
 // Small, light video: up to 15 other players are sending theirs too.
 const VIDEO: MediaTrackConstraints = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } };
 const MAX_VIDEO_BITRATE = 150_000;
-const GATHER_MS = 2500;
+// Long enough for a relay address to come back before the description is sent.
+const GATHER_MS = 4000;
 const RETRIES = 2;
 
 class MafiaCall {

@@ -98,9 +98,9 @@ export async function mafiaSend(code: string, channel: MafiaChannel, text: strin
 // ---------- The call ----------
 
 // What a browser needs before it joins the table's call.
-export async function mafiaCallConfig(): Promise<{ iceServers: ReturnType<typeof mafiaIceServers> }> {
+export async function mafiaCallConfig(): Promise<Awaited<ReturnType<typeof mafiaIceServers>>> {
   await requireUser();
-  return { iceServers: mafiaIceServers() };
+  return mafiaIceServers();
 }
 
 // Passes a call setup message to other players at the same table.
