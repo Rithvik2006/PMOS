@@ -16,6 +16,10 @@ const HELP_CONTENT: Record<string, HelpEntry> = {
     default:
       "Archive any sidebar page to hide it from everyone except org managers. Archived pages vanish from other people's sidebar and show \"not found\" if opened — they aren't told it was archived. You still see archived pages, marked Archived.",
   },
+  "/organization/new-term": {
+    default:
+      "Administrators only. Download everything TEA holds (one Excel workbook of all the data, and every stored file into a folder), then clear it for the next term. Clearing keeps Administrator, LCP and PM Manager logins, the departments and the app's settings, and optionally the reusable templates; everything else, including Cloudflare and Supabase files, is deleted for good. It stays locked until both downloads are done in the last 24 hours.",
+  },
   "/dashboard": {
     default: "Your landing page — a snapshot of the numbers most relevant to you.",
     byRole: {

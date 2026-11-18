@@ -8,7 +8,7 @@ import type { Database } from "@/lib/types/database.types";
 
 // Pages that can never be archived — archiving them would lock people out of
 // the basics (or the very page used to un-archive).
-export const UNARCHIVABLE_HREFS = ["/dashboard", "/profile", "/help", "/organization/pages"];
+export const UNARCHIVABLE_HREFS = ["/dashboard", "/profile", "/help", "/organization/pages", "/organization/new-term"];
 
 function adminClient() {
   return createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {

@@ -2707,6 +2707,33 @@ export type Database = {
         }
         Relationships: []
       }
+      term_reset_events: {
+        Row: {
+          actor_id: string
+          actor_name: string | null
+          created_at: string
+          details: Json
+          id: string
+          kind: "data_export" | "files_export" | "reset"
+        }
+        Insert: {
+          actor_id: string
+          actor_name?: string | null
+          created_at?: string
+          details?: Json
+          id?: string
+          kind: "data_export" | "files_export" | "reset"
+        }
+        Update: {
+          actor_id?: string
+          actor_name?: string | null
+          created_at?: string
+          details?: Json
+          id?: string
+          kind?: "data_export" | "files_export" | "reset"
+        }
+        Relationships: []
+      }
       mb_identity: {
         Row: {
           created_at: string
@@ -5876,6 +5903,11 @@ export type Database = {
         Args: { p_since: string | null }
         Returns: { achieved_at: string; best: number; user_id: string }[]
       }
+      tea_export_tables: { Args: never; Returns: { table_name: string; row_count: number }[] }
+      tea_export_table: { Args: { p_table: string }; Returns: Json }
+      tea_storage_objects: { Args: never; Returns: { bucket_id: string; name: string; size: number }[] }
+      tea_kept_text: { Args: never; Returns: string }
+      tea_new_term_reset: { Args: { p_actor: string; p_keep_templates: boolean }; Returns: Json }
     }
     Enums: {
       application_audience_type_enum:

@@ -66,9 +66,12 @@ const ORG_OVERVIEW_SECTION = section("Overview", [
 // since they're Senior-Manager-tier recipients under People Management;
 // the People Management VP only assigns tasks. LCPs don't see Membership
 // Growth.
-function orgManagerSections(opts: { includeMyTasks: boolean; includeMembershipGrowth: boolean }): NavSection[] {
+function orgManagerSections(opts: { includeMyTasks: boolean; includeMembershipGrowth: boolean; includeNewTerm?: boolean }): NavSection[] {
   return [
-    ORG_OVERVIEW_SECTION,
+    // Only Administrators can download everything and clear it for a new term.
+    opts.includeNewTerm
+      ? section(ORG_OVERVIEW_SECTION.title, [...ORG_OVERVIEW_SECTION.items, { label: "New Term", href: "/organization/new-term" }])
+      : ORG_OVERVIEW_SECTION,
     section("People", [
       { label: "Team Tracker", href: "/team-tracker" },
       { label: "SM Profiles", href: "/organization/senior-managers" },
@@ -108,7 +111,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
   const role = user.role;
   switch (role) {
     case "administrator":
-      return orgManagerSections({ includeMyTasks: false, includeMembershipGrowth: true });
+      return orgManagerSections({ includeMyTasks: false, includeMembershipGrowth: true, includeNewTerm: true });
     case "lcp":
       return orgManagerSections({ includeMyTasks: false, includeMembershipGrowth: false });
     case "pm_manager":
