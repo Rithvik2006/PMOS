@@ -66,6 +66,7 @@ export default async function ResponseDetailPage({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{subjectName}</h1>
         <p className="text-muted-foreground text-sm">
+          {!submission.user_id && !submission.team_member_id && `Shared link · ${submission.respondent_email ?? ""} · `}
           Attempt {submission.attempt_number} · Submitted {formatIST(submission.submitted_at)}
           {submission.updated_at !== submission.submitted_at && ` · Updated ${formatIST(submission.updated_at)}`}
         </p>

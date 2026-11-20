@@ -25,11 +25,18 @@ export async function loadSelectionRows(
   opts: { applicationIds?: string[]; submittedFrom?: string; submittedTo?: string } = {},
 ): Promise<SelectionRow[]> {
   if (opts.applicationIds && opts.applicationIds.length === 0) return [];
-  const submissions: { id: string; application_id: string; user_id: string | null; team_member_id: string | null; submitted_at: string }[] = [];
+  const submissions: {
+    id: string;
+    application_id: string;
+    user_id: string | null;
+    team_member_id: string | null;
+    respondent_email: string | null;
+    submitted_at: string;
+  }[] = [];
   for (let from = 0; ; from += PAGE) {
     let q = supabase
       .from("application_submissions")
-      .select("id, application_id, user_id, team_member_id, submitted_at")
+      .select("id, application_id, user_id, team_member_id, respondent_email, submitted_at")
       .order("id")
       .range(from, from + PAGE - 1);
     if (opts.applicationIds) q = q.in("application_id", opts.applicationIds);

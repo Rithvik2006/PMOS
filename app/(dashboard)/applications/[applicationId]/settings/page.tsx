@@ -10,6 +10,7 @@ import { ApplicationSettingsForm } from "./settings-form";
 import { AudienceForm } from "./audience-form";
 import { HeaderImageForm } from "./header-image-form";
 import { ResponseViewersForm } from "./response-viewers-form";
+import { PublicLinkForm } from "./public-link-form";
 
 export default async function ApplicationSettingsPage({
   params,
@@ -98,6 +99,13 @@ export default async function ApplicationSettingsPage({
       </Card>
 
       <HeaderImageForm applicationId={applicationId} initialUrl={application.header_image_url} />
+
+      <PublicLinkForm
+        applicationId={applicationId}
+        initialEnabled={application.public_link_enabled}
+        initialToken={application.public_token}
+        isPublished={application.is_published}
+      />
 
       <AudienceForm
         applicationId={applicationId}

@@ -501,6 +501,8 @@ export type Database = {
           attempt_number: number
           id: string
           submitted_at: string
+          respondent_email: string | null
+          respondent_name: string | null
           team_member_id: string | null
           updated_at: string
           user_id: string | null
@@ -511,6 +513,8 @@ export type Database = {
           attempt_number?: number
           id?: string
           submitted_at?: string
+          respondent_email?: string | null
+          respondent_name?: string | null
           team_member_id?: string | null
           updated_at?: string
           user_id?: string | null
@@ -521,6 +525,8 @@ export type Database = {
           attempt_number?: number
           id?: string
           submitted_at?: string
+          respondent_email?: string | null
+          respondent_name?: string | null
           team_member_id?: string | null
           updated_at?: string
           user_id?: string | null
@@ -563,6 +569,8 @@ export type Database = {
           id: string
           is_published: boolean
           max_submissions_per_person: number | null
+          public_link_enabled: boolean
+          public_token: string | null
           start_at: string
           title: string
           updated_at: string
@@ -581,6 +589,8 @@ export type Database = {
           id?: string
           is_published?: boolean
           max_submissions_per_person?: number | null
+          public_link_enabled?: boolean
+          public_token?: string | null
           start_at: string
           title: string
           updated_at?: string
@@ -599,6 +609,8 @@ export type Database = {
           id?: string
           is_published?: boolean
           max_submissions_per_person?: number | null
+          public_link_enabled?: boolean
+          public_token?: string | null
           start_at?: string
           title?: string
           updated_at?: string

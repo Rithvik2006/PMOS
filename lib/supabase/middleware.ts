@@ -25,6 +25,10 @@ const REWARDS_PUBLIC_PATHS = [
 // stays behind login.
 const NEWSLETTER_PUBLIC_PATHS = ["/newsletters"];
 
+// Internal Roles forms opened through their shared link (app/apply/[token]).
+// The page itself checks the link is real and switched on.
+const APPLY_PUBLIC_PREFIX = "/apply/";
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -67,7 +71,8 @@ export async function updateSession(request: NextRequest) {
     pathname === "/" ||
     PUBLIC_PATHS.some((p) => pathname.startsWith(p)) ||
     REWARDS_PUBLIC_PATHS.includes(pathname) ||
-    NEWSLETTER_PUBLIC_PATHS.includes(pathname);
+    NEWSLETTER_PUBLIC_PATHS.includes(pathname) ||
+    pathname.startsWith(APPLY_PUBLIC_PREFIX);
 
   // Any redirect below must carry the cookies collected on supabaseResponse
   // (set via setAll above) — Supabase rotates refresh tokens on use, so a

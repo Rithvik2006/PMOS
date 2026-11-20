@@ -86,5 +86,7 @@ export function onlyMarkedForms<T extends { applicationId: string; outcome: stri
   return rows.filter((r) => marked.has(r.applicationId));
 }
 
-export const personKey = (s: { user_id: string | null; team_member_id: string | null }) =>
-  s.team_member_id ? `tm:${s.team_member_id}` : `u:${s.user_id ?? ""}`;
+// One applicant across attempts. Someone who filled the form through its
+// shared link (no login) is told apart by the email they gave.
+export const personKey = (s: { user_id: string | null; team_member_id: string | null; respondent_email?: string | null }) =>
+  s.team_member_id ? `tm:${s.team_member_id}` : s.user_id ? `u:${s.user_id}` : `e:${s.respondent_email ?? ""}`;

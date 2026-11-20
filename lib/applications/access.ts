@@ -36,9 +36,13 @@ export async function canViewApplicationResponses(
 // answered, so this reads names (and only names) with the service role —
 // call it only after canViewApplicationResponses() and with submissions
 // that were themselves read through RLS.
-export async function getSubmitterNames(
-  submissions: { user_id: string | null; team_member_id: string | null }[],
-): Promise<(s: { user_id: string | null; team_member_id: string | null }) => string> {
+type Submitter = {
+  user_id: string | null;
+  team_member_id: string | null;
+  respondent_name?: string | null;
+};
+
+export async function getSubmitterNames(submissions: Submitter[]): Promise<(s: Submitter) => string> {
   const userIds = [...new Set(submissions.map((s) => s.user_id).filter((id): id is string => !!id))];
   const teamMemberIds = [...new Set(submissions.map((s) => s.team_member_id).filter((id): id is string => !!id))];
   const admin = createAdminClient();
@@ -51,6 +55,7 @@ export async function getSubmitterNames(
   const userNames = new Map((users ?? []).map((u) => [u.id, u.full_name]));
   const teamMemberNames = new Map((teamMembers ?? []).map((t) => [t.id, t.full_name]));
   return (s) =>
+    (s.respondent_name && !s.team_member_id && !s.user_id ? s.respondent_name : undefined) ??
     (s.team_member_id ? teamMemberNames.get(s.team_member_id) : s.user_id ? userNames.get(s.user_id) : undefined) ?? "—";
 }
 

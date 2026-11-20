@@ -34,6 +34,7 @@ import {
   getPdpCertificateTemplateUploadUrl,
   deletePdpCertificateTemplateFile as deletePdpCertificateTemplateFileAction,
 } from "@/lib/actions/storage";
+import { getPublicApplicationUploadUrl } from "@/lib/actions/application-public";
 
 function extOf(file: File) {
   return file.name.includes(".") ? file.name.split(".").pop() : "bin";
@@ -253,6 +254,17 @@ export async function uploadApplicationFile(
   const key = `${applicationId}/${userId}/${questionId}/${crypto.randomUUID()}.${extOf(file)}`;
   const { url } = await getApplicationUploadUrl(userId, key, file.type || "application/octet-stream");
   await putDirect(url, file);
+  return key;
+}
+
+// A file on an Internal Roles form opened through its shared link (no
+// TEA login): the link’s token stands in for the signed-in user.
+export async function uploadPublicApplicationFile(token: string, questionId: string, file: File): Promise<string> {
+  file = await prepareFileForUpload(file);
+  const type = file.type || "application/octet-stream";
+  const { url, key } = await getPublicApplicationUploadUrl(token, questionId, extOf(file) ?? "bin", type, file.size);
+  const res = await fetch(url, { method: "PUT", body: file, headers: { "Content-Type": type } });
+  if (!res.ok) throw new Error(`Upload failed (${res.status})`);
   return key;
 }
 

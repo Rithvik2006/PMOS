@@ -171,10 +171,12 @@ export function ApplicationResources({
   applicationId,
   resources,
   canManage,
+  resolveUrl = getApplicationFileUrl,
 }: {
   applicationId: string;
   resources: Tables<"application_resources">[];
   canManage: boolean;
+  resolveUrl?: (path: string) => Promise<{ url: string | null; error: string | null }>;
 }) {
   if (resources.length === 0 && !canManage) return null;
 
@@ -199,7 +201,7 @@ export function ApplicationResources({
                       Open link
                     </a>
                   )}
-                  {r.file_path && <FileLink path={r.file_path} label="Open file" resolveUrl={getApplicationFileUrl} />}
+                  {r.file_path && <FileLink path={r.file_path} label="Open file" resolveUrl={resolveUrl} />}
                 </div>
               </div>
               {canManage && <RemoveResourceButton id={r.id} applicationId={applicationId} />}

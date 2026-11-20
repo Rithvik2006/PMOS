@@ -26,6 +26,8 @@ export function QuestionRenderer({
   applicationId,
   userId,
   readOnly = false,
+  uploadFile,
+  resolveFileUrl = getApplicationFileUrl,
 }: {
   question: Tables<"application_questions">;
   value: unknown;
@@ -33,6 +35,9 @@ export function QuestionRenderer({
   applicationId: string;
   userId: string;
   readOnly?: boolean;
+  // For the shared-link form, where there’s no signed-in user.
+  uploadFile?: (questionId: string, file: File) => Promise<string>;
+  resolveFileUrl?: (path: string) => Promise<{ url: string | null; error: string | null }>;
 }) {
   const options = Array.isArray(question.options) ? (question.options as string[]) : [];
   const ratingMax =
@@ -55,7 +60,11 @@ export function QuestionRenderer({
     let failures = 0;
     for (const file of files) {
       try {
-        uploaded.push(await uploadApplicationFile(applicationId, question.id, userId, file));
+        uploaded.push(
+          uploadFile
+            ? await uploadFile(question.id, file)
+            : await uploadApplicationFile(applicationId, question.id, userId, file),
+        );
       } catch {
         failures += 1;
       }
@@ -154,7 +163,7 @@ export function QuestionRenderer({
                 <ul className="space-y-1">
                   {(value as string[]).map((path) => (
                     <li key={path} className="flex items-center justify-between gap-2 text-xs">
-                      <FileLink path={path} label={path.split("/").pop() ?? path} resolveUrl={getApplicationFileUrl} />
+                      <FileLink path={path} label={path.split("/").pop() ?? path} resolveUrl={resolveFileUrl} />
                       <button
                         type="button"
                         className="text-muted-foreground hover:text-destructive"

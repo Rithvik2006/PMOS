@@ -54,7 +54,11 @@ export default async function ApplicationResponsesPage({
   const responses: ResponseRow[] = (submissions ?? []).map((s) => ({
     id: s.id,
     name: nameOf(s),
-    role: s.team_member_id ? "Junior Manager" : "Senior Manager",
+    role: s.team_member_id
+      ? "Junior Manager"
+      : s.user_id
+        ? "Senior Manager"
+        : `Shared link · ${s.respondent_email ?? ""}`,
     attempt: s.attempt_number,
     submittedAt: s.submitted_at,
     updatedAt: s.updated_at,
