@@ -42,7 +42,8 @@ export async function readMesWorkbook(file: File, allowIdentity: boolean) {
   });
   const [headers, ...body] = rows.filter((row) => Object.keys(row).length > 0);
   if (!headers) throw new Error("The response worksheet is empty.");
-  const columns = Object.entries(headers);
+  // Excel column references sort left to right by length, then letters.
+  const columns = Object.entries(headers).sort(([a], [b]) => a.length - b.length || a.localeCompare(b));
   const find = (pattern: RegExp) => columns.find(([, value]) => pattern.test(value))?.[0] ?? "";
   const identities = columns.filter(([, value]) => identityHeader.test(value)).map(([key]) => key);
   const name = find(/^(?:what is your name\??|(?:respondent |member |full )?name)$/i);
@@ -67,6 +68,7 @@ export async function readMesWorkbook(file: File, allowIdentity: boolean) {
   if (!responses.length || responses.length > 2000) throw new Error("The extractor supports 1 to 2,000 response rows.");
   return {
     named, sheet: sheet.getAttribute("name") ?? "Responses",
+    questionOrder: supported.map(([, key]) => key),
     rows: responses.map((row) => ({
       department: row[department] ?? "", team: row[team] ?? "", role: row[role] ?? "",
       name: row[name] ?? "", email: row[email] ?? "",

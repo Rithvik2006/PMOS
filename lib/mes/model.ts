@@ -51,6 +51,17 @@ export const MES_QUESTIONS = questions.map((label, index) => {
   };
 });
 
+const questionByKey = new Map(MES_QUESTIONS.map((question) => [question.key, question]));
+
+export function orderedMesQuestions(sourceOrder?: string[]) {
+  const keys = new Set<string>();
+  for (const key of sourceOrder ?? MES_QUESTIONS.map((question) => question.key)) {
+    const question = questionByKey.get(key);
+    if (question && !question.confidential) keys.add(question.target);
+  }
+  return [...keys].map((key) => questionByKey.get(key)!);
+}
+
 export function cleanAnswer(key: string, value: string, named: boolean) {
   const question = MES_QUESTIONS.find((q) => q.key === key);
   if (!question || question.confidential) return "";

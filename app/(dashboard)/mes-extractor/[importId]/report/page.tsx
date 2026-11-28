@@ -5,6 +5,7 @@ import { loadMesImport, mesDirectory } from "@/lib/mes/server";
 import { mesImportDate } from "@/lib/mes/links";
 import { mesReport, mesScopeRows } from "@/lib/mes/report";
 import { COMMENT_QUESTIONS } from "@/lib/mes/comments";
+import { orderedMesQuestions } from "@/lib/mes/model";
 import { BackLink } from "@/components/shared/back-link";
 import { ReportDocBlocks } from "@/components/shared/report-doc-view";
 import { buttonVariants } from "@/components/ui/button";
@@ -31,9 +32,11 @@ export default async function MesReportPage({ params, searchParams }: {
 
   const date = mesImportDate(importId);
   const title = data.title || `MES · ${date}`;
-  const doc = mesReport(data.rows, directory, scope, named, false);
+  const doc = mesReport(data.rows, directory, scope, named, false, data.questionOrder);
   const commentRows = named ? mesScopeRows(data.rows, scope) : [];
-  const commentGroups = COMMENT_QUESTIONS.map(({ key, label }) => ({
+  const commentGroups = orderedMesQuestions(data.questionOrder)
+    .filter(({ key }) => COMMENT_QUESTIONS.some((question) => question.key === key))
+    .map(({ key, label }) => ({
     key, label, responses: commentRows.flatMap((row) =>
       row.answers[key] ? [{ name: row.name || "Name unavailable", text: row.answers[key] }] : []),
   })).filter((group) => group.responses.length);

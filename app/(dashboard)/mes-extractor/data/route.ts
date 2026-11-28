@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { mesAccess } from "@/lib/mes/access";
-import { cleanAnswer, MES_QUESTIONS, MES_ROLES } from "@/lib/mes/model";
+import { cleanAnswer, MES_QUESTIONS, MES_ROLES, orderedMesQuestions } from "@/lib/mes/model";
 import { collectCommentThemes, validateCommentThemes } from "@/lib/mes/comments";
 import { deleteMesImport, mesDirectory, mesId, saveMesImport } from "@/lib/mes/server";
 
@@ -9,6 +9,7 @@ const mapping = z.string().max(80);
 const input = z.object({
   title: z.string().trim().min(1).max(100),
   named: z.boolean(),
+  questionOrder: z.array(z.string().max(3)).max(200).optional(),
   rows: z.array(z.object({
     department: mapping, team: mapping, role: mapping, person: mapping,
     name: z.string().max(200),
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     if (content.length > 4_000_000) return new Response("This import is too large.", { status: 413 });
     const parsed = input.safeParse(JSON.parse(content));
     if (!parsed.success) return new Response("Invalid response data.", { status: 400 });
-    const { title, named, rows } = parsed.data;
+    const { title, named, rows, questionOrder } = parsed.data;
     if (!access.namedUpload && (named || rows.some((row) => row.name || row.person))) {
       return new Response("Only Administrators, the VP PM, and the LCP can import named responses.", { status: 403 });
     }
@@ -54,7 +55,8 @@ export async function POST(request: Request) {
         name: named ? person?.name ?? row.name.trim() : "", answers,
         commentThemes: named ? collectCommentThemes(answers) : validateCommentThemes(row.commentThemes) };
     });
-    return Response.json({ id: await saveMesImport({ title, named, rows: cleaned }) }, { headers: { "Cache-Control": "private, no-store" } });
+    const order = questionOrder && orderedMesQuestions(questionOrder).map((question) => question.key);
+    return Response.json({ id: await saveMesImport({ title, named, rows: cleaned, questionOrder: order }) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof SyntaxError) return new Response("Invalid response data.", { status: 400 });
     return new Response("Could not save the import. Please try again.", { status: 503 });

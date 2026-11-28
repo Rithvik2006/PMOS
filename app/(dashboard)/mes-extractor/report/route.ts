@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     return new Response("Report scope not found.", { status: 404 });
   }
   const powerpoint = query.get("format") === "ppt";
-  const doc = mesReport(data.rows, directory, scope, named, !powerpoint);
+  const doc = mesReport(data.rows, directory, scope, named, !powerpoint, data.questionOrder);
   if (data.title) doc.title = data.title;
   const title = named ? "MES Report - Confidential" : "MES Report";
   const response = powerpoint

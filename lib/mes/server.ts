@@ -6,7 +6,7 @@ import type { MesDirectory, MesPerson, MesRow } from "./model";
 
 const prefix = "mes-imports/";
 export const mesId = /^\d{13}-[a-f0-9-]{36}$/;
-export type MesImport = { title?: string; named: boolean; rows: MesRow[] };
+export type MesImport = { title?: string; named: boolean; rows: MesRow[]; questionOrder?: string[] };
 const keyFor = (id: string) => `${prefix}${id}.json`;
 
 function isMissing(error: unknown) {

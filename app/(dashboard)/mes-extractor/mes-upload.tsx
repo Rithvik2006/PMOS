@@ -101,7 +101,7 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
           .filter(([, value]) => value)),
       }));
       const response = await fetch("/mes-extractor/data", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: title.trim(), named: book.named, rows }) });
+        body: JSON.stringify({ title: title.trim(), named: book.named, rows, questionOrder: book.questionOrder }) });
       if (!response.ok) throw new Error(await response.text());
       const { id } = await response.json() as { id: string };
       setBook(null);
