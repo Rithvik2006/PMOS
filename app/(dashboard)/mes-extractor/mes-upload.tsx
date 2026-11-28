@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { cleanAnswer, MES_ROLES, normalize, type MesDirectory, type MesRow } from "@/lib/mes/model";
 import { collectCommentThemes } from "@/lib/mes/comments";
+import { mesReportPath } from "@/lib/mes/links";
 import { readMesWorkbook } from "@/lib/mes/workbook";
 
 type Workbook = Awaited<ReturnType<typeof readMesWorkbook>>;
@@ -107,7 +108,7 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
       setTitle("");
       setStep("closed");
       toast.success("MES created");
-      router.push(`/mes-extractor?id=${encodeURIComponent(id)}`);
+      router.push(mesReportPath(id));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save the import.");
     } finally {
