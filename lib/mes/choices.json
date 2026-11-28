@@ -1,0 +1,98 @@
+{
+  "BC": [
+    "Applying",
+    "Not Applying",
+    "Not Sure/Confused"
+  ],
+  "CE": [
+    "No",
+    "Yes"
+  ],
+  "AK": [
+    "Bi-weekly (once every two weeks)",
+    "Monthly",
+    "Once in two months",
+    "Rarely or never"
+  ],
+  "BY": [
+    "No",
+    "Yes"
+  ],
+  "BB": [
+    "I don’t want to continue",
+    "I want to stay at AIESEC for 1 or 2 years",
+    "I want to stay between 2 and 4 more years in the organization",
+    "I want to stay the next 6 months"
+  ],
+  "L": [
+    "Between 1 and 2 years",
+    "Between 2 and 3 years",
+    "Between 3 months and 6 months",
+    "Between 6 months and 1 year",
+    "Less than 3 months"
+  ],
+  "AR": [
+    "Between 1-4 hours",
+    "Between 10-19 hours",
+    "Between 20-29 hours",
+    "Between 30-39 hours",
+    "Between 5-9 hours",
+    "Less than 1 hour",
+    "More than 40 hours"
+  ],
+  "AJ": [
+    "Bi-weekly (once every two weeks)",
+    "Monthly",
+    "Never",
+    "Rarely",
+    "Weekly"
+  ],
+  "AU": [
+    "I am a bit overwhelmed, but it was expected when I applied",
+    "I am very overwhelmed, and it is taking more time than I expected",
+    "I didn't do any work till now / I was not given any work till now",
+    "Workload is exactly like what I expected, and it is managed well",
+    "Workload is less than I expected, and I look for more tasks",
+    "Workload is less than I expected, but it is ok from my side"
+  ],
+  "AY": [
+    "No",
+    "Yes"
+  ],
+  "BZ": [
+    "No",
+    "Yes"
+  ],
+  "AG": [
+    "Bi-weekly (once every two weeks)",
+    "Monthly",
+    "Rarely or never",
+    "Weekly"
+  ],
+  "M": [
+    "First Half (February to July)",
+    "Second Half (August to January)"
+  ],
+  "P": [
+    "Bachelor's Degree (e.g: BA, AB, BS)",
+    "Master's Degree (e.g MA, MS, MBA, MEng, MSW)",
+    "No higher education",
+    "Prefer not to answer"
+  ],
+  "BF": [
+    "Community - the people I meet and network with in AIESEC",
+    "Connection to entity - the responsibility and commitment I have to my LC & entity",
+    "Connection to organisational mission - peace & fulfilment through cross-cultural understanding",
+    "Professional development - the opportunities to improve technical skills and boost my employability",
+    "Soft skills development - the opportunities to develop confidence and leadership skills"
+  ],
+  "CK": [
+    "Maybe",
+    "No",
+    "Yes"
+  ],
+  "J": [
+    "No",
+    "Yes"
+  ]
+}

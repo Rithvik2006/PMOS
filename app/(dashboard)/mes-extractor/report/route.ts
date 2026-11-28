@@ -1,0 +1,33 @@
+import { getCurrentUser } from "@/lib/auth/session";
+import { mesAccess } from "@/lib/mes/access";
+import { loadMesImport, mesDirectory } from "@/lib/mes/server";
+import { mesReport } from "@/lib/mes/report";
+import { docToSlides } from "@/lib/report-ppt/deck";
+import { renderDeckPptx, pptxResponse } from "@/lib/report-ppt/pptx";
+import { renderReportPdf, pdfResponse } from "@/lib/report-doc/pdf";
+
+export const maxDuration = 120;
+
+export async function GET(request: Request) {
+  const access = mesAccess(await getCurrentUser());
+  if (!access.view) return new Response("Report access required.", { status: 403 });
+  const query = new URL(request.url).searchParams;
+  const named = query.get("names") === "1";
+  if (named && !access.namedReport) return new Response("Named report access required.", { status: 403 });
+  const data = await loadMesImport(query.get("id") ?? "");
+  if (!data || (named && !data.named)) return new Response("Report not found.", { status: 404 });
+  const directory = await mesDirectory(false);
+  const scope = query.get("scope") ?? "all";
+  if (scope !== "all" && !directory.departments.some((d) => scope === `department:${d.id}`)
+      && !directory.teams.some((t) => scope === `team:${t.id}`)) {
+    return new Response("Report scope not found.", { status: 404 });
+  }
+  const powerpoint = query.get("format") === "ppt";
+  const doc = mesReport(data.rows, directory, scope, named, !powerpoint);
+  const title = named ? "MES Report - Confidential" : "MES Report";
+  const response = powerpoint
+    ? pptxResponse(await renderDeckPptx({ fileTitle: title, cover: { title: "MES Report", subtitle: doc.subtitle, detail: doc.meta }, slides: docToSlides(doc) }), `${title}.pptx`)
+    : pdfResponse(await renderReportPdf(doc), `${title}.pdf`);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
