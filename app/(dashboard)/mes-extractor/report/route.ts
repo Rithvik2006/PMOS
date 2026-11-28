@@ -5,6 +5,7 @@ import { mesReport } from "@/lib/mes/report";
 import { docToSlides } from "@/lib/report-ppt/deck";
 import { renderDeckPptx, pptxResponse } from "@/lib/report-ppt/pptx";
 import { renderReportPdf, pdfResponse } from "@/lib/report-doc/pdf";
+import { renderMesTemplatePptx } from "@/lib/mes/template-pptx";
 
 export const maxDuration = 120;
 
@@ -23,6 +24,11 @@ export async function GET(request: Request) {
     return new Response("Report scope not found.", { status: 404 });
   }
   const powerpoint = query.get("format") === "ppt";
+  if (query.get("format") === "template-ppt") {
+    const response = pptxResponse(await renderMesTemplatePptx(data, directory, scope), "MES Report - AIESEC Template.pptx");
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   const doc = mesReport(data.rows, directory, scope, named, !powerpoint, data.questionOrder);
   if (data.title) doc.title = data.title;
   const title = named ? "MES Report - Confidential" : "MES Report";

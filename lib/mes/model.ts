@@ -1,6 +1,10 @@
 import questions from "./questions.json";
 import type { CommentTheme } from "./comments";
 import choices from "./choices.json";
+import { normalize } from "./normalize";
+import { leadershipPosition } from "./leadership-position";
+
+export { normalize } from "./normalize";
 
 export const MES_ROLES = {
   lcp: "LCP",
@@ -32,7 +36,6 @@ export function column(index: number) {
   return label;
 }
 
-export const normalize = (value: string) => value.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const scores = new Set("R S T U V W X Y Z AA AB AC AD AE AF AH AI AL AM AN AO AP AS AT AX AZ BG BI BJ BM BN BW CB CC CF".split(" "));
 const categories: Record<string, string[]> = choices;
 const confidential = new Set("A B C D E CG CH CI CJ".split(" "));
@@ -72,6 +75,7 @@ export function cleanAnswer(key: string, value: string, named: boolean) {
   if (question.kind === "choice") {
     return question.choices.find((option) => normalize(option) === normalize(trimmed)) ?? "";
   }
+  if (question.target === "BD" && !named) return leadershipPosition(trimmed);
   return named ? trimmed.slice(0, 4000) : "";
 }
 
