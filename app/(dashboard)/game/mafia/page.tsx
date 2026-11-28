@@ -9,6 +9,7 @@ import {
 } from "@/lib/games/mafia";
 import { Button } from "@/components/ui/button";
 import { MafiaDoor } from "./mafia-door";
+import { listOpenMafiaRooms } from "@/lib/games/mafia-server";
 import { MafiaAvatar, type MafiaMood } from "./mafia-avatar";
 import "./mafia.css";
 
@@ -37,6 +38,7 @@ const CAST: { seed: string; role: MafiaRole | null; mood: MafiaMood }[] = [
 export default async function MafiaPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  const rooms = await listOpenMafiaRooms();
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -119,7 +121,7 @@ export default async function MafiaPage() {
         </div>
       </div>
 
-      <MafiaDoor />
+      <MafiaDoor rooms={rooms} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-3">

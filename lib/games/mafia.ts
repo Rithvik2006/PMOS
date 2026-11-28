@@ -128,6 +128,7 @@ export type MafiaSignal =
   | { type: "hello" | "ready" | "bye" }
   // `attempt` ties an answer to the offer it replies to.
   | { type: "offer" | "answer"; attempt: string; sdp: string; cam: boolean; mic: boolean }
+  | { type: "ice"; attempt: string; candidates: RTCIceCandidateInit[] }
   | { type: "state"; cam: boolean; mic: boolean };
 export type MafiaIncomingSignal = { from: string; signal: MafiaSignal };
 
@@ -136,6 +137,21 @@ export function parseMafiaSignal(raw: unknown): MafiaSignal | null {
   if (!raw || typeof raw !== "object") return null;
   const s = raw as Record<string, unknown>;
   if (s.type === "hello" || s.type === "ready" || s.type === "bye") return { type: s.type };
+  if (s.type === "ice") {
+    if (typeof s.attempt !== "string" || !s.attempt || s.attempt.length > 64 ||
+        !Array.isArray(s.candidates) || s.candidates.length === 0 || s.candidates.length > 32) return null;
+    const candidates: RTCIceCandidateInit[] = [];
+    for (const raw of s.candidates) {
+      if (!raw || typeof raw !== "object") return null;
+      const { candidate, sdpMid, sdpMLineIndex } = raw;
+      if (typeof candidate !== "string" || !candidate.startsWith("candidate:") || candidate.length > 2048 ||
+          (sdpMid != null && (typeof sdpMid !== "string" || sdpMid.length > 64)) ||
+          (sdpMLineIndex != null && (!Number.isInteger(sdpMLineIndex) || sdpMLineIndex < 0 || sdpMLineIndex > 32)) ||
+          (sdpMid == null && sdpMLineIndex == null)) return null;
+      candidates.push({ candidate, sdpMid: sdpMid ?? null, sdpMLineIndex: sdpMLineIndex ?? null });
+    }
+    return { type: "ice", attempt: s.attempt, candidates };
+  }
   if (typeof s.cam !== "boolean" || typeof s.mic !== "boolean") return null;
   if (s.type === "state") return { type: "state", cam: s.cam, mic: s.mic };
   if ((s.type === "offer" || s.type === "answer") && typeof s.sdp === "string" && s.sdp.length < 30_000 && typeof s.attempt === "string" && s.attempt.length <= 64)

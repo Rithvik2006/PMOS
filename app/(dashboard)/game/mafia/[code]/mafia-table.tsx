@@ -121,6 +121,7 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
   const [cardShown, setCardShown] = useState(false);
   const [channel, setChannel] = useState<MafiaChannel>("table");
   const [draft, setDraft] = useState("");
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const revRef = useRef(initial.rev);
   const skewRef = useRef(0);
   const chatEnd = useRef<HTMLDivElement>(null);
@@ -380,6 +381,12 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
             )}
             {rtc.active && (
               <div className="flex items-center gap-1.5" role="group" aria-label="Call controls">
+                {audioBlocked && <button type="button" className={cn(ROUND, "px-2 text-xs")} onClick={() => {
+                  setAudioBlocked(false);
+                  document.querySelectorAll<HTMLAudioElement>("audio[data-mafia-remote]:not([data-muted='true'])").forEach((audio) => {
+                    void audio.play().catch(() => setAudioBlocked(true));
+                  });
+                }}>Enable sound</button>}
                 {rtc.hasMicrophone && (
                   <button type="button" className={cn(ROUND, "w-9", !rtc.micOn && "bg-[#D93025] text-white")} aria-pressed={rtc.micOn} aria-label={rtc.micOn ? "Mute microphone" : "Unmute microphone"} onClick={rtc.toggleMic}>
                     {rtc.micOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
@@ -402,6 +409,12 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
           </div>
         </div>
 
+        {rtc.active && Object.values(rtc.peers).some((peer) => peer.failed) && (
+          <p role="status" className="text-muted-foreground px-4 py-2 text-sm">
+            {call.relay ? "A player’s call connection dropped. Try leaving and rejoining the call."
+              : "A player’s call could not connect directly. Your network may require a relay."}
+          </p>
+        )}
         {/* The room */}
         <div className="relative aspect-[4/5] w-full overflow-hidden sm:aspect-[16/11]" style={{ background: scene }}>
           {phase === "night" && (
@@ -508,7 +521,7 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
                     <span className="mafia-bob relative block w-full" style={{ animationDelay: `${(mafiaSeedNumber(p.id) % 12) * -0.27}s` }}>
                       <span
                         className={cn(
-                          "mx-auto block aspect-square w-[88%] overflow-hidden rounded-full border-[3px] transition-transform",
+                          "relative mx-auto block aspect-square w-[88%] overflow-hidden rounded-full border-[3px] transition-transform",
                           p.alive ? "border-white/80 bg-white/25" : "border-white/30 bg-white/10",
                           isYou && "border-[#FDE047]",
                           canPick && "group-hover:scale-110",
@@ -516,7 +529,8 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
                           phase === "night" && mood === "asleep" && "brightness-75",
                         )}
                       >
-                        {onCamera && feed ? <StreamVideo stream={feed} mirrored={isYou} /> : <MafiaAvatar seed={p.id} role={shownRole} mood={mood} className="h-[118%] w-full" />}
+                        <MafiaAvatar seed={p.id} role={shownRole} mood={mood} className="h-[118%] w-full" />
+                        {onCamera && feed && <StreamVideo stream={feed} mirrored={isYou} />}
                       </span>
                       {canPick && !isPicked && <span className="mafia-pulse pointer-events-none absolute inset-x-[6%] top-0 aspect-square rounded-full border-2 border-[#FDE047]" />}
                       {p.id === view.hostId && <Crown className="absolute -top-2.5 left-1/2 size-4 -translate-x-1/2 fill-[#FDE047] text-[#B45309]" aria-label="Host" />}
@@ -571,9 +585,9 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
           {rtc.active &&
             Object.entries(rtc.peers).map(([id, peer]) => {
               const speaker = players.find((p) => p.id === id);
-              if (!peer.stream || !speaker) return null;
-              const audible = openFloor || (speaker.alive ? phase !== "night" : !youAlive);
-              return <StreamAudio key={id} stream={peer.stream} muted={!audible} />;
+              if (!peer.stream?.getAudioTracks().length || !speaker) return null;
+              const audible = peer.mic && (openFloor || (speaker.alive ? phase !== "night" : !youAlive));
+              return <StreamAudio key={id} stream={peer.stream} muted={!audible} onBlocked={setAudioBlocked} />;
             })}
 
           {banner && (
@@ -780,20 +794,41 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
 
 function StreamVideo({ stream, mirrored }: { stream: MediaStream; mirrored: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
   useEffect(() => {
-    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
+    const video = ref.current;
+    if (!video) return;
+    const track = stream.getVideoTracks()[0];
+    const hide = () => setPlaying(false);
+    const resume = () => { void video.play().catch(hide); };
+    video.srcObject = stream;
+    track?.addEventListener("mute", hide);
+    track?.addEventListener("ended", hide);
+    track?.addEventListener("unmute", resume);
+    resume();
+    return () => {
+      track?.removeEventListener("mute", hide);
+      track?.removeEventListener("ended", hide);
+      track?.removeEventListener("unmute", resume);
+      video.srcObject = null;
+    };
   }, [stream]);
-  // Always muted: sound is played by StreamAudio so the game can mute it.
-  return <video ref={ref} autoPlay playsInline muted className={cn("h-full w-full bg-black object-cover", mirrored && "-scale-x-100")} />;
+  return <video ref={ref} autoPlay playsInline muted onPlaying={() => setPlaying(true)} onEmptied={() => setPlaying(false)}
+    className={cn("absolute inset-0 h-full w-full object-cover", !playing && "opacity-0", mirrored && "-scale-x-100")} />;
 }
 
-function StreamAudio({ stream, muted }: { stream: MediaStream; muted: boolean }) {
+function StreamAudio({ stream, muted, onBlocked }: { stream: MediaStream; muted: boolean; onBlocked: (blocked: boolean) => void }) {
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
   }, [stream]);
   useEffect(() => {
-    if (ref.current) ref.current.muted = muted;
-  }, [muted]);
-  return <audio ref={ref} autoPlay data-muted={muted} />;
+    const audio = ref.current;
+    if (!audio) return;
+    audio.muted = muted;
+    if (!muted) void audio.play().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === "NotAllowedError") onBlocked(true);
+    });
+  }, [stream, muted, onBlocked]);
+  return <audio ref={ref} autoPlay data-muted={muted} data-mafia-remote />;
 }

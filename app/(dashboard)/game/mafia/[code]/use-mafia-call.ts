@@ -9,21 +9,24 @@ import type { MafiaIncomingSignal, MafiaSignal } from "@/lib/games/mafia";
 // to every other player's browser; the server only carries the few setup
 // messages each pair needs to find one another (see mafia_signals).
 
-export type MafiaCallPeer = { stream: MediaStream | null; connected: boolean; cam: boolean; mic: boolean };
+export type MafiaCallPeer = { stream: MediaStream | null; connected: boolean; cam: boolean; mic: boolean; failed?: boolean };
 type Peers = Record<string, MafiaCallPeer>;
 
 // Small, light video: up to 15 other players are sending theirs too.
 const VIDEO: MediaTrackConstraints = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } };
 const MAX_VIDEO_BITRATE = 150_000;
-// Long enough for a relay address to come back before the description is sent.
-const GATHER_MS = 4000;
+// Retry links whose offer or answer never arrived.
+const LINK_TIMEOUT_MS = 18_000;
 const RETRIES = 2;
 
 class MafiaCall {
   active = false;
+  relay = false;
   local: MediaStream | null = null;
   private pcs = new Map<string, RTCPeerConnection>();
   private ice: RTCIceServer[] = [];
+  private queuedIce = new Map<string, { attempt: string; candidates: RTCIceCandidateInit[] }>();
+  private generation = 0;
   private retries = new Map<string, number>();
   // For each link this player offered: which attempt is current, and when it began.
   private attempts = new Map<string, { id: string; at: number }>();
@@ -61,6 +64,8 @@ class MafiaCall {
   private drop(id: string) {
     this.pcs.get(id)?.close();
     this.pcs.delete(id);
+    this.attempts.delete(id);
+    this.queuedIce.delete(id);
     this.patch(id, null);
   }
 
@@ -69,48 +74,71 @@ class MafiaCall {
     return this.me < to;
   }
 
-  private connect(id: string): RTCPeerConnection {
+  private connect(id: string, attempt: string): RTCPeerConnection {
     this.pcs.get(id)?.close();
     const pc = new RTCPeerConnection({ iceServers: this.ice });
     this.pcs.set(id, pc);
-    this.patch(id, { connected: false });
+    this.attempts.set(id, { id: attempt, at: Date.now() });
+    this.patch(id, { connected: false, failed: false, stream: null });
     for (const track of this.local?.getTracks() ?? []) pc.addTrack(track, this.local!);
-    pc.ontrack = (e) => this.patch(id, { stream: e.streams[0] ?? new MediaStream([e.track]) });
+    const inbound = new MediaStream();
+    pc.ontrack = ({ track }) => {
+      if (this.pcs.get(id) !== pc) return;
+      inbound.addTrack(track);
+      this.patch(id, { stream: new MediaStream(inbound.getTracks()) });
+    };
+    // Send late TURN candidates too. The answer can arrive before candidate
+    // gathering completes, especially on networks using a TCP/TLS relay.
+    const outgoing: RTCIceCandidateInit[] = [];
+    let flush: ReturnType<typeof setTimeout> | undefined;
+    pc.onicecandidate = ({ candidate }) => {
+      if (this.pcs.get(id) !== pc || !candidate?.candidate) return;
+      outgoing.push(candidate.toJSON());
+      flush ??= setTimeout(() => {
+        flush = undefined;
+        if (this.pcs.get(id) !== pc) return;
+        while (outgoing.length > 0) this.send([id], { type: "ice", attempt, candidates: outgoing.splice(0, 32) });
+      }, 150);
+    };
+    if (this.offers(id)) {
+      setTimeout(() => {
+        if (this.active && this.pcs.get(id) === pc && pc.connectionState !== "connected") this.retry(id, pc);
+      }, LINK_TIMEOUT_MS);
+    }
     pc.onconnectionstatechange = () => {
       if (this.pcs.get(id) !== pc) return;
       if (pc.connectionState === "connected") {
         this.retries.delete(id);
-        this.patch(id, { connected: true });
-      } else if (pc.connectionState === "failed") {
+        this.patch(id, { connected: true, failed: false });
+      } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
         this.patch(id, { connected: false });
-        const tries = this.retries.get(id) ?? 0;
-        if (this.offers(id) && tries < RETRIES) {
-          this.retries.set(id, tries + 1);
-          setTimeout(() => {
-            if (this.active && this.pcs.get(id) === pc) void this.offer(id);
-          }, 1500);
-        }
+        setTimeout(() => {
+          if (this.active && this.pcs.get(id) === pc && pc.connectionState !== "connected") this.retry(id, pc);
+        }, 3000);
       }
     };
     return pc;
   }
 
-  // Waits for the browser to list the routes it can be reached by, so the
-  // whole description goes in one message.
-  private gathered(pc: RTCPeerConnection): Promise<void> {
-    if (pc.iceGatheringState === "complete") return Promise.resolve();
-    return new Promise((resolve) => {
-      const done = () => {
-        pc.removeEventListener("icegatheringstatechange", check);
-        clearTimeout(timer);
-        resolve();
-      };
-      const check = () => pc.iceGatheringState === "complete" && done();
-      const timer = setTimeout(done, GATHER_MS);
-      pc.addEventListener("icegatheringstatechange", check);
-    });
+  private retry(id: string, pc: RTCPeerConnection) {
+    const tries = this.retries.get(id) ?? 0;
+    if (this.pcs.get(id) !== pc) return;
+    if (!this.offers(id) || tries >= RETRIES) {
+      this.patch(id, { connected: false, failed: true });
+      return;
+    }
+    this.retries.set(id, tries + 1);
+    void this.offer(id);
   }
 
+  private flushIce(id: string, attempt: string, pc: RTCPeerConnection) {
+    const queued = this.queuedIce.get(id);
+    if (this.pcs.get(id) !== pc || !pc.remoteDescription || queued?.attempt !== attempt) return;
+    this.queuedIce.delete(id);
+    for (const candidate of queued.candidates) {
+      void pc.addIceCandidate(candidate).catch(() => {});
+    }
+  }
   private limit(pc: RTCPeerConnection) {
     for (const sender of pc.getSenders()) {
       if (sender.track?.kind !== "video") continue;
@@ -126,38 +154,37 @@ class MafiaCall {
   private offering(id: string): boolean {
     const attempt = this.attempts.get(id);
     const state = this.pcs.get(id)?.connectionState;
-    return !!attempt && Date.now() - attempt.at < 8000 && (state === "new" || state === "connecting");
+    return state === "connected" || (!!attempt && Date.now() - attempt.at < LINK_TIMEOUT_MS && (state === "new" || state === "connecting"));
   }
 
   private async offer(id: string) {
+    const attempt = crypto.randomUUID();
+    const pc = this.connect(id, attempt);
     try {
-      const pc = this.connect(id);
-      const attempt = crypto.randomUUID();
-      this.attempts.set(id, { id: attempt, at: Date.now() });
       // Still ask for the other side's picture and sound when we send none.
       if (!this.local?.getVideoTracks().length) pc.addTransceiver("video", { direction: "recvonly" });
       if (!this.local?.getAudioTracks().length) pc.addTransceiver("audio", { direction: "recvonly" });
       await pc.setLocalDescription(await pc.createOffer());
-      await this.gathered(pc);
       if (this.pcs.get(id) !== pc || !pc.localDescription) return;
       this.limit(pc);
       this.send([id], { type: "offer", attempt, sdp: pc.localDescription.sdp, ...this.flags });
     } catch {
-      this.drop(id);
+      if (this.pcs.get(id) === pc) this.drop(id);
     }
   }
 
   private async answer(id: string, attempt: string, sdp: string) {
+    if (this.attempts.get(id)?.id === attempt) return;
+    const pc = this.connect(id, attempt);
     try {
-      const pc = this.connect(id);
       await pc.setRemoteDescription({ type: "offer", sdp });
+      this.flushIce(id, attempt, pc);
       await pc.setLocalDescription(await pc.createAnswer());
-      await this.gathered(pc);
       if (this.pcs.get(id) !== pc || !pc.localDescription) return;
       this.limit(pc);
       this.send([id], { type: "answer", attempt, sdp: pc.localDescription.sdp, ...this.flags });
     } catch {
-      this.drop(id);
+      if (this.pcs.get(id) === pc) this.drop(id);
     }
   }
 
@@ -173,14 +200,24 @@ class MafiaCall {
         if (this.offers(from) && !this.offering(from)) void this.offer(from);
       } else if (signal.type === "offer") {
         if (this.offers(from)) continue;
-        void this.answer(from, signal.attempt, signal.sdp).then(() => this.patch(from, { cam: signal.cam, mic: signal.mic }));
+        void this.answer(from, signal.attempt, signal.sdp);
+        this.patch(from, { cam: signal.cam, mic: signal.mic });
       } else if (signal.type === "answer") {
         const pc = this.pcs.get(from);
         // Only the answer to the offer that is still current counts.
         if (pc?.signalingState === "have-local-offer" && this.attempts.get(from)?.id === signal.attempt) {
-          pc.setRemoteDescription({ type: "answer", sdp: signal.sdp }).catch(() => this.drop(from));
+          void pc.setRemoteDescription({ type: "answer", sdp: signal.sdp })
+            .then(() => this.flushIce(from, signal.attempt, pc))
+            .catch(() => { if (this.pcs.get(from) === pc) this.drop(from); });
           this.patch(from, { cam: signal.cam, mic: signal.mic });
         }
+      } else if (signal.type === "ice") {
+        if (this.offers(from) && this.attempts.get(from)?.id !== signal.attempt) continue;
+        const previous = this.queuedIce.get(from);
+        const candidates = previous?.attempt === signal.attempt ? previous.candidates : [];
+        this.queuedIce.set(from, { attempt: signal.attempt, candidates: [...candidates, ...signal.candidates].slice(0, 128) });
+        const pc = this.pcs.get(from);
+        if (pc && this.attempts.get(from)?.id === signal.attempt) this.flushIce(from, signal.attempt, pc);
       } else if (signal.type === "state") {
         if (this.pcs.has(from)) this.patch(from, { cam: signal.cam, mic: signal.mic });
       } else if (signal.type === "bye") {
@@ -199,9 +236,10 @@ class MafiaCall {
 
   // Asks for the microphone and camera and announces this player to the
   // table. Returns what was granted, or null if neither was.
-  async start(): Promise<{ camera: boolean; microphone: boolean } | null> {
+  async start(heard: boolean): Promise<{ camera: boolean; microphone: boolean } | null> {
     if (this.active) return null;
-    if (!navigator.mediaDevices?.getUserMedia) return null;
+    if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") return null;
+    const generation = this.generation;
     let stream: MediaStream | null = null;
     for (const wanted of [{ audio: true, video: VIDEO }, { audio: true }, { video: VIDEO }] as MediaStreamConstraints[]) {
       try {
@@ -213,12 +251,20 @@ class MafiaCall {
     }
     if (!stream) return null;
     try {
-      this.ice = (await mafiaCallConfig()).iceServers;
+      const config = await mafiaCallConfig();
+      this.ice = config.iceServers;
+      this.relay = config.relay;
     } catch {
       stream.getTracks().forEach((t) => t.stop());
       return null;
     }
+    if (this.generation !== generation) {
+      stream.getTracks().forEach((track) => track.stop());
+      return null;
+    }
     this.local = stream;
+    stream.getAudioTracks().forEach((track) => { track.enabled = heard; });
+    this.flags = { cam: stream.getVideoTracks().length > 0, mic: stream.getAudioTracks().length > 0 };
     for (const track of stream.getVideoTracks()) track.addEventListener("ended", () => this.local === stream && this.onCameraLost());
     this.active = true;
     this.startedAt = Date.now();
@@ -230,6 +276,7 @@ class MafiaCall {
   }
 
   stop() {
+    this.generation++;
     if (!this.active) return;
     this.active = false;
     this.send([...this.pcs.keys()], { type: "bye" });
@@ -237,6 +284,7 @@ class MafiaCall {
     this.pcs.clear();
     this.retries.clear();
     this.attempts.clear();
+    this.queuedIce.clear();
     this.local?.getTracks().forEach((t) => t.stop());
     this.local = null;
     this.onPeers(() => ({}));
@@ -292,7 +340,7 @@ export function useMafiaCall(code: string, youId: string, playerIds: string[], h
     if (starting || active) return;
     setStarting(true);
     try {
-      const granted = await call.start();
+      const granted = await call.start(heard);
       if (!granted) {
         toast.error("Couldn't reach your microphone or camera. Allow them for this site and try again.");
         return;

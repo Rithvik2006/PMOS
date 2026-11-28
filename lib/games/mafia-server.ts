@@ -5,6 +5,7 @@ import type { Json } from "@/lib/types/database.types";
 import {
   MAFIA_CODE_ALPHABET,
   MAFIA_CODE_LENGTH,
+  MAFIA_MAX_PLAYERS,
   parseMafiaSignal,
   type MafiaIncomingSignal,
   type MafiaSignal,
@@ -62,6 +63,25 @@ export async function createMafiaTable(host: { id: string; name: string }): Prom
     if (error.code !== "23505") throw new Error(error.message);
   }
   throw new Error("Couldn't open a table — try again.");
+}
+
+export async function listOpenMafiaRooms() {
+  const admin = createAdminClient();
+  const freshSince = new Date(Date.now() - STALE_MS).toISOString();
+  const rooms: { code: string; playerCount: number; full: boolean }[] = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await admin.from("mafia_games").select("code, state")
+      .eq("status", "lobby").gte("updated_at", freshSince).order("updated_at", { ascending: false })
+      .order("code").range(offset, offset + pageSize - 1);
+    if (error) return null;
+    for (const row of data) {
+      const state = row.state as unknown as MafiaState;
+      if (state.phase !== "lobby") continue;
+      rooms.push({ code: row.code, playerCount: state.players.length, full: state.players.length >= MAFIA_MAX_PLAYERS });
+    }
+    if (data.length < pageSize) return rooms;
+  }
 }
 
 // The table as `userId` sees it, moved on first if a clock has run out.
@@ -155,7 +175,15 @@ const RELAY_TTL_SECONDS = 6 * 60 * 60;
 export async function mafiaIceServers(): Promise<{ iceServers: MafiaIceServer[]; relay: boolean }> {
   try {
     const custom = JSON.parse(process.env.MAFIA_ICE_SERVERS ?? "null");
-    if (Array.isArray(custom) && custom.length > 0) return { iceServers: custom, relay: true };
+    if (Array.isArray(custom) && custom.length > 0) {
+      const servers = custom.filter((server): server is MafiaIceServer =>
+        !!server && [server.urls].flat().every((url) => typeof url === "string" && /^(stun|stuns|turn|turns):/.test(url)) &&
+        [server.urls].flat().length > 0);
+      if (servers.length) return {
+        iceServers: servers,
+        relay: servers.some((server) => [server.urls].flat().some((url) => /^turns?:/.test(url))),
+      };
+    }
   } catch {
     // Not valid JSON: carry on as if it weren't set.
   }

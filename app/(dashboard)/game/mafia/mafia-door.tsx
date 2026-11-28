@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { joinMafiaTable, openMafiaTable } from "@/lib/actions/mafia";
-import { MAFIA_CODE_LENGTH, mafiaTablePath, normalizeMafiaCode } from "@/lib/games/mafia";
+import { MAFIA_CODE_LENGTH, MAFIA_MAX_PLAYERS, mafiaTablePath, normalizeMafiaCode } from "@/lib/games/mafia";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const LABEL = "font-mono text-[11px] tracking-[0.2em] uppercase";
@@ -12,7 +13,7 @@ const ACTION =
   "border-foreground/80 bg-primary text-primary-foreground hover:bg-primary/90 border-2 px-5 py-3 font-mono text-sm font-semibold tracking-[0.2em] uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 // The way in: open a new table, or join one with its code.
-export function MafiaDoor() {
+export function MafiaDoor({ rooms }: { rooms: { code: string; playerCount: number; full: boolean }[] | null }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [pending, startTransition] = useTransition();
@@ -35,11 +36,17 @@ export function MafiaDoor() {
       toast.error(`A table code is ${MAFIA_CODE_LENGTH} letters and digits.`);
       return;
     }
+    joinRoom(clean);
+  }
+
+  function joinRoom(clean: string) {
     startTransition(async () => {
       try {
         const result = await joinMafiaTable(clean);
-        if (!result.ok) toast.error(result.error);
-        else router.push(mafiaTablePath(clean));
+        if (!result.ok) {
+          toast.error(result.error);
+          router.refresh();
+        } else router.push(mafiaTablePath(clean));
       } catch {
         toast.error("Couldn't join that table — try again.");
       }
@@ -47,6 +54,7 @@ export function MafiaDoor() {
   }
 
   return (
+    <>
     <div className="bg-card border-foreground/80 grid border-2 shadow-[6px_6px_0_0_var(--color-primary)] sm:grid-cols-2">
       <div className="border-foreground/80 flex flex-col items-start gap-4 border-b-2 p-6 sm:border-r-2 sm:border-b-0">
         <p className={cn(LABEL, "text-primary")}>Host</p>
@@ -77,5 +85,26 @@ export function MafiaDoor() {
         </button>
       </form>
     </div>
+    <section className="bg-card space-y-3 rounded-lg border p-4" aria-labelledby="open-mafia-rooms">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="open-mafia-rooms" className="font-semibold">Open rooms</h2>
+        <Button variant="outline" size="sm" disabled={pending} onClick={() => startTransition(() => router.refresh())}>Refresh</Button>
+      </div>
+      {rooms === null ? <p className="text-muted-foreground text-sm">Couldn&apos;t load rooms. Select Refresh to try again.</p>
+        : rooms.length === 0 ? <p className="text-muted-foreground text-sm">No rooms are waiting for players.</p>
+        : <ul className="divide-y">
+          {rooms.map((room) => <li key={room.code} className="flex items-center justify-between gap-3 py-2">
+            <div>
+              <p className="font-mono font-semibold tracking-wider">{room.code}</p>
+              <p className="text-muted-foreground text-sm">{room.playerCount} / {MAFIA_MAX_PLAYERS} seats</p>
+            </div>
+            <Button size="sm" disabled={pending || room.full} onClick={() => joinRoom(room.code)}
+              aria-label={room.full ? `Room ${room.code} is full` : `Join room ${room.code}`}>
+              {room.full ? "Full" : "Join"}
+            </Button>
+          </li>)}
+        </ul>}
+    </section>
+    </>
   );
 }
