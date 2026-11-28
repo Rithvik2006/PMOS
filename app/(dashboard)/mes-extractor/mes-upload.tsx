@@ -41,6 +41,8 @@ function departmentMatch(label: string, directory: MesDirectory) {
 
 export function MesUpload({ directory, namedUpload }: { directory: MesDirectory; namedUpload: boolean }) {
   const router = useRouter();
+  const [step, setStep] = useState<"closed" | "name" | "upload">("closed");
+  const [title, setTitle] = useState("");
   const [book, setBook] = useState<Workbook | null>(null);
   const [mapping, setMapping] = useState<Mappings>(emptyMappings);
   const [matches, setMatches] = useState<string[]>([]);
@@ -80,7 +82,7 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
     }
   }
   async function save() {
-    if (!book) return;
+    if (!book || !title.trim()) return;
     setBusy(true);
     setMessage("");
     try {
@@ -95,10 +97,12 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
           .filter(([, value]) => value)),
       }));
       const response = await fetch("/mes-extractor/data", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ named: book.named, rows }) });
+        body: JSON.stringify({ title: title.trim(), named: book.named, rows }) });
       if (!response.ok) throw new Error(await response.text());
       const { id } = await response.json() as { id: string };
       setBook(null);
+      setTitle("");
+      setStep("closed");
       setMessage("Survey imported.");
       router.push(`/mes-extractor?id=${encodeURIComponent(id)}`);
     } catch (error) {
@@ -108,8 +112,39 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
     }
   }
 
+  function cancel() {
+    setStep("closed");
+    setTitle("");
+    setBook(null);
+    setMessage("");
+  }
+
+  if (step === "closed") return <div className="space-y-2">
+    <Button onClick={() => { setMessage(""); setStep("name"); }}>Add MES</Button>
+    {message && <p role="status" className="text-sm">{message}</p>}
+  </div>;
+
+  if (step === "name") return <Card>
+    <CardHeader><CardTitle>Name this MES</CardTitle></CardHeader>
+    <CardContent>
+      <form className="space-y-3" onSubmit={(event) => {
+        event.preventDefault();
+        if (title.trim()) setStep("upload");
+      }}>
+        <label className="grid gap-1 text-sm font-medium">
+          MES name
+          <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required />
+        </label>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={!title.trim()}>Continue</Button>
+          <Button type="button" variant="outline" onClick={cancel}>Cancel</Button>
+        </div>
+      </form>
+    </CardContent>
+  </Card>;
+
   return <Card>
-    <CardHeader><CardTitle>Import survey responses</CardTitle></CardHeader>
+    <CardHeader><CardTitle>{title.trim()}</CardTitle></CardHeader>
     <CardContent className="space-y-4">
       <p className="text-muted-foreground text-sm">
         {namedUpload ? "Upload an MES workbook and review the matches before saving." :
@@ -156,6 +191,7 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
         </details>}
         <Button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save and generate reports"}</Button>
       </>}
+      <Button variant="outline" disabled={busy} onClick={cancel}>Cancel import</Button>
     </CardContent>
   </Card>;
 }

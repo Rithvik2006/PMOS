@@ -24,9 +24,10 @@ export async function GET(request: Request) {
   }
   const powerpoint = query.get("format") === "ppt";
   const doc = mesReport(data.rows, directory, scope, named, !powerpoint);
+  if (data.title) doc.title = data.title;
   const title = named ? "MES Report - Confidential" : "MES Report";
   const response = powerpoint
-    ? pptxResponse(await renderDeckPptx({ fileTitle: title, cover: { title: "MES Report", subtitle: doc.subtitle, detail: doc.meta }, slides: docToSlides(doc) }), `${title}.pptx`)
+    ? pptxResponse(await renderDeckPptx({ fileTitle: title, cover: { title: "MES Report", subtitle: data.title ? `${data.title} · ${doc.subtitle}` : doc.subtitle, detail: doc.meta }, slides: docToSlides(doc) }), `${title}.pptx`)
     : pdfResponse(await renderReportPdf(doc), `${title}.pdf`);
   response.headers.set("Cache-Control", "private, no-store");
   return response;

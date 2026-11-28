@@ -1,12 +1,17 @@
 import "server-only";
-import { GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { r2Client, r2PutObject, R2_PRIVATE_BUCKET } from "@/lib/r2-client";
+import { r2Client, r2DeleteObject, R2_PRIVATE_BUCKET } from "@/lib/r2-client";
 import type { MesDirectory, MesPerson, MesRow } from "./model";
 
 const prefix = "mes-imports/";
 export const mesId = /^\d{13}-[a-f0-9-]{36}$/;
-export type MesImport = { named: boolean; rows: MesRow[] };
+export type MesImport = { title?: string; named: boolean; rows: MesRow[] };
+const keyFor = (id: string) => `${prefix}${id}.json`;
+
+function isMissing(error: unknown) {
+  return error instanceof Error && (error.name === "NoSuchKey" || error.name === "NotFound");
+}
 
 export async function mesDirectory(withPeople: boolean): Promise<MesDirectory> {
   const db = createAdminClient();
@@ -46,10 +51,24 @@ export async function mesDirectory(withPeople: boolean): Promise<MesDirectory> {
   };
 }
 
-export async function saveMesImport(data: MesImport) {
+export async function saveMesImport(data: MesImport & { title: string }) {
   const id = `${Date.now()}-${crypto.randomUUID()}`;
-  await r2PutObject(R2_PRIVATE_BUCKET, `${prefix}${id}.json`, Buffer.from(JSON.stringify(data)), "application/json");
+  await r2Client.send(new PutObjectCommand({
+    Bucket: R2_PRIVATE_BUCKET,
+    Key: keyFor(id),
+    Body: Buffer.from(JSON.stringify(data)),
+    ContentType: "application/json",
+    Metadata: { title: Buffer.from(data.title, "utf8").toString("base64") },
+  }));
   return id;
+}
+
+export async function deleteMesImport(id: string, canDeleteNamed: boolean) {
+  const data = await loadMesImport(id);
+  if (!data) return "missing";
+  if (data.named && !canDeleteNamed) return "forbidden";
+  await r2DeleteObject(R2_PRIVATE_BUCKET, keyFor(id));
+  return "deleted";
 }
 
 export async function mesImports() {
@@ -60,21 +79,36 @@ export async function mesImports() {
     const page = await r2Client.send(new ListObjectsV2Command({ Bucket: R2_PRIVATE_BUCKET, Prefix: prefix, ContinuationToken: next }));
     for (const object of page.Contents ?? []) {
       const id = object.Key?.slice(prefix.length, -5) ?? "";
-      if (mesId.test(id)) ids.push(id);
+      if (object.Key === keyFor(id) && mesId.test(id)) ids.push(id);
     }
     next = page.NextContinuationToken;
   } while (next);
-  return ids.sort().reverse().slice(0, 50);
+  const sorted = ids.sort().reverse();
+  const imports: { id: string; title: string | null }[] = [];
+  for (let offset = 0; offset < sorted.length; offset += 10) {
+    const group = await Promise.all(sorted.slice(offset, offset + 10).map(async (id) => {
+      try {
+        const object = await r2Client.send(new HeadObjectCommand({ Bucket: R2_PRIVATE_BUCKET, Key: keyFor(id) }));
+        const title = object.Metadata?.title;
+        return { id, title: title ? Buffer.from(title, "base64").toString("utf8") : null };
+      } catch (error) {
+        if (isMissing(error)) return null;
+        throw error;
+      }
+    }));
+    imports.push(...group.filter((item) => item !== null));
+  }
+  return imports;
 }
 
 export async function loadMesImport(id: string): Promise<MesImport | null> {
   if (!mesId.test(id)) return null;
   try {
-    const object = await r2Client.send(new GetObjectCommand({ Bucket: R2_PRIVATE_BUCKET, Key: `${prefix}${id}.json` }));
+    const object = await r2Client.send(new GetObjectCommand({ Bucket: R2_PRIVATE_BUCKET, Key: keyFor(id) }));
     if (!object.Body) return null;
     return JSON.parse(await object.Body.transformToString()) as MesImport;
   } catch (error) {
-    if (error instanceof Error && error.name === "NoSuchKey") return null;
+    if (isMissing(error)) return null;
     throw error;
   }
 }

@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatIST } from "@/lib/date";
 import { MesUpload } from "./mes-upload";
 import { ReportFilters } from "./report-filters";
+import { DeleteMes } from "./delete-mes";
 
 export default async function MesExtractorPage({ searchParams }: {
   searchParams: Promise<{ id?: string; scope?: string; names?: string }>;
@@ -17,7 +18,7 @@ export default async function MesExtractorPage({ searchParams }: {
   const [{ id, scope = "all", names }, imports, directory] = await Promise.all([
     searchParams, mesImports(), mesDirectory(false),
   ]);
-  const current = id ?? imports[0] ?? "";
+  const current = id ?? imports[0]?.id ?? "";
   const named = names === "1";
   if (named && !access.namedReport) notFound();
   const scopeValid = scope === "all" || directory.departments.some((item) => scope === `department:${item.id}`)
@@ -26,6 +27,8 @@ export default async function MesExtractorPage({ searchParams }: {
   const data = current ? await loadMesImport(current) : null;
   if (id && !data) notFound();
   if (named && !data?.named) notFound();
+  const labelOf = (key: string, title?: string | null) => title || `MES · ${formatIST(new Date(Number(key.slice(0, 13))).toISOString())}`;
+  const title = current && data ? labelOf(current, data.title) : "";
   const url = (format: string) => `/mes-extractor/report?${new URLSearchParams({ id: current, scope, ...(named ? { names: "1" } : {}), format })}`;
 
   return <div className="mx-auto max-w-5xl space-y-6">
@@ -35,14 +38,15 @@ export default async function MesExtractorPage({ searchParams }: {
     </header>
     {access.upload && <MesUpload directory={access.namedUpload ? await mesDirectory(true) : directory} namedUpload={access.namedUpload} />}
     {data ? <>
-      <ReportFilters imports={imports.map((key) => ({ id: key, label: formatIST(new Date(Number(key.slice(0, 13))).toISOString()) }))}
+      <ReportFilters imports={imports.map(({id, title}) => ({ id, label: labelOf(id, title) }))}
         current={current} scope={scope} named={named} canName={access.namedReport && data.named} directory={directory} />
       <div className="flex flex-wrap gap-2">
         <a className={buttonVariants({ variant: "outline" })} href={url("pdf")}>Download PDF</a>
         <a className={buttonVariants({ variant: "outline" })} href={url("ppt")}>Download PowerPoint</a>
+        {access.upload && (!data.named || access.namedUpload) && <DeleteMes id={current} title={title} />}
       </div>
       {named && <p className="text-muted-foreground text-sm">The PDF includes individual answers. The PowerPoint includes charts and a respondent list.</p>}
-      <ReportDocView doc={mesReport(data.rows, directory, scope, named, false)} />
+      <ReportDocView doc={{ ...mesReport(data.rows, directory, scope, named, false), title }} />
     </> : <p className="text-muted-foreground text-sm">No MES survey has been imported yet.</p>}
   </div>;
 }

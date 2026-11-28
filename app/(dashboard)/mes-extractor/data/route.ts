@@ -2,10 +2,11 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { mesAccess } from "@/lib/mes/access";
 import { cleanAnswer, MES_QUESTIONS, MES_ROLES } from "@/lib/mes/model";
-import { mesDirectory, saveMesImport } from "@/lib/mes/server";
+import { deleteMesImport, mesDirectory, mesId, saveMesImport } from "@/lib/mes/server";
 
 const mapping = z.string().max(80);
 const input = z.object({
+  title: z.string().trim().min(1).max(100),
   named: z.boolean(),
   rows: z.array(z.object({
     department: mapping, team: mapping, role: mapping, person: mapping,
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     if (content.length > 4_000_000) return new Response("This import is too large.", { status: 413 });
     const parsed = input.safeParse(JSON.parse(content));
     if (!parsed.success) return new Response("Invalid response data.", { status: 400 });
-    const { named, rows } = parsed.data;
+    const { title, named, rows } = parsed.data;
     if (!access.namedUpload && (named || rows.some((row) => row.name || row.person))) {
       return new Response("Only Administrators, the VP PM, and the LCP can import named responses.", { status: 403 });
     }
@@ -50,9 +51,25 @@ export async function POST(request: Request) {
       return { department, team: team?.id ?? "", role, person: person?.id ?? "",
         name: named ? person?.name ?? row.name.trim() : "", answers };
     });
-    return Response.json({ id: await saveMesImport({ named, rows: cleaned }) }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ id: await saveMesImport({ title, named, rows: cleaned }) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof SyntaxError) return new Response("Invalid response data.", { status: 400 });
     return new Response("Could not save the import. Please try again.", { status: 503 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  const access = mesAccess(await getCurrentUser());
+  if (!access.upload) return new Response("Delete access required.", { status: 403 });
+  const url = new URL(request.url);
+  if (request.headers.get("origin") !== url.origin) return new Response("Invalid request.", { status: 400 });
+  const id = url.searchParams.get("id");
+  if (!id || !mesId.test(id)) return new Response("Invalid MES import.", { status: 400 });
+  try {
+    const result = await deleteMesImport(id, access.namedUpload);
+    if (result === "forbidden") return new Response("Permission to manage named responses is required.", { status: 403 });
+    return new Response(null, { status: 204 });
+  } catch {
+    return new Response("Could not delete the MES import. Please try again.", { status: 503 });
   }
 }
