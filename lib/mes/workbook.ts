@@ -58,7 +58,7 @@ export async function readMesWorkbook(file: File, allowIdentity: boolean) {
   });
   const named = body.some((row) => identities.some((key) => Boolean(row[key])));
   if (named && !allowIdentity) {
-    throw new Error("This worksheet contains identifiers. Ask the VP PM or LCP to import it, or use an anonymous copy.");
+    throw new Error("This worksheet contains identifiers. Ask an Administrator, the VP PM, or the LCP to import it, or use an anonymous copy.");
   }
   if (!supported.some(([, key]) => MES_QUESTIONS.some((q) => q.key === key && q.kind !== "text"))) {
     throw new Error("No supported MES questions were found in this worksheet.");

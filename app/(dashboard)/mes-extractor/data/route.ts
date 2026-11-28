@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     if (!parsed.success) return new Response("Invalid response data.", { status: 400 });
     const { named, rows } = parsed.data;
     if (!access.namedUpload && (named || rows.some((row) => row.name || row.person))) {
-      return new Response("Only the VP PM and LCP can import named responses.", { status: 403 });
+      return new Response("Only Administrators, the VP PM, and the LCP can import named responses.", { status: 403 });
     }
     const directory = await mesDirectory(named);
     const people = new Map(directory.people.map((person) => [person.id, person]));
