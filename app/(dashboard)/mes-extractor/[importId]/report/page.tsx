@@ -12,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ReportFilters } from "../../report-filters";
 import { DeleteMes } from "../../delete-mes";
 import { MesCommentReview } from "../../mes-comment-review";
+import { TemplateDownload } from "../../template-download";
 
 export default async function MesReportPage({ params, searchParams }: {
   params: Promise<{ importId: string }>;
@@ -40,7 +41,7 @@ export default async function MesReportPage({ params, searchParams }: {
     key, label, responses: commentRows.flatMap((row) =>
       row.answers[key] ? [{ name: row.name || "Name unavailable", text: row.answers[key] }] : []),
   })).filter((group) => group.responses.length);
-  const url = (format: string) => `/mes-extractor/report?${new URLSearchParams({ id: importId, scope, ...(named && format !== "template-ppt" ? { names: "1" } : {}), format })}`;
+  const url = (format: string) => `/mes-extractor/report?${new URLSearchParams({ id: importId, scope, ...(named ? { names: "1" } : {}), format })}`;
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -55,7 +56,7 @@ export default async function MesReportPage({ params, searchParams }: {
         <div className="flex flex-wrap gap-2">
           <a className={buttonVariants({ variant: "outline" })} href={url("pdf")}>Download PDF</a>
           <a className={buttonVariants({ variant: "outline" })} href={url("ppt")}>Download PowerPoint</a>
-          <a className={buttonVariants({ variant: "outline" })} href={url("template-ppt")}>Download AIESEC Template PowerPoint</a>
+          <TemplateDownload importId={importId} scope={scope} />
           {access.upload && (!data.named || access.namedUpload) && <DeleteMes id={importId} title={title} />}
         </div>
       </div>

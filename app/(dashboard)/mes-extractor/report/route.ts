@@ -25,7 +25,11 @@ export async function GET(request: Request) {
   }
   const powerpoint = query.get("format") === "ppt";
   if (query.get("format") === "template-ppt") {
-    const response = pptxResponse(await renderMesTemplatePptx(data, directory, scope), "MES Report - AIESEC Template.pptx");
+    const presenter = query.get("presenter")?.trim();
+    if (!presenter || presenter.length > 100 || /[\u0000-\u001f\u007f]/.test(presenter)) {
+      return new Response("Enter a presenter name of up to 100 characters.", { status: 400 });
+    }
+    const response = pptxResponse(await renderMesTemplatePptx(data, directory, scope, presenter), "MES Report - AIESEC Template.pptx");
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   }

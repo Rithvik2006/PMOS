@@ -145,7 +145,7 @@ function fillChart(placeholder: string, chart: SlideContent, nextId: () => numbe
 }
 
 export async function renderMesTemplatePptx(
-  data: { title?: string; rows: MesRow[] }, directory: MesDirectory, scope: string,
+  data: { title?: string; rows: MesRow[] }, directory: MesDirectory, scope: string, presenter: string,
 ) {
   const template = await readFile(path.join(process.cwd(), "lib", "mes", "official-template.pptx"));
   const zip = await JSZip.loadAsync(template);
@@ -158,13 +158,19 @@ export async function renderMesTemplatePptx(
     const file = `ppt/slides/slide${n}.xml`;
     const slide = zip.file(file);
     if (!slide) throw new Error(`Missing MES template slide ${n}.`);
+    const source = await slide.async("string");
+    if (n === 1) {
+      zip.file(file, source
+        .replace("<a:t>AIESEC in XYZ</a:t>", "<a:t>AIESEC in Bengaluru</a:t>")
+        .replace("<a:t>[NAME]</a:t>", () => `<a:t>${escapeXml(presenter)}</a:t>`));
+      continue;
+    }
     const content = slides.get(n);
     let shapeId = 10000;
-    const xml = (await slide.async("string")).replace(/<p:sp(?:\s[^>]*)?>[\s\S]*?<\/p:sp>/g, (shape) => {
+    const xml = source.replace(/<p:sp(?:\s[^>]*)?>[\s\S]*?<\/p:sp>/g, (shape) => {
       const text = [...shape.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map((match) => match[1]).join("").replace(/\s+/g, " ").trim();
       if (text === "AIESEC in XYZ") return replaceText(shape, [scopeLabel ? `AIESEC in Bengaluru · ${scopeLabel}` : "AIESEC in Bengaluru"]);
       if (text === "October 2026") return replaceText(shape, [survey], 1500);
-      if (text.startsWith("[NAME]")) return replaceText(shape, ["People Management"]);
       if (!content) return shape;
       if (/^Paste a chart/i.test(text)) return fillChart(shape, content, () => shapeId++);
       if (/^(TOTAL PERCENTAGE|LEADERSHIP PROMOTER SCORE:)/.test(text)) {
