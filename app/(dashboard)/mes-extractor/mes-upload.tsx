@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cleanAnswer, MES_ROLES, normalize, type MesDirectory, type MesRow } from "@/lib/mes/model";
+import { collectCommentThemes } from "@/lib/mes/comments";
 import { readMesWorkbook } from "@/lib/mes/workbook";
 
 type Workbook = Awaited<ReturnType<typeof readMesWorkbook>>;
@@ -92,6 +94,7 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
         role: mapping.role[row.role] ?? "",
         person: matches[index] ?? "",
         name: book.named ? row.name.slice(0, 200) : "",
+        commentThemes: book.named ? undefined : collectCommentThemes(row.answers),
         answers: Object.fromEntries(Object.entries(row.answers)
           .map(([key, value]) => [key, cleanAnswer(key, value, book.named)])
           .filter(([, value]) => value)),
@@ -103,7 +106,7 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
       setBook(null);
       setTitle("");
       setStep("closed");
-      setMessage("Survey imported.");
+      toast.success("MES created");
       router.push(`/mes-extractor?id=${encodeURIComponent(id)}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save the import.");
@@ -119,37 +122,34 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
     setMessage("");
   }
 
-  if (step === "closed") return <div className="space-y-2">
-    <Button onClick={() => { setMessage(""); setStep("name"); }}>Add MES</Button>
-    {message && <p role="status" className="text-sm">{message}</p>}
-  </div>;
-
-  if (step === "name") return <Card>
-    <CardHeader><CardTitle>Name this MES</CardTitle></CardHeader>
-    <CardContent>
+  return <Dialog open={step !== "closed"} onOpenChange={(open) => {
+    if (busy) return;
+    if (open) {
+      setMessage("");
+      setStep("name");
+    } else cancel();
+  }}>
+    <DialogTrigger render={<Button />}>Add MES</DialogTrigger>
+    <DialogContent showCloseButton={!busy} className={step === "upload" ? "max-h-[90dvh] overflow-y-auto sm:max-w-3xl" : ""}>
+      <DialogHeader>
+        <DialogTitle>{step === "name" ? "New MES" : title.trim()}</DialogTitle>
+        <DialogDescription>{step === "name" ? "Give this survey a name." : "Upload the response workbook and review the mappings."}</DialogDescription>
+      </DialogHeader>
+      {step === "name" ?
       <form className="space-y-3" onSubmit={(event) => {
         event.preventDefault();
         if (title.trim()) setStep("upload");
       }}>
         <label className="grid gap-1 text-sm font-medium">
           MES name
-          <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required />
+          <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Q3 2026 Membership Survey" maxLength={100} required />
         </label>
-        <div className="flex gap-2">
+        <DialogFooter>
           <Button type="submit" disabled={!title.trim()}>Continue</Button>
-          <Button type="button" variant="outline" onClick={cancel}>Cancel</Button>
-        </div>
+        </DialogFooter>
       </form>
-    </CardContent>
-  </Card>;
-
-  return <Card>
-    <CardHeader><CardTitle>{title.trim()}</CardTitle></CardHeader>
-    <CardContent className="space-y-4">
-      <p className="text-muted-foreground text-sm">
-        {namedUpload ? "Upload an MES workbook and review the matches before saving." :
-          "Upload an anonymous MES workbook. Remove identifiers from the Responses tab before importing."}
-      </p>
+      : <div className="space-y-4">
+      {!namedUpload && <p className="text-muted-foreground text-sm">Remove identifiers from the Responses tab before importing.</p>}
       <Input type="file" accept=".xlsx" aria-label="MES response workbook" disabled={busy} onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
@@ -189,9 +189,12 @@ export function MesUpload({ directory, namedUpload }: { directory: MesDirectory;
             </label>)}
           </div>}
         </details>}
-        <Button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save and generate reports"}</Button>
       </>}
-      <Button variant="outline" disabled={busy} onClick={cancel}>Cancel import</Button>
-    </CardContent>
-  </Card>;
+      <DialogFooter>
+        <Button variant="outline" disabled={busy} onClick={() => setStep("name")}>Back</Button>
+        <Button disabled={busy || !book} onClick={save}>{busy ? "Working…" : "Create MES"}</Button>
+      </DialogFooter>
+      </div>}
+    </DialogContent>
+  </Dialog>;
 }

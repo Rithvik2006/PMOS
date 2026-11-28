@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { columnScaleMax, REPORT_COLORS, type ReportBlock, type ReportDoc } from "@/lib/report-doc/types";
+import { columnScaleMax, pieSectors, REPORT_COLORS, type ReportBlock, type ReportDoc } from "@/lib/report-doc/types";
 
 // Web rendering of a ReportDoc — the same blocks lib/report-doc/pdf.ts
 // draws into the downloadable PDF, so the page and the document match.
@@ -45,6 +45,24 @@ function Block({ block }: { block: ReportBlock }) {
           ))}
         </div>
       );
+    case "pie": {
+      const sectors = pieSectors(block.slices);
+      return <figure className="space-y-3 rounded-lg border bg-card p-4">
+        {block.title && <figcaption className="text-sm font-medium">{block.title}</figcaption>}
+        <div className="flex flex-col items-center gap-5 sm:flex-row">
+          <svg aria-hidden="true" viewBox="0 0 100 100" className="size-36 shrink-0">
+            {sectors.map((sector) => <polygon key={sector.label} fill={sector.color} points={sector.points.map((p) => p.join(",")).join(" ")} />)}
+          </svg>
+          <ul className="w-full space-y-1.5 text-sm">
+            {sectors.map((sector) => <li key={sector.label} className="flex items-baseline gap-2">
+              <span className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: sector.color }} />
+              <span className="flex-1">{sector.label}</span>
+              <span className="whitespace-nowrap tabular-nums">{sector.count} · {sector.percent}%</span>
+            </li>)}
+          </ul>
+        </div>
+      </figure>;
+    }
     case "bars": {
       const max = block.max ?? Math.max(1, ...block.rows.flatMap((r) => r.values.map((v) => v ?? 0)));
       return (

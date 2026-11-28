@@ -1,4 +1,5 @@
 import questions from "./questions.json";
+import type { CommentTheme } from "./comments";
 import choices from "./choices.json";
 
 export const MES_ROLES = {
@@ -20,6 +21,7 @@ export type MesRow = {
   person: string;
   name: string;
   answers: Record<string, string>;
+  commentThemes?: Record<string, CommentTheme[]>;
 };
 
 export function column(index: number) {

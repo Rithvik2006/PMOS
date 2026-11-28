@@ -1,6 +1,6 @@
 import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
-import { columnScaleMax, REPORT_COLORS, type ReportBlock, type ReportDoc } from "@/lib/report-doc/types";
+import { columnScaleMax, pieSectors, REPORT_COLORS, type ReportBlock, type ReportDoc } from "@/lib/report-doc/types";
 
 // Renders a ReportDoc as an A4 PDF: real text, tables and vector charts
 // laid out as a document (not a screenshot of the web page).
@@ -196,6 +196,28 @@ function renderBlock(w: Writer, block: ReportBlock) {
         w.y -= tileH + gap;
       }
       w.y -= 2;
+      return;
+    }
+    case "pie": {
+      const sectors = pieSectors(block.slices);
+      const diameter = 108;
+      const legendX = MARGIN + diameter + 16;
+      const legends = sectors.map((sector) => w.wrap(`${sector.label} · ${sector.count} (${sector.percent}%)`, 9, CONTENT_W - diameter - 30));
+      const height = Math.max(diameter, legends.reduce((sum, lines) => sum + lines.length * 12 + 5, 0));
+      w.ensure(height + 42);
+      blockTitle(w, block.title);
+      let y = w.y - 7;
+      sectors.forEach((sector, index) => {
+        const svg = sector.points.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x} ${y}`).join(" ") + " Z";
+        w.page.drawSvgPath(svg, { x: MARGIN, y: w.y, scale: diameter / 100, color: hex(sector.color) });
+        w.page.drawRectangle({ x: legendX, y: y - 7, width: 7, height: 7, color: hex(sector.color) });
+        for (const label of legends[index]) {
+          w.text(label, legendX + 12, y - 7, 9);
+          y -= 12;
+        }
+        y -= 5;
+      });
+      w.y -= height + 12;
       return;
     }
     case "bars": {

@@ -2,7 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
-import { columnScaleMax, type ReportBlock } from "@/lib/report-doc/types";
+import { columnScaleMax, pieSectors, type ReportBlock } from "@/lib/report-doc/types";
 import { tableColumnWeights, type Deck, type DeckSlide } from "@/lib/report-ppt/deck";
 
 // Renders a Deck into the Roohafza GB template (lib/report-ppt/template.pptx).
@@ -89,6 +89,7 @@ class SlideBuilder {
     w: number;
     h: number;
     geom?: "rect" | "roundRect";
+    points?: number[][];
     fill?: string;
     line?: { color: string; width: number };
     paras?: Para[];
@@ -99,6 +100,12 @@ class SlideBuilder {
     const id = this.id();
     const geom = opts.geom ?? "rect";
     const av = geom === "roundRect" ? `<a:avLst><a:gd name="adj" fmla="val 8000"/></a:avLst>` : "<a:avLst/>";
+    const geometry = opts.points
+      ? `<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="l" t="t" r="r" b="b"/><a:pathLst><a:path w="10000" h="10000">${opts.points.map(([x, y], i) => {
+        const tag = i === 0 ? "moveTo" : "lnTo";
+        return `<a:${tag}><a:pt x="${Math.round(x * 100)}" y="${Math.round(y * 100)}"/></a:${tag}>`;
+      }).join("")}<a:close/></a:path></a:pathLst></a:custGeom>`
+      : `<a:prstGeom prst="${geom}">${av}</a:prstGeom>`;
     const fill = opts.fill ? `<a:solidFill><a:srgbClr val="${opts.fill}"/></a:solidFill>` : "<a:noFill/>";
     const line = opts.line
       ? `<a:ln w="${opts.line.width}"><a:solidFill><a:srgbClr val="${opts.line.color}"/></a:solidFill></a:ln>`
@@ -108,7 +115,7 @@ class SlideBuilder {
       ? `<p:txBody><a:bodyPr wrap="square" lIns="${l}" tIns="${t}" rIns="${r}" bIns="${b}" anchor="${opts.anchor ?? "t"}" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>${parasXml(opts.paras)}</p:txBody>`
       : `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US" dirty="0"/></a:p></p:txBody>`;
     this.shapes.push(
-      `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${esc(opts.name ?? `Shape ${id}`)}"/><p:cNvSpPr${opts.paras && !opts.fill ? ` txBox="1"` : ""}/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(opts.x)}" y="${Math.round(opts.y)}"/><a:ext cx="${Math.max(1, Math.round(opts.w))}" cy="${Math.max(1, Math.round(opts.h))}"/></a:xfrm><a:prstGeom prst="${geom}">${av}</a:prstGeom>${fill}${line}</p:spPr>${body}</p:sp>`,
+      `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${esc(opts.name ?? `Shape ${id}`)}"/><p:cNvSpPr${opts.paras && !opts.fill ? ` txBox="1"` : ""}/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(opts.x)}" y="${Math.round(opts.y)}"/><a:ext cx="${Math.max(1, Math.round(opts.w))}" cy="${Math.max(1, Math.round(opts.h))}"/></a:xfrm>${geometry}${fill}${line}</p:spPr>${body}</p:sp>`,
     );
   }
 
@@ -203,6 +210,21 @@ function renderBlock(s: SlideBuilder, block: ReportBlock, top: number, x = LEFT,
           anchor: "ctr",
           insets: [300000, 200000, 300000, 200000],
         });
+      });
+      return;
+    }
+    case "pie": {
+      const sectors = pieSectors(block.slices);
+      const diameter = Math.min(h, w * 0.36, 4200000);
+      const legendX = x + diameter + 460000;
+      const rowH = Math.min(670000, h / Math.max(sectors.length, 1));
+      sectors.forEach((sector, index) => {
+        const fill = sector.color.slice(1);
+        s.shape({ x, y: top, w: diameter, h: diameter, points: sector.points, fill });
+        const rowY = top + rowH * index;
+        s.shape({ x: legendX, y: rowY + 120000, w: 210000, h: 210000, fill });
+        s.text(legendX + 350000, rowY, x + w - legendX - 350000, rowH,
+          textParas(`${sector.label} · ${sector.count} (${sector.percent}%)`, { font: "body", size: 20, color: COLOR.ink }), "ctr");
       });
       return;
     }

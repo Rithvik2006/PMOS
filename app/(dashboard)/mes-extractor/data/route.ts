@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { mesAccess } from "@/lib/mes/access";
 import { cleanAnswer, MES_QUESTIONS, MES_ROLES } from "@/lib/mes/model";
+import { collectCommentThemes, validateCommentThemes } from "@/lib/mes/comments";
 import { deleteMesImport, mesDirectory, mesId, saveMesImport } from "@/lib/mes/server";
 
 const mapping = z.string().max(80);
@@ -12,6 +13,7 @@ const input = z.object({
     department: mapping, team: mapping, role: mapping, person: mapping,
     name: z.string().max(200),
     answers: z.record(z.string().max(3), z.string().max(4000)),
+    commentThemes: z.record(z.string().max(3), z.array(z.string().max(20)).max(7)).optional(),
   }).strict()).min(1).max(2000),
 }).strict();
 
@@ -49,7 +51,8 @@ export async function POST(request: Request) {
         if (answer) answers[question.target] = answer;
       }
       return { department, team: team?.id ?? "", role, person: person?.id ?? "",
-        name: named ? person?.name ?? row.name.trim() : "", answers };
+        name: named ? person?.name ?? row.name.trim() : "", answers,
+        commentThemes: named ? collectCommentThemes(answers) : validateCommentThemes(row.commentThemes) };
     });
     return Response.json({ id: await saveMesImport({ title, named, rows: cleaned }) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
