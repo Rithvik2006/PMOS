@@ -95,6 +95,7 @@ function orgManagerSections(opts: { includeMyTasks: boolean; includeMembershipGr
       { label: "Weekly Reports", href: "/weekly-reports" },
       { label: "Department Reports", href: "/department-reports" },
       { label: "MES Extractor", href: "/mes-extractor" },
+      { label: "MB Pipeline Analyser", href: "/mb-pipeline" },
       { label: "Analytics", href: "/analytics" },
       ...(opts.includeMembershipGrowth ? [{ label: "Membership Growth", href: "/membership-growth" }] : []),
       { label: "Activity Log", href: "/activity-log" },
