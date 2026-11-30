@@ -91,9 +91,14 @@ export function suggestedOutcome(response: PipelineResponse): { category: Catego
   return { category: "3", subtype, reason: "The response indicates interest or curiosity. Confirm what would help them decide." };
 }
 
+export function rankedPortfolios(preferences: PipelineResponse["preferences"], rank: 1 | 2) {
+  return [...new Set(preferences.filter((item) => item.rank === rank)
+    .map((item) => item.portfolio.trim()).filter((portfolio) => portfolio && !/^n\.?a\.?$/i.test(portfolio)))];
+}
+
 export function suggestedTarget(response: PipelineResponse) {
-  const first = response.preferences.filter((item) => item.rank === 1 && !/^n\.?a\.?$/i.test(item.portfolio));
-  return first.length === 1 ? first[0].portfolio : "";
+  const first = rankedPortfolios(response.preferences, 1);
+  return first.length === 1 ? first[0] : "";
 }
 
 export function effectiveOutcome(member: PipelineMember) {

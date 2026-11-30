@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { categories, categoryLabels, type Category } from "@/lib/mb-pipeline/model";
+import { categories, categoryLabels, rankedPortfolios, type Category, type PipelineResponse } from "@/lib/mb-pipeline/model";
 
 export const categoryStyles: Record<Category | "", { card: string; badge: string; bar: string }> = {
   "1": { card: "border-t-emerald-500", badge: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300", bar: "bg-emerald-500" },
@@ -14,11 +14,12 @@ export const categoryStyles: Record<Category | "", { card: string; badge: string
 
 type ChartRow = { label: string; count: number; color: string };
 
-function Distribution({ title, rows }: { title: string; rows: ChartRow[] }) {
-  const max = Math.max(1, ...rows.map((row) => row.count));
+function Distribution({ title, rows, scale }: { title: string; rows: ChartRow[]; scale?: number }) {
+  const max = scale ?? Math.max(1, ...rows.map((row) => row.count));
   return <Card>
     <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
     <CardContent>
+      {!rows.length && <p className="text-muted-foreground text-sm">No portfolio preferences recorded for this rank.</p>}
       <ul className="space-y-2.5">
         {rows.map(({ label, count, color }) => <li key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(54px,1fr)_auto] items-center gap-2 text-sm">
           <span>{label}</span>
@@ -32,7 +33,9 @@ function Distribution({ title, rows }: { title: string; rows: ChartRow[] }) {
   </Card>;
 }
 
-export function PipelineCharts({ rows }: { rows: { category: Category | ""; portfolio: string; confirmed: boolean }[] }) {
+export function PipelineCharts({ rows }: {
+  rows: { category: Category | ""; portfolio: string; confirmed: boolean; preferences: PipelineResponse["preferences"] }[];
+}) {
   if (!rows.length) return null;
   const confirmed = rows.filter((row) => row.confirmed).length;
   const portfolios = new Map<string, number>();
@@ -40,6 +43,15 @@ export function PipelineCharts({ rows }: { rows: { category: Category | ""; port
     const label = portfolio || "Unspecified";
     portfolios.set(label, (portfolios.get(label) ?? 0) + 1);
   }
+  const rankCharts = ([1, 2] as const).map((rank) => {
+    const counts = new Map<string, number>();
+    for (const { preferences } of rows) {
+      for (const label of rankedPortfolios(preferences, rank)) counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts].sort(([a, aCount], [b, bCount]) => bCount - aCount || a.localeCompare(b))
+      .map(([label, count]) => ({ label, count, color: rank === 1 ? "bg-indigo-500" : "bg-teal-500" }));
+  });
+  const preferenceScale = Math.max(1, ...rankCharts.flat().map(({ count }) => count));
   const outcomes = [...categories, "" as const].map((category) => ({
     label: category ? categoryLabels[category] : "Uncategorised",
     count: rows.filter((row) => row.category === category).length,
@@ -53,7 +65,13 @@ export function PipelineCharts({ rows }: { rows: { category: Category | ""; port
         { label: "Confirmed", count: confirmed, color: "bg-emerald-500" },
         { label: "Needs review", count: rows.length - confirmed, color: "bg-amber-500" },
       ]} />
-      <Distribution title="Members by portfolio" rows={[...portfolios].sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count, color: "bg-primary" }))} />
+      <Distribution title="Members by current portfolio" rows={[...portfolios].sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count, color: "bg-primary" }))} />
+    </div>
+    <h3 className="font-medium">Preferred MB portfolios</h3>
+    <p className="text-muted-foreground text-sm">Counts reflect the ranks members marked on the form. If a member marked several portfolios at the same rank, each portfolio counts once for that member. Blank and N.A. answers are excluded.</p>
+    <div className="grid gap-3 md:grid-cols-2">
+      <Distribution title="First preference" rows={rankCharts[0]} scale={preferenceScale} />
+      <Distribution title="Second preference" rows={rankCharts[1]} scale={preferenceScale} />
     </div>
   </section>;
 }

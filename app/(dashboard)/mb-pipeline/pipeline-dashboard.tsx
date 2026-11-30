@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatIST } from "@/lib/date";
-import { categories, categoryLabels, effectiveOutcome, formFields, subtypesFor, workbookAction, type Category, type Pipeline, type PipelineMember, type PipelineResponse, type PipelineReview } from "@/lib/mb-pipeline/model";
+import { categories, categoryLabels, effectiveOutcome, formFields, rankedPortfolios, subtypesFor, workbookAction, type Category, type Pipeline, type PipelineMember, type PipelineResponse, type PipelineReview } from "@/lib/mb-pipeline/model";
 import { readPipelineWorkbook } from "@/lib/mb-pipeline/workbook";
 import { categoryStyles, PipelineCharts } from "./pipeline-charts";
 
@@ -117,7 +117,10 @@ function ReviewDialog({ importId, member, close }: { importId: string; member: P
             const value = member.answers[key as keyof typeof formFields];
             return value ? <div key={key}><dt className="font-medium">{label}</dt><dd className="text-muted-foreground whitespace-pre-wrap">{value}</dd></div> : null;
           })}
-          <div><dt className="font-medium">Ranked preferences</dt><dd>{[...member.preferences].sort((a, b) => a.rank - b.rank).map(({ portfolio, rank }) => `${rank === 1 ? "1st" : "2nd"} · ${portfolio}`).join(" | ") || "No preferences given"}</dd></div>
+          {([1, 2] as const).map((rank) => <div key={rank}>
+            <dt className="font-medium">{rank === 1 ? "First preference" : "Second preference"}</dt>
+            <dd>{rankedPortfolios(member.preferences, rank).join(" · ") || "No preference given"}</dd>
+          </div>)}
         </dl>
       </details>
       <form className="space-y-4" onSubmit={submit}>
@@ -238,11 +241,21 @@ export function PipelineDashboard({ data, uploads }: {
         <li>Use the suggested action to set a way forward and assign a follow-up owner.</li>
         <li>Revisit the pipeline weekly as members’ plans and barriers change.</li>
       </ol>
+      <h3 className="mt-4 font-medium">How TEA suggests a category</h3>
+      <p className="text-muted-foreground mt-1">TEA checks the rules below in order. A saved 1:1 review takes precedence over the suggestion.</p>
+      <ol className="mt-2 list-decimal space-y-2 pl-5">
+        <li><strong>Category 2 · Won’t Apply.</strong> They said they don’t see themselves pursuing MB. Confirm the reason in the 1:1.</li>
+        <li><strong>Uncategorised.</strong> The interest answer is missing or doesn’t match a form option.</li>
+        <li><strong>Category 4.1 · Solvable Barrier.</strong> They aspire to MB or would consider it, and their deciding factor mentions an interview, academics, time, confidence, or experience. TEA uses the first matching barrier in that order.</li>
+        <li><strong>Category 1 · Will Apply.</strong> They genuinely aspire to MB, say they are ready and willing to take ownership, and didn’t also say they don’t see themselves pursuing MB in the readiness answer.</li>
+        <li><strong>Category 3 · Need a Push.</strong> The remaining interested or curious members land here. Their confidence answer may suggest role clarity, peer support, or inspiration, in that order.</li>
+      </ol>
+      <p className="text-muted-foreground mt-2"><strong>Category 4.2 · Unsolvable Barrier</strong> is selected by a reviewer after a 1:1. Open any member to see the reason for their suggested category.</p>
     </details>
     {!allMembers.length ? <Card><CardContent className="p-6 text-sm">Import the Google Form response workbook to start your pipeline.</CardContent></Card> : <>
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">Search members<Input value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-        <label className="grid gap-1 text-sm">Portfolio
+        <label className="grid gap-1 text-sm">Current portfolio
           <select className="bg-background rounded-md border p-2" value={portfolio} onChange={(event) => setPortfolio(event.target.value)}>
             <option value="">All portfolios</option>
             {portfolios.map((item) => <option key={item}>{item}</option>)}
@@ -250,7 +263,7 @@ export function PipelineDashboard({ data, uploads }: {
         </label>
         <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" checked={pendingOnly} onChange={(event) => setPendingOnly(event.target.checked)} /> Needs review</label>
       </div>
-      <PipelineCharts rows={rows.map(({ category, member }) => ({ category, portfolio: member.portfolio, confirmed: !!member.review?.category }))} />
+      <PipelineCharts rows={rows.map(({ category, member }) => ({ category, portfolio: member.portfolio, confirmed: !!member.review?.category, preferences: member.preferences }))} />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant={mode === "pipeline" ? "default" : "outline"} onClick={() => setMode("pipeline")}>Pipeline view</Button>
         <Button variant={mode === "members" ? "default" : "outline"} onClick={() => setMode("members")}>Members</Button>
@@ -275,14 +288,15 @@ export function PipelineDashboard({ data, uploads }: {
         })}
       </div> : <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-left text-sm">
-          <thead className="bg-muted"><tr>{["Name", "Portfolio", "Role", "Tenure", "Notes from 1:1", "Category", "Sub-type", "Auto Action (CTA)", "Target MB Role", "Way forward", "Owner"].map((label) => <th key={label} className="px-3 py-2">{label}</th>)}</tr></thead>
+          <thead className="bg-muted"><tr>{["Name", "Current portfolio", "First preference", "Second preference", "Role", "Tenure", "Notes from 1:1", "Category", "Sub-type", "Auto Action (CTA)", "Target MB Role", "Way forward", "Owner"].map((label) => <th key={label} className="px-3 py-2">{label}</th>)}</tr></thead>
           <tbody>
             {rows.map(({ member, category, subtype, target }) => <tr key={member.id} className="border-t align-top">
               <td className="px-3 py-2"><Button variant="link" className="h-auto p-0" onClick={() => setEditing(member.id)}>{member.name}</Button></td>
-              {[member.portfolio, member.review?.role, member.review?.tenure, member.review?.notes,
+              {[member.portfolio, rankedPortfolios(member.preferences, 1).join(" · "), rankedPortfolios(member.preferences, 2).join(" · "),
+                member.review?.role, member.review?.tenure, member.review?.notes,
                 category ? `Category ${category} · ${categoryLabels[category]}${member.review?.category ? "" : " (suggested)"}` : "",
                 subtype, workbookAction(category, subtype, target), target, member.review?.wayforward, member.review?.owner]
-                .map((item,index) => <td key={index} className="min-w-24 px-3 py-2 whitespace-pre-wrap">{index === 4
+                .map((item,index) => <td key={index} className="min-w-24 px-3 py-2 whitespace-pre-wrap">{index === 6
                   ? <span className={`inline-block rounded px-2 py-1 ${categoryStyles[category].badge}`}>{item || "Uncategorised"}</span>
                   : item || "—"}</td>)}
             </tr>)}
