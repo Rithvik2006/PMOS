@@ -17,8 +17,9 @@ const review = z.object({
   subtype: short, role: short, tenure: short, notes, targetRole: short, wayforward: notes, owner: short,
 }).refine(({ category, subtype }) => !subtype || (category && subtypesFor(category).includes(subtype)));
 const input = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("import"), rows: z.array(response).min(1).max(1000) }),
-  z.object({ action: z.literal("review"), id: z.uuid(), reviewedAt: z.string(), review }),
+  z.object({ action: z.literal("import"), title: z.string().trim().min(1).max(100), rows: z.array(response).min(1).max(1000) }),
+  z.object({ action: z.literal("review"), importId: short.min(1), id: z.uuid(), reviewedAt: z.string(), review }),
+  z.object({ action: z.literal("delete"), importId: short.min(1) }),
 ]);
 
 export async function POST(request: Request) {
@@ -35,26 +36,35 @@ export async function POST(request: Request) {
     const { data, etag } = await loadPipeline();
     const change = parsed.data;
     const now = new Date().toISOString();
-    let members = data.members;
+    let imports = data.imports;
+    let selectedId: string | undefined;
     if (change.action === "import") {
-      const byPerson = new Map(members.map((member) => [responseKey(member), member]));
+      const byPerson = new Map<string, PipelineMember>();
       for (const row of change.rows) {
         const key = responseKey(row);
         const previous = byPerson.get(key);
         const updated: PipelineMember = { ...previous, ...row, id: previous?.id ?? crypto.randomUUID() };
         byPerson.set(key, updated);
       }
-      members = [...byPerson.values()];
+      selectedId = crypto.randomUUID();
+      imports = [{ id: selectedId, title: change.title, updatedAt: now, members: [...byPerson.values()] }, ...imports];
+    } else if (change.action === "delete") {
+      imports = imports.filter((item) => item.id !== change.importId);
+      if (imports.length === data.imports.length) return new Response("Upload not found.", { status: 404 });
     } else {
-      const member = members.find((item) => item.id === change.id);
+      const selected = imports.find((item) => item.id === change.importId);
+      const member = selected?.members.find((item) => item.id === change.id);
       if (!member) return new Response("Member not found.", { status: 404 });
       if ((member.reviewedAt ?? "") !== change.reviewedAt) {
         return new Response("This review changed. Refresh the page before saving again.", { status: 409 });
       }
-      members = members.map((item) => item.id === change.id ? { ...item, review: change.review, reviewedAt: now } : item);
+      imports = imports.map((item) => item.id !== change.importId ? item : {
+        ...item, updatedAt: now,
+        members: item.members.map((person) => person.id === change.id ? { ...person, review: change.review, reviewedAt: now } : person),
+      });
     }
-    await savePipeline({ updatedAt: now, members }, etag);
-    return Response.json({ members: members.length }, { headers: { "Cache-Control": "private, no-store" } });
+    await savePipeline({ imports }, etag);
+    return Response.json({ id: selectedId }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof SyntaxError) return new Response("Invalid request.", { status: 400 });
     if (error instanceof Error && ["PreconditionFailed", "ConditionalRequestConflict"].includes(error.name)) {

@@ -47,7 +47,8 @@ export type PipelineReview = {
   owner: string;
 };
 export type PipelineMember = PipelineResponse & { id: string; review?: PipelineReview; reviewedAt?: string };
-export type Pipeline = { updatedAt: string; members: PipelineMember[] };
+export type Pipeline = { id: string; title: string; updatedAt: string; members: PipelineMember[] };
+export type PipelineCollection = { imports: Pipeline[] };
 
 export function workbookAction(category: Category | "", subtype: string, target: string) {
   if (!category) return "";

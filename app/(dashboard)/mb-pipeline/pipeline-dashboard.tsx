@@ -10,15 +10,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatIST } from "@/lib/date";
 import { categories, categoryLabels, effectiveOutcome, formFields, subtypesFor, workbookAction, type Category, type Pipeline, type PipelineMember, type PipelineResponse, type PipelineReview } from "@/lib/mb-pipeline/model";
 import { readPipelineWorkbook } from "@/lib/mb-pipeline/workbook";
+import { categoryStyles, PipelineCharts } from "./pipeline-charts";
 
 async function save(data: object) {
   const response = await fetch("/mb-pipeline/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   if (!response.ok) throw new Error(await response.text());
+  return await response.json() as { id?: string };
 }
 
 function ImportDialog() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
   const [rows, setRows] = useState<PipelineResponse[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,10 +43,11 @@ function ImportDialog() {
     setBusy(true);
     setMessage("");
     try {
-      await save({ action: "import", rows });
+      const { id } = await save({ action: "import", title, rows });
       setRows([]);
+      setTitle("");
       setOpen(false);
-      router.refresh();
+      if (id) router.push(`/mb-pipeline?upload=${id}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not import these responses.");
     } finally {
@@ -53,25 +57,28 @@ function ImportDialog() {
   return <Dialog open={open} onOpenChange={(next) => {
     if (busy) return;
     setOpen(next);
-    if (!next) { setRows([]); setMessage(""); }
+    if (!next) { setRows([]); setTitle(""); setMessage(""); }
   }}>
     <DialogTrigger render={<Button />}>Import responses</DialogTrigger>
     <DialogContent showCloseButton={!busy}>
       <DialogHeader>
         <DialogTitle>Import form responses</DialogTitle>
-        <DialogDescription>Upload the Managerial Board Interest &amp; Readiness Form Excel export. Matching names and portfolios are updated, with their 1:1 reviews kept.</DialogDescription>
+        <DialogDescription>Name this upload, then select the Managerial Board Interest &amp; Readiness Form Excel export.</DialogDescription>
       </DialogHeader>
+      <label className="grid gap-2 text-sm font-medium">Upload name
+        <Input value={title} maxLength={100} disabled={busy} placeholder="e.g. MB 27.1 · November responses" onChange={(event) => setTitle(event.target.value)} />
+      </label>
       <label className="grid gap-2 text-sm font-medium">Response workbook
-        <Input type="file" accept=".xlsx" disabled={busy} onChange={(event) => void inspect(event.target.files?.[0])} />
+        <Input type="file" accept=".xlsx" disabled={busy || !title.trim()} onChange={(event) => void inspect(event.target.files?.[0])} />
       </label>
       {rows.length > 0 && <p role="status" className="text-sm">{rows.length} responses ready to import.</p>}
       {message && <p role="alert" className="text-destructive text-sm">{message}</p>}
-      <DialogFooter><Button disabled={!rows.length || busy} onClick={submit}>{busy ? "Working…" : "Analyse responses"}</Button></DialogFooter>
+      <DialogFooter><Button disabled={!title.trim() || !rows.length || busy} onClick={submit}>{busy ? "Working…" : "Analyse responses"}</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }
 
-function ReviewDialog({ member, close }: { member: PipelineMember; close: () => void }) {
+function ReviewDialog({ importId, member, close }: { importId: string; member: PipelineMember; close: () => void }) {
   const router = useRouter();
   const { category, subtype, target, suggestion } = effectiveOutcome(member);
   const [values, setValues] = useState<PipelineReview>(() => member.review ?? {
@@ -87,7 +94,7 @@ function ReviewDialog({ member, close }: { member: PipelineMember; close: () => 
     setBusy(true);
     setMessage("");
     try {
-      await save({ action: "review", id: member.id, reviewedAt: member.reviewedAt ?? "", review: values });
+      await save({ action: "review", importId, id: member.id, reviewedAt: member.reviewedAt ?? "", review: values });
       close();
       router.refresh();
     } catch (error) {
@@ -152,17 +159,53 @@ function ReviewDialog({ member, close }: { member: PipelineMember; close: () => 
   </Dialog>;
 }
 
-export function PipelineDashboard({ data }: { data: Pipeline }) {
+function DeleteUpload({ data }: { data: Pipeline }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  async function remove() {
+    setBusy(true);
+    setMessage("");
+    try {
+      await save({ action: "delete", importId: data.id });
+      window.location.replace("/mb-pipeline");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not delete this upload.");
+      setBusy(false);
+    }
+  }
+  return <Dialog open={open} onOpenChange={(next) => { if (!busy) { setOpen(next); setMessage(""); } }}>
+    <DialogTrigger render={<Button variant="destructive" size="sm" />}>Delete upload</DialogTrigger>
+    <DialogContent showCloseButton={!busy}>
+      <DialogHeader>
+        <DialogTitle>Delete {data.title}?</DialogTitle>
+        <DialogDescription>This permanently deletes this upload’s responses, outcomes, and saved 1:1 reviews.</DialogDescription>
+      </DialogHeader>
+      {message && <p role="alert" className="text-destructive text-sm">{message}</p>}
+      <DialogFooter>
+        <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
+        <Button variant="destructive" disabled={busy} onClick={remove}>{busy ? "Deleting…" : "Delete upload"}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+export function PipelineDashboard({ data, uploads }: {
+  data?: Pipeline;
+  uploads: { id: string; title: string; count: number }[];
+}) {
+  const router = useRouter();
   const [mode, setMode] = useState<"pipeline" | "members">("pipeline");
   const [search, setSearch] = useState("");
   const [portfolio, setPortfolio] = useState("");
   const [pendingOnly, setPendingOnly] = useState(false);
   const [editing, setEditing] = useState("");
-  const portfolios = [...new Set(data.members.map((member) => member.portfolio).filter(Boolean))].sort();
-  const members = data.members.filter((member) => (!portfolio || member.portfolio === portfolio)
+  const allMembers = data?.members ?? [];
+  const portfolios = [...new Set(allMembers.map((member) => member.portfolio).filter(Boolean))].sort();
+  const members = allMembers.filter((member) => (!portfolio || member.portfolio === portfolio)
     && (!pendingOnly || !member.review?.category) && member.name.toLowerCase().includes(search.trim().toLowerCase()));
   const rows = members.map((member) => ({ member, ...effectiveOutcome(member) }));
-  const selected = data.members.find((member) => member.id === editing);
+  const selected = allMembers.find((member) => member.id === editing);
   const groups: (Category | "")[] = [...categories, ""];
   return <div className="space-y-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
@@ -172,7 +215,20 @@ export function PipelineDashboard({ data }: { data: Pipeline }) {
       </div>
       <ImportDialog />
     </header>
-    {data.updatedAt && <p className="text-muted-foreground text-xs">Updated {formatIST(data.updatedAt)}</p>}
+    {data && <Card>
+      <CardContent className="flex flex-wrap items-end justify-between gap-3">
+        <label className="grid min-w-0 gap-1 text-sm font-medium">Saved upload
+          <select className="bg-background min-w-0 rounded-md border p-2" value={data.id}
+            onChange={(event) => router.push(`/mb-pipeline?upload=${encodeURIComponent(event.target.value)}`)}>
+            {uploads.map(({ id, title, count }) => <option key={id} value={id}>{title} · {count} members</option>)}
+          </select>
+        </label>
+        <div className="flex items-center gap-3">
+          {data.updatedAt && <p className="text-muted-foreground text-xs">Updated {formatIST(data.updatedAt)}</p>}
+          <DeleteUpload data={data} />
+        </div>
+      </CardContent>
+    </Card>}
     <details className="rounded-md border p-3 text-sm">
       <summary className="cursor-pointer font-medium">How to use the pipeline</summary>
       <ol className="mt-2 list-decimal space-y-1 pl-5">
@@ -183,7 +239,7 @@ export function PipelineDashboard({ data }: { data: Pipeline }) {
         <li>Revisit the pipeline weekly as members’ plans and barriers change.</li>
       </ol>
     </details>
-    {data.members.length === 0 ? <Card><CardContent className="p-6 text-sm">Import the Google Form response workbook to start your pipeline.</CardContent></Card> : <>
+    {!allMembers.length ? <Card><CardContent className="p-6 text-sm">Import the Google Form response workbook to start your pipeline.</CardContent></Card> : <>
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">Search members<Input value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         <label className="grid gap-1 text-sm">Portfolio
@@ -194,6 +250,7 @@ export function PipelineDashboard({ data }: { data: Pipeline }) {
         </label>
         <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" checked={pendingOnly} onChange={(event) => setPendingOnly(event.target.checked)} /> Needs review</label>
       </div>
+      <PipelineCharts rows={rows.map(({ category, member }) => ({ category, portfolio: member.portfolio, confirmed: !!member.review?.category }))} />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant={mode === "pipeline" ? "default" : "outline"} onClick={() => setMode("pipeline")}>Pipeline view</Button>
         <Button variant={mode === "members" ? "default" : "outline"} onClick={() => setMode("members")}>Members</Button>
@@ -203,7 +260,7 @@ export function PipelineDashboard({ data }: { data: Pipeline }) {
         {groups.map((category) => {
           const group = rows.filter((row) => row.category === category);
           if (!category && !group.length) return null;
-          return <Card key={category}>
+          return <Card key={category} className={`border-t-4 ${categoryStyles[category].card}`}>
             <CardHeader><CardTitle>{category ? `Category ${category}` : "Uncategorised"} <span className="tabular-nums">· {group.length}</span></CardTitle>
               {category && <p className="text-muted-foreground text-sm">{categoryLabels[category]}</p>}
               {category && group.length > 0 && <p className="text-muted-foreground text-xs">{group.filter(({ member }) => member.review?.category).length} confirmed</p>}
@@ -225,13 +282,15 @@ export function PipelineDashboard({ data }: { data: Pipeline }) {
               {[member.portfolio, member.review?.role, member.review?.tenure, member.review?.notes,
                 category ? `Category ${category} · ${categoryLabels[category]}${member.review?.category ? "" : " (suggested)"}` : "",
                 subtype, workbookAction(category, subtype, target), target, member.review?.wayforward, member.review?.owner]
-                .map((item,index) => <td key={index} className="min-w-24 px-3 py-2 whitespace-pre-wrap">{item || "—"}</td>)}
+                .map((item,index) => <td key={index} className="min-w-24 px-3 py-2 whitespace-pre-wrap">{index === 4
+                  ? <span className={`inline-block rounded px-2 py-1 ${categoryStyles[category].badge}`}>{item || "Uncategorised"}</span>
+                  : item || "—"}</td>)}
             </tr>)}
           </tbody>
         </table>
         {rows.length === 0 && <p className="text-muted-foreground p-4 text-sm">No members match these filters.</p>}
       </div>}
     </>}
-    {selected && <ReviewDialog key={selected.id} member={selected} close={() => setEditing("")} />}
+    {data && selected && <ReviewDialog key={selected.id} importId={data.id} member={selected} close={() => setEditing("")} />}
   </div>;
 }
