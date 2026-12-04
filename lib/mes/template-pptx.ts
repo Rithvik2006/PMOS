@@ -9,8 +9,6 @@ import type { MesDirectory, MesRow } from "./model";
 type ChartRow = { label: string; value: number };
 type SlideContent = { chart: ChartRow[]; notes: string[]; metric?: string; max?: number; unit?: string };
 type Metric = readonly [key: string, label: string];
-const minimum = 5;
-const hidden = "Results withheld for groups with fewer than five responses.";
 const missing = "No reportable answers in this import.";
 const roles: Record<string, string> = {
   lcp: "President", vice_president: "Vice-President", senior_manager: "Team Leader",
@@ -27,18 +25,15 @@ const detailedAreas = [design, support, wellbeing, engagement, community, team];
 const combinedAreas = [[...design, ...support], wellbeing, [...engagement, ...community], team];
 
 function distribution(rows: MesRow[], valueOf: (row: MesRow) => string, label: string, answerLabel = "responses"): SlideContent {
-  if (rows.length < minimum) return { chart: [], notes: [hidden] };
   const counts = new Map<string, number>();
   for (const row of rows) {
     const value = valueOf(row);
     if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
-  const chart = [...counts].filter(([, count]) => count >= minimum).map(([label, value]) => ({ label, value }))
-    .sort((a, b) => b.value - a.value).slice(0, 7);
-  return { chart, notes: [label, total >= minimum ? `${total} ${answerLabel}` : missing,
-    ...chart.slice(0, 3).map(({ label, value }) => `${label} · ${Math.round(value / total * 100)}%`),
-    ...(total >= minimum ? ["Categories with fewer than five answers are withheld."] : [])] };
+  const chart = [...counts].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+  return { chart, notes: [label, total ? `${total} ${answerLabel}` : missing,
+    ...chart.slice(0, 3).map(({ label, value }) => `${label} · ${Math.round(value / total * 100)}%`)] };
 }
 
 function scores(rows: MesRow[], key: string) {
@@ -49,10 +44,9 @@ function scores(rows: MesRow[], key: string) {
 }
 
 function standards(rows: MesRow[], area: Metric[]): SlideContent {
-  if (rows.length < minimum) return { chart: [], notes: [hidden], metric: "Experience score · Withheld" };
   const metrics = area.flatMap(([key, label]) => {
     const values = scores(rows, key);
-    if (values.length < minimum) return [];
+    if (!values.length) return [];
     const sum = values.reduce((a, b) => a + b, 0);
     return [{ label, value: sum / values.length, sum, n: values.length }];
   });
@@ -71,16 +65,16 @@ function standards(rows: MesRow[], area: Metric[]): SlideContent {
 
 function leadershipScore(rows: MesRow[]): SlideContent {
   const ratings = scores(rows, "AO");
-  if (ratings.length < minimum) return { chart: [], notes: [rows.length < minimum ? hidden : missing], metric: "Leadership promoter score · Withheld" };
+  if (!ratings.length) return { chart: [], notes: [missing], metric: "Leadership promoter score · Unavailable" };
   const promoters = ratings.filter((value) => value >= 9).length;
   const detractors = ratings.filter((value) => value <= 6).length;
   const chart = [
     { label: "Promoters (9–10)", value: promoters },
     { label: "Passives (7–8)", value: ratings.length - promoters - detractors },
     { label: "Detractors (0–6)", value: detractors },
-  ].filter((item) => item.value >= minimum);
+  ].filter((item) => item.value > 0);
   return { chart, notes: ["Recommendation as a leadership development experience", `${ratings.length} ratings`,
-    "Promoter share minus detractor share.", "Categories with fewer than five answers are withheld."],
+    "Promoter share minus detractor share."],
     metric: `Leadership promoter score · ${Math.round((promoters - detractors) / ratings.length * 100)}` };
 }
 
@@ -127,7 +121,9 @@ function fillChart(placeholder: string, chart: SlideContent, nextId: () => numbe
   if (!position) throw new Error("MES template chart area is missing its position.");
   const [x, y, width, height] = position.slice(1).map(Number);
   const maximum = chart.max ?? Math.max(...chart.chart.map((row) => row.value), 1);
-  const rowHeight = Math.min(510000, Math.floor((height - 120000) / chart.chart.length));
+  const rowHeight = Math.min(720000, Math.floor((height - 120000) / chart.chart.length));
+  const barHeight = Math.min(95000, Math.floor(rowHeight * 0.18));
+  const labelHeight = Math.max(1, rowHeight - barHeight - 60000);
   const chartWidth = width - 180000;
   const shape = (left: number, top: number, w: number, h: number, fill: string, label?: string) => {
     const id = nextId();
@@ -138,9 +134,10 @@ function fillChart(placeholder: string, chart: SlideContent, nextId: () => numbe
     const top = y + 70000 + index * rowHeight;
     const barWidth = Math.max(1, Math.round(chartWidth * value / maximum));
     const labelText = `${label} · ${value}${chart.unit ?? ""}`;
-    return shape(x + 90000, top, chartWidth, 220000, "", labelText)
-      + shape(x + 90000, top + 235000, chartWidth, 95000, "E6EEF5")
-      + shape(x + 90000, top + 235000, barWidth, 95000, "037EF3");
+    const barTop = top + labelHeight + 15000;
+    return shape(x + 90000, top, chartWidth, labelHeight, "", labelText)
+      + shape(x + 90000, barTop, chartWidth, barHeight, "E6EEF5")
+      + shape(x + 90000, barTop, barWidth, barHeight, "037EF3");
   }).join("");
 }
 

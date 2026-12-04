@@ -2,7 +2,6 @@ import type { ReportBlock, ReportDoc } from "@/lib/report-doc/types";
 import { orderedMesQuestions, MES_ROLES, type MesDirectory, type MesRow } from "./model";
 import { summarizeComments } from "./comments";
 
-const MIN_GROUP = 5;
 const recommendation = new Set(["AO", "AP"]);
 
 export function mesScopeRows(rows: MesRow[], scope: string) {
@@ -20,8 +19,8 @@ export function mesReport(rows: MesRow[], directory: MesDirectory, scope: string
     : kind === "team" ? team?.label ?? "Team" : "Entire local committee";
   const selected = mesScopeRows(rows, scope);
   const doc: ReportDoc = { title: "MES Report", subtitle, meta: named ? "Confidential · named responses" : "Aggregate survey results", blocks: [] };
-  if (!named && selected.length < MIN_GROUP) {
-    doc.blocks.push({ type: "text", text: "Aggregate results are available for groups with at least five responses." });
+  if (!selected.length) {
+    doc.blocks.push({ type: "text", text: "No responses are available for this group." });
     return doc;
   }
   const blocks: ReportBlock[] = doc.blocks;
@@ -33,22 +32,22 @@ export function mesReport(rows: MesRow[], directory: MesDirectory, scope: string
   ] });
   blocks.push({ type: "text", text: named
     ? "Names and written responses are confidential. Diversity-consent and sensitive demographic questions are excluded."
-    : "Charts with fewer than five answers are withheld. Written responses are shown as aggregate themes. Sensitive demographic questions are excluded." });
+    : "Written responses are shown as aggregate themes. Sensitive demographic questions are excluded." });
   const scores: { title: string; average: number; count: number }[] = [];
   const questions = orderedMesQuestions(questionOrder);
   const comments = new Map(summarizeComments(selected).map((question) => [question.key, question]));
   const results: ReportBlock[] = [];
   for (const question of questions) {
     const comment = comments.get(question.key);
-    if (comment && comment.count >= (named ? 1 : MIN_GROUP)) {
-      const themes = comment.themes.filter((theme) => theme.count >= (named ? 1 : MIN_GROUP));
+    if (comment && comment.count > 0) {
+      const themes = comment.themes.filter((theme) => theme.count > 0);
       results.push({ type: "subheading", text: question.label }, { type: "text", text: `${comment.count} written responses` });
       if (themes.length) results.push({ type: "bars", series: ["Responses mentioning theme"], rows: themes.map((theme) => ({ label: theme.label, values: [theme.count] })) });
-      else results.push({ type: "text", text: "No themes meet the reporting threshold." });
+      else results.push({ type: "text", text: "No tracked themes were found." });
       continue;
     }
     const values = selected.flatMap((row) => row.answers[question.key] ? [row.answers[question.key]] : []);
-    if (values.length < (named ? 1 : MIN_GROUP)) continue;
+    if (!values.length) continue;
     if (question.kind === "score") {
       results.push({ type: "subheading", text: question.label });
       const numeric = values.map(Number);
@@ -87,7 +86,7 @@ export function mesReport(rows: MesRow[], directory: MesDirectory, scope: string
   ] as const;
   for (const group of breakdowns) {
     const counts = group.options.map(({ id: key, label }) => ({ label, count: selected.filter((row) => row[group.field] === key).length }));
-    const available = counts.filter((row) => row.count >= (named ? 1 : MIN_GROUP));
+    const available = counts.filter((row) => row.count > 0);
     if (available.length) blocks.push({ type: "pie", title: `${group.title} (shown groups)`, slices: available });
   }
   if (results.length) {
