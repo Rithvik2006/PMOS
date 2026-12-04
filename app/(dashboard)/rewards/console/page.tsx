@@ -26,7 +26,15 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "destructive"> = {
   rejected: "destructive",
 };
 
-export default async function RewardsConsolePage() {
+const DIRECT_AWARD_ROLES = ["vice_president", "lcp", "administrator", "pm_manager"];
+const ENTRY_SELECT =
+  "*, team_member:team_members(full_name), user:users!reward_entries_user_id_fkey(full_name), awarder:users!reward_entries_awarded_by_fkey(full_name, role), task:reward_tasks(name)";
+
+export default async function RewardsConsolePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ entries?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "senior_manager" && user.role !== "administrator" && user.role !== "pm_manager" && user.role !== "lcp" && user.role !== "vice_president") {
@@ -34,6 +42,7 @@ export default async function RewardsConsolePage() {
   }
 
   const isOrgManager = user.role !== "senior_manager";
+  const directOnly = (await searchParams).entries === "direct";
   const supabase = await createClient();
 
   // Only Administrator/LCP/PM Manager/VP of People Management can publish the
@@ -65,7 +74,23 @@ export default async function RewardsConsolePage() {
 
   let subjects: { id: string; full_name: string }[] = [];
   let pathAnchor = "";
-  let entries: (Tables<"reward_entries"> & { subject_name: string; task_name: string | null })[] = [];
+  let entries: (Tables<"reward_entries"> & {
+    subject_name: string;
+    task_name: string | null;
+    awarder: Pick<Tables<"users">, "full_name" | "role"> | null;
+  })[] = [];
+
+  function isDirectAward(entry: (typeof entries)[number]) {
+    return entry.status === "approved" && entry.user_id !== null &&
+      entry.team_member_id === null && entry.reviewed_by === entry.awarded_by &&
+      (entry.user_id !== entry.awarded_by ||
+        (entry.awarder !== null && DIRECT_AWARD_ROLES.includes(entry.awarder.role)));
+  }
+
+  const entryQuery = supabase.from("reward_entries").select(ENTRY_SELECT);
+  if (directOnly) {
+    entryQuery.eq("status", "approved").is("team_member_id", null).not("user_id", "is", null);
+  }
 
   if (isOrgManager) {
     const { data: sms } = await supabase
@@ -81,9 +106,7 @@ export default async function RewardsConsolePage() {
     }));
     pathAnchor = "org";
 
-    const { data: rows } = await supabase
-      .from("reward_entries")
-      .select("*, team_member:team_members(full_name), user:users!reward_entries_user_id_fkey(full_name), task:reward_tasks(name)")
+    const { data: rows } = await entryQuery
       .order("created_at", { ascending: false })
       .limit(50);
     entries = (rows ?? []).map((r) => ({
@@ -105,9 +128,7 @@ export default async function RewardsConsolePage() {
     subjects = members ?? [];
 
     const memberIds = subjects.map((m) => m.id);
-    const { data: rows } = await supabase
-      .from("reward_entries")
-      .select("*, team_member:team_members(full_name), user:users!reward_entries_user_id_fkey(full_name), task:reward_tasks(name)")
+    const { data: rows } = await entryQuery
       .or(`team_member_id.in.(${memberIds.length > 0 ? memberIds.join(",") : "00000000-0000-0000-0000-000000000000"}),user_id.eq.${user.id}`)
       .order("created_at", { ascending: false })
       .limit(50);
@@ -117,6 +138,8 @@ export default async function RewardsConsolePage() {
       task_name: r.task_label ?? r.task?.name ?? null,
     }));
   }
+
+  const visibleEntries = directOnly ? entries.filter(isDirectAward) : entries;
 
   return (
     <div className="space-y-6">
@@ -171,17 +194,26 @@ export default async function RewardsConsolePage() {
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle>Recent entries</CardTitle>
+          <div className="flex gap-3 text-sm">
+            <Link href="/rewards/console" aria-current={!directOnly ? "page" : undefined} className={!directOnly ? "font-semibold" : "text-primary hover:underline"}>
+              All entries
+            </Link>
+            <Link href="/rewards/console?entries=direct" aria-current={directOnly ? "page" : undefined} className={directOnly ? "font-semibold" : "text-primary hover:underline"}>
+              Direct awards
+            </Link>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
-          {entries.length === 0 ? (
-            <p className="text-muted-foreground p-6 text-sm">No points awarded yet.</p>
+          {visibleEntries.length === 0 ? (
+            <p className="text-muted-foreground p-6 text-sm">{directOnly ? "No recent direct awards." : "No points awarded yet."}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>{isOrgManager ? "Senior / PM Manager" : "Junior Manager / you"}</TableHead>
+                  <TableHead>Awarded by</TableHead>
                   <TableHead>Task</TableHead>
                   <TableHead>Points</TableHead>
                   <TableHead>Month</TableHead>
@@ -191,7 +223,7 @@ export default async function RewardsConsolePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {entries.map((e) => {
+                {visibleEntries.map((e) => {
                   // An org manager can delete any entry; a Senior Manager
                   // only their own still-pending JM submissions (matches
                   // the reward_entries_delete RLS policy exactly).
@@ -204,18 +236,20 @@ export default async function RewardsConsolePage() {
                   const ownPending = e.status === "pending" && e.awarded_by === user.id && (e.team_member_id !== null || e.user_id === user.id);
                   const canEdit = isOrgManager ? e.user_id !== null : ownPending;
                   const canDelete = isOrgManager || ownPending;
-                  const isSelfClaim = e.user_id !== null && e.user_id === e.awarded_by;
+                  const directAward = isDirectAward(e);
+                  const isSelfClaim = e.user_id !== null && e.user_id === e.awarded_by && !directAward;
                   return (
                     <TableRow key={e.id}>
                       <TableCell className="font-medium">
                         {e.subject_name}
                         {isSelfClaim && <span className="text-muted-foreground text-xs font-normal"> · own claim</span>}
                       </TableCell>
+                      <TableCell>{e.awarder?.full_name ?? "—"}</TableCell>
                       <TableCell>{e.task_name ?? "Manual"}</TableCell>
                       <TableCell className={e.points < 0 ? "text-destructive" : "text-success"}>{e.points}</TableCell>
                       <TableCell>{formatPeriod(e.period)}</TableCell>
                       <TableCell>
-                        <Badge variant={STATUS_VARIANT[e.status]}>{e.status}</Badge>
+                        <Badge variant={STATUS_VARIANT[e.status]}>{directAward ? "Auto-approved" : e.status}</Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground max-w-[220px] whitespace-normal break-words text-sm">{e.note ?? "—"}</TableCell>
                       <TableCell className="text-right">
