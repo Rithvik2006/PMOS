@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -226,8 +226,11 @@ export function PipelineDashboard({ data, uploads }: {
             {uploads.map(({ id, title, count }) => <option key={id} value={id}>{title} · {count} members</option>)}
           </select>
         </label>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {data.updatedAt && <p className="text-muted-foreground text-xs">Updated {formatIST(data.updatedAt)}</p>}
+          <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`/mb-pipeline/export?upload=${encodeURIComponent(data.id)}`}>
+            Download Excel
+          </a>
           <DeleteUpload data={data} />
         </div>
       </CardContent>
