@@ -58,7 +58,7 @@ export function StoryDownload({ month, period, members, memberCount }: {
         </Button>
         {downloadUrl && <a href={downloadUrl} download={filename} className="text-primary text-sm underline">Download again</a>}
       </div>
-      {progress !== null && <p className="text-muted-foreground text-xs" role="status">Keep this tab open. The video takes about 15 seconds to prepare.</p>}
+      {progress !== null && <p className="text-muted-foreground text-xs" role="status">Keep this tab open while TEA loads the photos and prepares the video.</p>}
       {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
     </div>
   );

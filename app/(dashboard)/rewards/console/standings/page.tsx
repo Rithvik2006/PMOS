@@ -78,7 +78,11 @@ export default async function PrivateStandingsPage({ searchParams }: { searchPar
           key={period ?? "overall"}
           month={period ? formatPeriod(period).split(" ")[0] : "Overall"}
           period={period ? period.slice(0, 7) : "overall"}
-          members={members.slice(0, 5).map((member) => ({ name: member.full_name, points: member.total_points }))}
+          members={members.slice(0, 5).map((member, index) => ({
+            name: member.full_name,
+            points: member.total_points,
+            photoUrl: index < 3 ? member.photo_url : null,
+          }))}
           memberCount={members.length}
         />
       </div>
