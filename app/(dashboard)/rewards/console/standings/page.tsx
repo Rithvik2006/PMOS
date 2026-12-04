@@ -10,6 +10,7 @@ import { BackLink } from "@/components/shared/back-link";
 import { NavSelect } from "@/app/rewards/_components/nav-select";
 import { MemberRow } from "@/app/rewards/_components/member-row";
 import { StandingsToggle } from "../standings-toggle";
+import { StoryDownload } from "./story-download";
 
 // The real standings, for the people who decide when they go public
 // (Administrator, LCP, PM Manager, VP of People Management). It shows the
@@ -71,7 +72,16 @@ export default async function PrivateStandingsPage({ searchParams }: { searchPar
           : "Hidden from the public pages. Turn on “Make standings public” when you're ready to release them."}
       </div>
 
-      <NavSelect value={period ?? "overall"} options={periodOptions} />
+      <div className="flex flex-wrap items-start gap-3">
+        <NavSelect value={period ?? "overall"} options={periodOptions} />
+        <StoryDownload
+          key={period ?? "overall"}
+          month={period ? formatPeriod(period).split(" ")[0] : "Overall"}
+          period={period ? period.slice(0, 7) : "overall"}
+          members={members.slice(0, 5).map((member) => ({ name: member.full_name, points: member.total_points }))}
+          memberCount={members.length}
+        />
+      </div>
 
       <Tabs defaultValue="members">
         <TabsList>
