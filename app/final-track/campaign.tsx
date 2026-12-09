@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { rankAwards, type Campaign } from "@/lib/final-track/model";
 import styles from "./final-track.module.css";
 import { PointerMotion } from "./pointer-motion";
-import { ColourStrands } from "./colour-strands";
+import { ColourField } from "./colour-field";
 import { MetricExplorer, StandingsExplorer } from "./explorers";
 
 const timeline = [
@@ -28,7 +28,7 @@ function RecordSleeve({ label = "The Final Track", color = "#a4eff3" }: { label?
 export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
   return (
     <main className={styles.campaign}>
-      <ColourStrands />
+      <ColourField />
       <PointerMotion />
       <nav aria-label="Campaign sections" className={styles.navigation}>
         <div>
