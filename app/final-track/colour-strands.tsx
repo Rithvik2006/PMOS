@@ -3,7 +3,16 @@
 import { useEffect, useRef } from "react";
 import styles from "./final-track.module.css";
 
-const colours = ["#7566ef", "#557dff", "#60cfe8", "#a6e5a3", "#f1d080", "#f3a7bf", "#d182fd"];
+const spectrum = ["#845fff", "#598aff", "#56e2ec", "#b8ef81", "#ffe187", "#ff94b6", "#ce80ff"];
+const cool = ["#705fec", "#6195f6", "#71deed", "#a1f0db", "#a1b9ff"];
+const warm = ["#976cff", "#df8dff", "#ff90b8", "#ffd88a", "#bce78b"];
+const ribbons = [
+  { start: 0.19, end: 0.36, wave: 0.13, phase: 1.3, speed: 0.26, width: 0.078, opacity: 0.46, colours: cool },
+  { start: 0.40, end: 0.15, wave: 0.17, phase: 3.3, speed: -0.34, width: 0.043, opacity: 0.52, colours: warm },
+  { start: 0.96, end: 0.73, wave: 0.13, phase: 2.6, speed: -0.4, width: 0.048, opacity: 0.63, colours: cool },
+  { start: 0.80, end: 0.37, wave: 0.20, phase: 0.7, speed: 0.49, width: 0.065, opacity: 1, colours: spectrum },
+  { start: 1.06, end: 0.87, wave: 0.12, phase: 5.2, speed: 0.3, width: 0.033, opacity: 0.46, colours: warm },
+] as const;
 const steps = 54;
 
 type Point = { x: number; y: number };
@@ -27,17 +36,17 @@ function trace(ctx: CanvasRenderingContext2D, points: Point[], offset: number) {
 
 function drawStrand(
   ctx: CanvasRenderingContext2D, width: number, height: number, time: number,
-  pointer: Point, pull: number, variant: number,
+  pointer: Point, pull: number, ribbon: (typeof ribbons)[number],
 ) {
   const size = Math.min(width, height);
-  const band = size * (variant === 0 ? 0.028 : 0.02);
+  const band = size * ribbon.width;
   const points = Array.from({ length: steps + 1 }, (_, index) => {
     const t = index / steps;
     const x = width * (-0.16 + 1.32 * t);
-    const phase = time * (variant === 0 ? 0.6 : -0.49);
-    const base = variant === 0 ? 0.68 - 0.41 * t : 0.93 - 0.32 * t;
-    const y = height * (base + Math.sin(t * 7.9 + phase + variant * 2.8) * 0.135
-      + Math.sin(t * 16.2 - phase * 0.8) * 0.034);
+    const phase = time * ribbon.speed;
+    const base = ribbon.start + (ribbon.end - ribbon.start) * t;
+    const y = height * (base + Math.sin(t * 8.4 + phase + ribbon.phase) * ribbon.wave
+      + Math.sin(t * 15.5 - phase * 0.8 + ribbon.phase) * 0.043);
     const dx = pointer.x - x;
     const dy = pointer.y - y;
     const radius = size * 0.44;
@@ -50,11 +59,11 @@ function drawStrand(
 
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.globalAlpha = variant === 0 ? 0.055 : 0.032;
+  ctx.globalAlpha = ribbon.opacity * 0.034;
   ctx.strokeStyle = "#8c79fa";
-  ctx.lineWidth = band * 3.1;
+  ctx.lineWidth = band * 2.6;
   trace(ctx, points, 0);
-  colours.forEach((colour, index) => {
+  ribbon.colours.forEach((colour, index) => {
     const gradient = ctx.createLinearGradient(0, 0, width, 0);
     gradient.addColorStop(0, `${colour}25`);
     gradient.addColorStop(0.23, `${colour}af`);
@@ -62,12 +71,12 @@ function drawStrand(
     gradient.addColorStop(0.88, `${colour}98`);
     gradient.addColorStop(1, `${colour}24`);
     ctx.strokeStyle = gradient;
-    const offset = (index - (colours.length - 1) / 2) * band * 0.23;
-    ctx.globalAlpha = variant === 0 ? 0.12 : 0.073;
-    ctx.lineWidth = band * 0.88;
+    const offset = (index / (ribbon.colours.length - 1) - 0.5) * band * 1.45;
+    ctx.globalAlpha = ribbon.opacity * 0.138;
+    ctx.lineWidth = band * 0.58;
     trace(ctx, points, offset);
-    ctx.globalAlpha = variant === 0 ? 0.48 : 0.29;
-    ctx.lineWidth = Math.max(0.6, band * 0.11);
+    ctx.globalAlpha = ribbon.opacity * 0.42;
+    ctx.lineWidth = Math.max(0.6, band * 0.076);
     trace(ctx, points, offset);
   });
   ctx.globalAlpha = 1;
@@ -104,8 +113,7 @@ export function ColourStrands() {
       ctx.clearRect(0, 0, width, height);
       const pointer = { x: current.x * width, y: current.y * height };
       const pull = motion.matches ? strength : 0;
-      drawStrand(ctx, width, height, time, pointer, pull, 1);
-      drawStrand(ctx, width, height, time, pointer, pull, 0);
+      for (const ribbon of ribbons) drawStrand(ctx, width, height, time, pointer, pull, ribbon);
     }
 
     function tick(now: number) {

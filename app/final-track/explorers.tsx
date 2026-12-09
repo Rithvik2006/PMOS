@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Search, Trophy } from "lucide-react";
 import { groups, type Metric, type MetricGroup } from "@/lib/final-track/model";
 import styles from "./final-track.module.css";
@@ -28,7 +28,7 @@ export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
         {shown.map((group) => {
           const rows = metrics.filter((metric) => metric.group === group.id);
           return (
-            <article key={group.id} className={styles.metric} data-track-card="">
+            <article key={group.id} className={styles.metric} data-track-card="" style={{ "--card-accent": group.color } as CSSProperties}>
               <h3>{group.title}</h3>
               {rows.length ? <table aria-label={group.title}>
                 <thead><tr><th scope="col">Activity</th><th scope="col">Points</th></tr></thead>

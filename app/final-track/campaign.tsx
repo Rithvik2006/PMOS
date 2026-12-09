@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { rankAwards, type Campaign } from "@/lib/final-track/model";
@@ -8,10 +9,10 @@ import { ColourStrands } from "./colour-strands";
 import { MetricExplorer, StandingsExplorer } from "./explorers";
 
 const timeline = [
-  { date: "7 Dec", label: "Campaign begins" },
-  { date: "7–31 Dec", label: "Earn campaign points" },
-  { date: "31 Dec", label: "Campaign concludes" },
-  { date: "After the campaign", label: "Rewards & recognition" },
+  { date: "7 Dec", label: "Campaign begins", color: "#ddf679" },
+  { date: "7–31 Dec", label: "Earn campaign points", color: "#a4eff3" },
+  { date: "31 Dec", label: "Campaign concludes", color: "#bfacff" },
+  { date: "After the campaign", label: "Rewards & recognition", color: "#faa596" },
 ];
 
 export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
@@ -46,7 +47,7 @@ export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
           <p>Count your achievements from 7 to 31 December.</p>
         </div>
         <ol className={styles.timeline}>
-          {timeline.map((stage) => <li key={stage.date} data-track-card="">
+          {timeline.map((stage) => <li key={stage.date} data-track-card="" style={{ "--card-accent": stage.color } as CSSProperties}>
             <strong>{stage.date}</strong>
             <span>{stage.label}</span>
           </li>)}
