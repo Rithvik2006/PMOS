@@ -14,6 +14,12 @@ const timeline = [
   { date: "RnR", label: "Final recognition", color: "#faa596" },
 ];
 
+const performerRewards = [
+  { place: "1st place", threshold: "1,500+ points", reward: "5k in sponsored rewards" },
+  { place: "2nd place", threshold: "1,100+ points", reward: "3k in sponsored rewards" },
+  { place: "3rd place", threshold: "900 points", reward: "2k in sponsored rewards" },
+];
+
 export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
   const standings = rankAwards(campaign.awards);
   return (
@@ -27,6 +33,7 @@ export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
             <a href="#timeline">Timeline</a>
             <a href="#metrics">Metrics</a>
             <a href="#leaderboard">Leaderboard</a>
+            <a href="#rewards">Rewards</a>
           </nav>
         </header>
         <div className={styles.heroContent}>
@@ -79,9 +86,32 @@ export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
           <StandingsExplorer standings={standings} />
         </section>
 
-        <section className={styles.recognition} data-track-card="">
+        <section id="rewards" className={styles.recognition} data-track-card="">
           <div><h2>Rewards &amp;<br />Recognition</h2><p>Final recognition follows the end of the campaign.</p></div>
           <Image src="/final-track/recognition.webp" alt="" width={650} height={638} />
+          <div className={styles.rewardDetails}>
+            <h3>Top 3 performers</h3>
+            <p>Each receives a hoodie customised with their name and the campaign theme, plus cash or a reward sponsored by the LC within budget.</p>
+            <dl className={styles.rewardList}>
+              {performerRewards.map(({ place, threshold, reward }) => (
+                <div key={place}>
+                  <dt>{place}<span>{threshold}</span></dt>
+                  <dd>{reward}</dd>
+                </div>
+              ))}
+            </dl>
+            <h3>Department rewards</h3>
+            <dl className={styles.rewardList}>
+              <div>
+                <dt>Best department</dt>
+                <dd>LC-sponsored lunch or dinner for the department, or a sponsored department LB karaoke outing.</dd>
+              </div>
+              <div>
+                <dt>Second-best department</dt>
+                <dd>50% of department merch sponsored.</dd>
+              </div>
+            </dl>
+          </div>
         </section>
       </div>
 
