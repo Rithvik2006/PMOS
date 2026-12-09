@@ -4,6 +4,86 @@
   min-height: 100dvh;
 }
 
+.opening {
+  background: #131020;
+}
+
+.discoStage {
+  --exit: 0;
+  --drift: 0vh;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 100svh;
+  overflow: clip;
+  padding: clamp(1rem, 4vw, 2.25rem) max(1rem, calc((100% - 70rem) / 2));
+  background: radial-gradient(ellipse at 50% 48%, #392957, #1e1931 48%, #100e19 79%);
+}
+
+.discoStage::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -15% -5%;
+  pointer-events: none;
+  background:
+    linear-gradient(152deg, transparent 32%, #7e5ad52b 42%, #78ffdc22 48%, transparent 55%),
+    url("/final-track/rings.webp") center / cover no-repeat;
+  opacity: .47;
+}
+
+.discoHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1.25rem;
+  border-bottom: 1px solid #ffffff2e;
+  padding-bottom: .9rem;
+}
+.discoHeader .eyebrow { margin: 0; color: #e4cef7; }
+
+.discoVisual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 35rem, max(10rem, calc(100svh - 13rem)));
+  aspect-ratio: 1;
+  margin: auto;
+}
+.discoVisual::before {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #523b8f50 25%, #9a66fc32 54%, #44ffe020 66%, transparent 74%);
+}
+.discoVisual canvas { width: 100%; height: auto; display: block; }
+.discoCaption {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: .6rem;
+}
+.discoCaption p {
+  font-size: clamp(2rem, 6vw, 4.5rem);
+  font-weight: 900;
+  line-height: .98;
+  letter-spacing: -.055em;
+}
+.discoCaption a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: .6rem;
+  font-size: .82rem;
+  color: #a4eff3;
+}
+.discoCaption a:hover { text-decoration: underline; text-underline-offset: .25em; }
+
 .hero {
   position: relative;
   isolation: isolate;
@@ -192,6 +272,13 @@
 @media (prefers-reduced-motion: no-preference) {
   :global(html):has(.campaign) { scroll-behavior: smooth; }
 
+  .opening { min-height: 148svh; }
+  .discoStage { position: sticky; top: 0; height: 100svh; }
+  .discoStage::before { animation: spectrum-drift 15s ease-in-out infinite alternate; }
+  .discoVisual { transform: translateY(var(--drift)); opacity: calc(1 - var(--exit) * .8); }
+  .discoCaption { transform: translateY(calc(var(--drift) * .3)); opacity: calc(1 - var(--exit) * .9); }
+  .discoCaption:focus-within { opacity: 1; }
+
   .hero::before { animation: spectrum-drift 13s ease-in-out infinite alternate; }
   .section::before { animation: section-drift 18s ease-in-out infinite alternate; }
   .section[id="metrics"]::before { animation-delay: -7s; }
@@ -243,6 +330,10 @@
       animation: none;
     }
   }
+}
+
+@media (max-width: 42rem) and (prefers-reduced-motion: no-preference) {
+  .opening { min-height: 134svh; }
 }
 
 @keyframes spectrum-drift {

@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUpRight, Trophy } from "lucide-react";
 import { groups, rankAwards, type Campaign } from "@/lib/final-track/model";
 import styles from "./final-track.module.css";
 import { PointerMotion } from "./pointer-motion";
+import { DiscoOpening } from "./disco-opening";
 
 const timeline = [
   { date: "7 Dec", label: "Campaign begins", color: "#ddf679" },
@@ -17,7 +18,8 @@ export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
   return (
     <main className={styles.campaign}>
       <PointerMotion />
-      <div className={styles.hero}>
+      <DiscoOpening />
+      <div className={styles.hero} id="campaign-details">
         <header className={styles.nav}>
           <Link href="/" className={styles.brand}>AIESEC IN BENGALURU</Link>
           <nav aria-label="Final Track" className={styles.links}>
