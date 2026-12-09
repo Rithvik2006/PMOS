@@ -156,6 +156,27 @@
 .footer a { gap: .3rem; color: #a4eff3; }
 
 .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.leaderboardFilters { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem; margin-bottom: 1.2rem; }
+.leaderboardFilters label { display: grid; min-width: min(100%, 9rem); gap: .3rem; font-size: .84rem; font-weight: 700; }
+.leaderboardFilters :is(input, select) {
+  min-height: 2.6rem;
+  max-width: 100%;
+  padding: .35rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  color: var(--ink);
+  background: #171521;
+  color-scheme: dark;
+}
+.filterActions { display: flex; align-items: center; gap: .7rem; font-size: .85rem; }
+.filterActions a { text-decoration: underline; text-underline-offset: .22em; }
+.filterNote { flex-basis: 100%; font-size: .8rem; color: var(--quiet); }
+.podium { margin-block: .8rem 1.6rem; }
+.podium p { color: var(--ink); }
+.stepFirst, .stepSecond, .stepThird { color: #1a1624; }
+.stepFirst { background: linear-gradient(#e8dcff, #a998ef); }
+.stepSecond { background: linear-gradient(#ccfeff, #6eb9cc); }
+.stepThird { background: linear-gradient(#ffe1ab, #e7a28f); }
 .filters button {
   border-radius: 99rem;
   border: 1px solid var(--line);

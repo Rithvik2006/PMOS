@@ -3,6 +3,8 @@
 import { useState, type CSSProperties } from "react";
 import { Search, Trophy } from "lucide-react";
 import { groups, type Metric, type MetricGroup } from "@/lib/final-track/model";
+import { Podium } from "@/app/rewards/_components/podium";
+import type { buildTrackLeaderboards, TrackLeaderboards } from "@/lib/final-track/standings";
 import styles from "./final-track.module.css";
 
 const groupNames: Record<MetricGroup, string> = {
@@ -46,27 +48,66 @@ export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
   );
 }
 
-type Standing = { name: string; department: string | null; points: number; rank: number };
+const boards = [
+  { id: "members", label: "Members", search: "Name or department" },
+  { id: "teams", label: "Teams", search: "Team or department" },
+  { id: "departments", label: "Departments", search: "Department name" },
+] as const;
 
-export function StandingsExplorer({ standings }: { standings: Standing[] }) {
+export function StandingsExplorer({ filters, invalidRange, departmentOptions, leaderboards, board }: Awaited<ReturnType<typeof buildTrackLeaderboards>>) {
+  const [selected, setSelected] = useState<keyof TrackLeaderboards>(board);
   const [query, setQuery] = useState("");
   const search = query.trim().toLowerCase();
-  const shown = standings.filter(({ name, department }) => [name, department].some((value) => value?.toLowerCase().includes(search)));
-
-  if (!standings.length) return <div className={styles.empty}><Trophy size={25} aria-hidden="true" /><p>Standings will appear here once points are awarded.</p></div>;
+  const standings = leaderboards[selected];
+  const shown = standings.filter(({ name, subtitle }) => [name, subtitle].some((value) => value?.toLowerCase().includes(search)));
+  const activeBoard = boards.find(({ id }) => id === selected)!;
 
   return (
-    <div className={styles.standings}>
-      <label className={styles.search}>
-        <span>Find a member</span>
-        <div><Search size={17} aria-hidden="true" /><input type="search" placeholder="Name or department" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
-      </label>
-      {shown.length ? <table>
-        <thead><tr><th scope="col">Rank</th><th scope="col">Member</th><th scope="col">Points</th></tr></thead>
-        <tbody>{shown.map((row, index) => (
-          <tr key={index}><td>#{row.rank}</td><th scope="row">{row.name}{row.department && <span>{row.department}</span>}</th><td>{row.points.toLocaleString("en-IN")}</td></tr>
-        ))}</tbody>
-      </table> : <p className={styles.empty} role="status">No members match your search.</p>}
+    <div>
+      <form className={styles.leaderboardFilters} action="/final-track#leaderboard" method="get">
+        <input type="hidden" name="board" value={selected} />
+        <label>From date<input type="date" name="from" defaultValue={filters.from} /></label>
+        <label>To date<input type="date" name="to" defaultValue={filters.to} /></label>
+        <label>Department
+          <select name="department" aria-label="Department" defaultValue={filters.department}>
+            <option value="">All departments</option>
+            {departmentOptions.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
+          </select>
+        </label>
+        <div className={styles.filterActions}>
+          <button type="submit" className={styles.primary}>Apply filters</button>
+          {(filters.from || filters.to || filters.department) && <a href={"/final-track?board=" + selected + "#leaderboard"}>Clear</a>}
+        </div>
+        <p className={styles.filterNote}>Dates use the day points were awarded in IST, including both selected dates.</p>
+      </form>
+      {invalidRange && <p className={styles.empty} role="alert">The from date must be on or before the to date.</p>}
+      <div className={styles.filters} role="group" aria-label="Leaderboard views">
+        {boards.map(({ id, label }) => <button key={id} type="button" aria-pressed={selected === id} aria-controls="campaign-standings" onClick={() => {
+          setSelected(id);
+          setQuery("");
+        }}>{label}</button>)}
+      </div>
+      <div className={styles.standings} id="campaign-standings">
+        {standings.length ? <>
+          <Podium
+            top3={standings.slice(0, 3).map((row) => ({
+              full_name: row.name, photo_url: row.photoUrl ?? null, department_name: row.subtitle,
+              total_points: row.points, rank: row.rank,
+            }))}
+            theme={{ podium: styles.podium, steps: { 1: styles.stepFirst, 2: styles.stepSecond, 3: styles.stepThird } }}
+          />
+          <label className={styles.search}>
+            <span>Search {activeBoard.label.toLowerCase()}</span>
+            <div><Search size={17} aria-hidden="true" /><input type="search" placeholder={activeBoard.search} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
+          </label>
+          {shown.length ? <table aria-label={activeBoard.label + " standings"}>
+            <thead><tr><th scope="col">Rank</th><th scope="col">{activeBoard.label}</th><th scope="col">Points</th></tr></thead>
+            <tbody>{shown.map((row, index) => (
+              <tr key={index}><td>#{row.rank}</td><th scope="row">{row.name}{row.subtitle && <span>{row.subtitle}</span>}</th><td>{row.points.toLocaleString("en-IN")}</td></tr>
+            ))}</tbody>
+          </table> : <p className={styles.empty} role="status">No results match your search.</p>}
+        </> : <div className={styles.empty}><Trophy size={25} aria-hidden="true" /><p>No {activeBoard.label.toLowerCase()} have points for these filters.</p></div>}
+      </div>
     </div>
   );
 }

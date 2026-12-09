@@ -8,7 +8,12 @@ export const groups = [
 
 export type MetricGroup = (typeof groups)[number]["id"];
 export type Metric = { id: string; group: MetricGroup; name: string; points: number };
-export type Participant = { id: string; name: string; department: string | null };
+export type Participant = {
+  id: string; name: string; department: string | null;
+  departmentId?: string | null;
+  team?: { id: string; name: string; photoUrl: string | null } | null;
+  photoUrl?: string | null;
+};
 export type Award = {
   id: string;
   participant: Participant;
@@ -36,17 +41,10 @@ export const initialMetrics = [
   ]),
 ];
 
-export function rankAwards(awards: Award[]) {
-  const totals = new Map<string, { name: string; department: string | null; points: number }>();
-  for (const { participant, points, revoked } of awards) {
-    if (revoked) continue;
-    const previous = totals.get(participant.id);
-    if (previous) {
-      previous.points += points;
-    } else {
-      totals.set(participant.id, { name: participant.name, department: participant.department, points });
-    }
-  }
+export type Standing = { name: string; subtitle: string | null; photoUrl?: string | null; points: number; rank: number };
+type Score = Omit<Standing, "rank">;
+
+export function rankTotals(totals: Map<string, Score>) {
   const ordered = [...totals.values()].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   let rank = 1;
   return ordered.map((row, index) => {

@@ -10,22 +10,25 @@ const STEP: Record<1 | 2 | 3, { height: number; className: string }> = {
   3: { height: 80, className: "bg-gradient-to-b from-orange-300 to-orange-400 text-orange-900" },
 };
 
-function PodiumColumn({ place, member }: { place: 1 | 2 | 3; member: LeaderboardMember }) {
+type PodiumMember = Pick<LeaderboardMember, "full_name" | "photo_url" | "department_name" | "total_points"> & { rank?: number };
+type PodiumStyles = { podium?: string; steps?: Record<1 | 2 | 3, string> };
+
+function PodiumColumn({ place, member, stepClass }: { place: 1 | 2 | 3; member: PodiumMember; stepClass?: string }) {
   const step = STEP[place];
   return (
-    <div className="flex w-full max-w-[180px] flex-1 flex-col items-center">
+    <div className="flex w-full min-w-0 max-w-[180px] flex-1 flex-col items-center">
       <Avatar size="lg">
         {member.photo_url && <AvatarImage src={member.photo_url} alt={member.full_name} />}
         <AvatarFallback>{initials(member.full_name)}</AvatarFallback>
       </Avatar>
-      <p className="mt-2 truncate text-center font-medium">{member.full_name}</p>
-      <p className="text-muted-foreground truncate text-xs">{member.department_name ?? "—"}</p>
-      <p className="text-sm font-semibold">{member.total_points} pts</p>
+      <p className="mt-2 w-full break-words text-center font-medium">{member.full_name}</p>
+      <p className="text-muted-foreground w-full break-words text-center text-xs">{member.department_name ?? "—"}</p>
+      <p className="text-sm font-semibold">{member.total_points.toLocaleString("en-IN")} pts</p>
       <div
-        className={`mt-3 flex w-full items-center justify-center rounded-md text-sm font-semibold ${step.className}`}
+        className={`mt-3 flex w-full items-center justify-center rounded-md text-sm font-semibold ${stepClass ?? step.className}`}
         style={{ height: step.height }}
       >
-        #{place}
+        #{member.rank ?? place}
       </div>
     </div>
   );
@@ -34,13 +37,13 @@ function PodiumColumn({ place, member }: { place: 1 | 2 | 3; member: Leaderboard
 // The top-3 "step" podium at the top of the public Recognitions page — #2
 // on the left, #1 (tallest) in the middle, #3 on the right. Renders however
 // many of the top 3 places actually have someone in them.
-export function Podium({ top3 }: { top3: LeaderboardMember[] }) {
+export function Podium({ top3, theme }: { top3: PodiumMember[]; theme?: PodiumStyles }) {
   if (top3.length === 0) return null;
   return (
-    <div className="flex items-end justify-center gap-4 py-2">
-      {top3[1] && <PodiumColumn place={2} member={top3[1]} />}
-      {top3[0] && <PodiumColumn place={1} member={top3[0]} />}
-      {top3[2] && <PodiumColumn place={3} member={top3[2]} />}
+    <div className={`flex items-end justify-center gap-2 py-2 sm:gap-4 ${theme?.podium ?? ""}`}>
+      {top3[1] && <PodiumColumn place={2} member={top3[1]} stepClass={theme?.steps?.[2]} />}
+      {top3[0] && <PodiumColumn place={1} member={top3[0]} stepClass={theme?.steps?.[1]} />}
+      {top3[2] && <PodiumColumn place={3} member={top3[2]} stepClass={theme?.steps?.[3]} />}
     </div>
   );
 }

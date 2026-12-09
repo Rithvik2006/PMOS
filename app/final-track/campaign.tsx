@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
-import { rankAwards, type Campaign } from "@/lib/final-track/model";
+import type { Metric } from "@/lib/final-track/model";
+import type { buildTrackLeaderboards } from "@/lib/final-track/standings";
 import styles from "./final-track.module.css";
 import { ColourField } from "./colour-field";
 import { PointerMotion } from "./pointer-motion";
@@ -20,8 +21,7 @@ const performerRewards = [
   { place: "3rd place", threshold: "900 points", reward: "2k in sponsored rewards" },
 ];
 
-export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
-  const standings = rankAwards(campaign.awards);
+export function FinalTrackCampaign({ metrics, standings }: { metrics: Metric[]; standings: Awaited<ReturnType<typeof buildTrackLeaderboards>> }) {
   return (
     <main className={styles.campaign}>
       <ColourField />
@@ -75,15 +75,15 @@ export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
             <h2>How to earn points</h2>
             <p>Find your activity and the points it earns each time.</p>
           </div>
-          <MetricExplorer metrics={campaign.metrics} />
+          <MetricExplorer metrics={metrics} />
         </section>
 
         <section id="leaderboard" className={styles.section}>
           <div className={styles.sectionIntro}>
             <h2>Leaderboard</h2>
-            <p>Member standings for The Final Track 2026.</p>
+            <p>Member, team and department standings for The Final Track 2026.</p>
           </div>
-          <StandingsExplorer standings={standings} />
+          <StandingsExplorer key={JSON.stringify([standings.filters, standings.board])} {...standings} />
         </section>
 
         <section id="rewards" className={styles.recognition} data-track-card="">
