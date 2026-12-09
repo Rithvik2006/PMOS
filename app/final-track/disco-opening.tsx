@@ -6,7 +6,7 @@ import styles from "./final-track.module.css";
 
 const TAU = Math.PI * 2;
 const TILT = 0.18;
-const PALETTE = [180, 188, 208, 260, 282, 318];
+const PALETTE = [189, 201, 224, 248, 272, 301];
 const TILES = Array.from({ length: 22 }, (_, row) => {
   const top = Math.PI * row / 22;
   const bottom = Math.PI * (row + 1) / 22;
@@ -54,8 +54,8 @@ function paintBall(ctx: CanvasRenderingContext2D, size: number, angle: number, p
     const key = Math.max(0, 1 - ((x + 0.43) ** 2 + (y - 0.37) ** 2) * 4);
     const edge = Math.max(0, 1 - ((x - 0.62) ** 2 + (y + 0.42) ** 2) * 6);
     const sparkle = tile.variation === 8 ? 13 * Math.max(0, Math.sin(angle * 5 + x * 8 + y * 3)) : 0;
-    const brightness = 17 + depth * 14 + tile.variation * 2.1 + key * 43 + edge * 45 + sparkle;
-    ctx.fillStyle = `hsl(${PALETTE[tile.tint]} 78% ${Math.min(90, brightness)}%)`;
+    const brightness = 12 + depth * 17 + tile.variation * 2.2 + key * 52 + edge * 44 + sparkle;
+    ctx.fillStyle = `hsl(${PALETTE[tile.tint]} ${35 + edge * 40}% ${Math.min(94, brightness)}%)`;
     ctx.beginPath();
     for (const [index, corner] of tile.corners.entries()) {
       const [px, py] = project(corner);
@@ -121,7 +121,7 @@ export function DiscoOpening() {
   }, []);
 
   return (
-    <div className={styles.opening} ref={opening}>
+    <div className={styles.opening} ref={opening} id="top">
       <div className={styles.discoStage} ref={stage}>
         <div className={styles.discoHeader}>
           <span className={styles.brand}>AIESEC IN BENGALURU</span>
@@ -131,8 +131,8 @@ export function DiscoOpening() {
           <canvas ref={canvas} width={768} height={768} />
         </div>
         <div className={styles.discoCaption}>
-          <p>The Final Track</p>
-          <a href="#campaign-details">Scroll to explore <ArrowDown size={16} aria-hidden="true" /></a>
+          <h1>The Final Track<span>.</span></h1>
+          <a href="#campaign-details">Explore the campaign <ArrowDown size={16} aria-hidden="true" /></a>
         </div>
       </div>
     </div>
