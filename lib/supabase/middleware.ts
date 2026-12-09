@@ -69,6 +69,7 @@ export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isPublicPath =
     pathname === "/" ||
+    pathname === "/final-track" ||
     PUBLIC_PATHS.some((p) => pathname.startsWith(p)) ||
     REWARDS_PUBLIC_PATHS.includes(pathname) ||
     NEWSLETTER_PUBLIC_PATHS.includes(pathname) ||

@@ -33,6 +33,9 @@ export default function RewardsPublicLayout({ children }: { children: React.Reac
             <Link href="/rewards/peer" className="hover:underline">
               Peer Recognition
             </Link>
+            <Link href="/final-track" className="hover:underline">
+              The Final Track
+            </Link>
             <ThemeToggle />
           </nav>
         </div>

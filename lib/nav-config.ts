@@ -79,6 +79,7 @@ function orgManagerSections(opts: { includeMyTasks: boolean; includeMembershipGr
       { label: "MB Identity", href: "/mb-identity" },
       { label: "Strikes", href: "/strikes" },
       { label: "Rewards", href: "/rewards/console" },
+      { label: "The Final Track", href: "/final-track/manage" },
     ]),
     section("Operations", [
       { label: "Audits", href: "/audits" },
@@ -128,6 +129,7 @@ export function getNavItems(user: Pick<CurrentUser, "role" | "departments">): Na
           { label: "MB Identity", href: "/mb-identity" },
           { label: "Strikes", href: "/strikes" },
           { label: "Rewards", href: "/rewards/console" },
+          { label: "The Final Track", href: "/final-track/manage" },
         ]),
         section("Operations", [
           { label: "Audits", href: "/audits" },
