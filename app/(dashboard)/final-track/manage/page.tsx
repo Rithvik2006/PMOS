@@ -7,15 +7,21 @@ import { canManageFinalTrack } from "@/lib/final-track/access";
 import { listFinalTrackParticipants } from "@/lib/final-track/participants";
 import { groups } from "@/lib/final-track/model";
 import { loadFinalTrack } from "@/lib/final-track/store";
-import { AwardForm, MetricForm } from "./forms";
+import { AwardForm, MetricForm, RevokeAwardForm } from "./forms";
 
 export const metadata = { title: "Manage The Final Track" };
 
-export default async function ManageFinalTrack() {
+const AWARDS_PER_PAGE = 30;
+
+export default async function ManageFinalTrack({ searchParams }: { searchParams: Promise<{ awardsPage?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?redirectTo=/final-track/manage");
   if (!canManageFinalTrack(user)) notFound();
-  const [{ campaign }, participants] = await Promise.all([loadFinalTrack(), listFinalTrackParticipants()]);
+  const [{ campaign }, participants, { awardsPage }] = await Promise.all([loadFinalTrack(), listFinalTrackParticipants(), searchParams]);
+  const requestedPage = Number(awardsPage);
+  const totalPages = Math.max(1, Math.ceil(campaign.awards.length / AWARDS_PER_PAGE));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, totalPages) : 1;
+  const start = (page - 1) * AWARDS_PER_PAGE;
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -47,15 +53,27 @@ export default async function ManageFinalTrack() {
           </section>)}
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader><CardTitle>Recent awards</CardTitle></CardHeader>
+      <Card id="award-history">
+        <CardHeader><CardTitle>Award history</CardTitle></CardHeader>
         <CardContent>
           {campaign.awards.length ? <ul className="divide-y text-sm">
-            {campaign.awards.slice(0, 30).map((award) => <li key={award.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3">
+            {campaign.awards.slice(start, start + AWARDS_PER_PAGE).map((award) => <li key={award.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
               <span><strong>{award.participant.name}</strong> · {award.metricName} × {award.quantity}</span>
-              <span className="font-medium tabular-nums">+{award.points.toLocaleString("en-IN")} pts</span>
+              <div className="flex flex-wrap items-center gap-3">
+                {award.revoked ? (
+                  <span className="text-muted-foreground">Revoked · {award.points.toLocaleString("en-IN")} pts</span>
+                ) : (<>
+                  <span className="font-medium tabular-nums">+{award.points.toLocaleString("en-IN")} pts</span>
+                  <RevokeAwardForm awardId={award.id} member={award.participant.name} points={award.points} />
+                </>)}
+              </div>
             </li>)}
           </ul> : <p className="text-muted-foreground text-sm">No points awarded yet.</p>}
+          {totalPages > 1 && <nav aria-label="Award history pages" className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <span className="text-muted-foreground">Page {page} of {totalPages}</span>
+            {page > 1 && <Link className="text-primary hover:underline" href={`?awardsPage=${page - 1}#award-history`}>Newer awards</Link>}
+            {page < totalPages && <Link className="text-primary hover:underline" href={`?awardsPage=${page + 1}#award-history`}>Older awards</Link>}
+          </nav>}
         </CardContent>
       </Card>
     </div>

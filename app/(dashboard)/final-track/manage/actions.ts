@@ -85,3 +85,27 @@ export async function awardTrackPoints(_previous: Result, form: FormData): Promi
   refreshCampaign();
   return { ok: true, message: `${total.toLocaleString("en-IN")} points added to the public leaderboard.` };
 }
+
+export async function revokeTrackPoints(_previous: Result, form: FormData): Promise<Result> {
+  const actor = await getCurrentUser();
+  if (!actor || !canManageFinalTrack(actor)) return { ok: false, message: "You don’t have access to manage this campaign." };
+  const parsed = z.uuid().safeParse(form.get("awardId"));
+  if (!parsed.success) return { ok: false, message: "Choose a valid award." };
+
+  const revoked = { at: new Date().toISOString(), by: actor.id };
+  try {
+    await updateFinalTrack((campaign) => {
+      const award = campaign.awards.find((entry) => entry.id === parsed.data);
+      if (!award) throw new CampaignError("This award was not found.");
+      if (award.revoked) return campaign;
+      return {
+        ...campaign,
+        awards: campaign.awards.map((entry) => entry.id === award.id ? { ...entry, revoked } : entry),
+      };
+    });
+  } catch (error) {
+    return { ok: false, message: error instanceof CampaignError ? error.message : "Couldn’t revoke the award. Try again." };
+  }
+  refreshCampaign();
+  return { ok: true, message: "Award revoked." };
+}

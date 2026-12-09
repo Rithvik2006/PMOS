@@ -17,6 +17,7 @@ export type Award = {
   points: number;
   awardedAt: string;
   awardedBy: string;
+  revoked?: { at: string; by: string };
 };
 export type Campaign = { metrics: Metric[]; awards: Award[] };
 
@@ -37,7 +38,8 @@ export const initialMetrics = [
 
 export function rankAwards(awards: Award[]) {
   const totals = new Map<string, { name: string; department: string | null; points: number }>();
-  for (const { participant, points } of awards) {
+  for (const { participant, points, revoked } of awards) {
+    if (revoked) continue;
     const previous = totals.get(participant.id);
     if (previous) {
       previous.points += points;

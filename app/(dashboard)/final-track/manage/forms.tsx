@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { groups, type Metric, type Participant } from "@/lib/final-track/model";
-import { awardTrackPoints, saveTrackMetric } from "./actions";
+import { awardTrackPoints, revokeTrackPoints, saveTrackMetric } from "./actions";
 
 const selectClass = "bg-background border-input min-w-0 rounded-lg border px-3 py-2 text-sm";
 const initial = { ok: false, message: "" };
@@ -12,6 +12,21 @@ const initial = { ok: false, message: "" };
 function Status({ result }: { result: typeof initial }) {
   if (!result.message) return null;
   return <p role={result.ok ? "status" : "alert"} className={result.ok ? "text-success text-sm" : "text-destructive text-sm"}>{result.message}</p>;
+}
+
+export function RevokeAwardForm({ awardId, member, points }: { awardId: string; member: string; points: number }) {
+  const [result, action, pending] = useActionState(revokeTrackPoints, initial);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
+      if (!window.confirm(`Revoke ${points.toLocaleString("en-IN")} points from ${member}?`)) event.preventDefault();
+    }}>
+      <input type="hidden" name="awardId" value={awardId} />
+      <Button type="submit" variant="destructive" size="sm" disabled={pending || result.ok}>
+        {pending ? "Revoking…" : "Revoke"}
+      </Button>
+      <Status result={result} />
+    </form>
+  );
 }
 
 export function AwardForm({ participants, metrics }: { participants: Participant[]; metrics: Metric[] }) {
