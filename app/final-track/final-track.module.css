@@ -7,9 +7,18 @@
   background: #0b0d17;
   color: var(--ink);
   min-height: 100dvh;
+  isolation: isolate;
 }
 
-.opening { background: #0d101a; }
+.strands {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .discoStage {
   --exit: 0;
   --drift: 0vh;
@@ -20,7 +29,7 @@
   min-height: 100svh;
   overflow: clip;
   padding: clamp(1rem, 3.5vw, 2rem) max(1rem, calc((100% - 76rem) / 2));
-  background: radial-gradient(ellipse at 50% 38%, #24243e, #101323 54%, #0b0d17 83%);
+  background: radial-gradient(ellipse at 50% 38%, #24243e47, #10132323 54%, #0b0d1740 83%);
 }
 
 .discoStage::before, .discoStage::after {
@@ -38,7 +47,7 @@
 }
 .discoStage::after {
   inset: 0;
-  background: linear-gradient(0deg, #0b0d17 0%, transparent 40%);
+  background: linear-gradient(0deg, #0b0d17bf 0%, transparent 40%);
 }
 
 .discoHeader {

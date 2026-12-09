@@ -4,6 +4,7 @@ import { rankAwards, type Campaign } from "@/lib/final-track/model";
 import styles from "./final-track.module.css";
 import { PointerMotion } from "./pointer-motion";
 import { DiscoOpening } from "./disco-opening";
+import { ColourStrands } from "./colour-strands";
 import { MetricExplorer, StandingsExplorer } from "./explorers";
 
 const timeline = [
@@ -16,6 +17,7 @@ const timeline = [
 export function FinalTrackCampaign({ campaign }: { campaign: Campaign }) {
   return (
     <main className={styles.campaign}>
+      <ColourStrands />
       <PointerMotion />
       <DiscoOpening />
       <nav aria-label="Campaign sections" className={styles.navigation}>
