@@ -7,11 +7,11 @@ const spectrum = ["#845fff", "#598aff", "#56e2ec", "#b8ef81", "#ffe187", "#ff94b
 const cool = ["#705fec", "#6195f6", "#71deed", "#a1f0db", "#a1b9ff"];
 const warm = ["#976cff", "#df8dff", "#ff90b8", "#ffd88a", "#bce78b"];
 const ribbons = [
-  { start: 0.19, end: 0.36, wave: 0.13, phase: 1.3, speed: 0.26, width: 0.078, opacity: 0.46, colours: cool },
-  { start: 0.40, end: 0.15, wave: 0.17, phase: 3.3, speed: -0.34, width: 0.043, opacity: 0.52, colours: warm },
-  { start: 0.96, end: 0.73, wave: 0.13, phase: 2.6, speed: -0.4, width: 0.048, opacity: 0.63, colours: cool },
-  { start: 0.80, end: 0.37, wave: 0.20, phase: 0.7, speed: 0.49, width: 0.065, opacity: 1, colours: spectrum },
-  { start: 1.06, end: 0.87, wave: 0.12, phase: 5.2, speed: 0.3, width: 0.033, opacity: 0.46, colours: warm },
+  { start: 0.19, end: 0.36, wave: 0.13, phase: 1.3, speed: 0.26, width: 0.078, opacity: 0.23, colours: cool },
+  { start: 0.40, end: 0.15, wave: 0.17, phase: 3.3, speed: -0.34, width: 0.043, opacity: 0.28, colours: warm },
+  { start: 0.96, end: 0.73, wave: 0.13, phase: 2.6, speed: -0.4, width: 0.048, opacity: 0.42, colours: cool },
+  { start: 0.97, end: 0.04, wave: 0.13, phase: 0.2, speed: 0.41, width: 0.105, opacity: 1, colours: spectrum },
+  { start: 1.06, end: 0.87, wave: 0.12, phase: 5.2, speed: 0.3, width: 0.033, opacity: 0.37, colours: warm },
 ] as const;
 const steps = 54;
 
@@ -44,7 +44,8 @@ function drawStrand(
     const t = index / steps;
     const x = width * (-0.16 + 1.32 * t);
     const phase = time * ribbon.speed;
-    const base = ribbon.start + (ribbon.end - ribbon.start) * t;
+    const sweep = t * t * (3 - 2 * t);
+    const base = ribbon.start + (ribbon.end - ribbon.start) * sweep;
     const y = height * (base + Math.sin(t * 8.4 + phase + ribbon.phase) * ribbon.wave
       + Math.sin(t * 15.5 - phase * 0.8 + ribbon.phase) * 0.043);
     const dx = pointer.x - x;
@@ -72,10 +73,10 @@ function drawStrand(
     gradient.addColorStop(1, `${colour}24`);
     ctx.strokeStyle = gradient;
     const offset = (index / (ribbon.colours.length - 1) - 0.5) * band * 1.45;
-    ctx.globalAlpha = ribbon.opacity * 0.138;
-    ctx.lineWidth = band * 0.58;
+    ctx.globalAlpha = ribbon.opacity * 0.19;
+    ctx.lineWidth = band * 0.7;
     trace(ctx, points, offset);
-    ctx.globalAlpha = ribbon.opacity * 0.42;
+    ctx.globalAlpha = ribbon.opacity * 0.38;
     ctx.lineWidth = Math.max(0.6, band * 0.076);
     trace(ctx, points, offset);
   });

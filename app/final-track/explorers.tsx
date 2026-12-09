@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import { Search, Trophy } from "lucide-react";
 import { groups, type Metric, type MetricGroup } from "@/lib/final-track/model";
 import styles from "./final-track.module.css";
@@ -13,7 +13,7 @@ const groupNames: Record<MetricGroup, string> = {
   membership: "Membership",
 };
 
-export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
+export function MetricExplorer({ metrics, officeDividers }: { metrics: Metric[]; officeDividers: Record<"Front Office" | "Back Office", ReactNode> }) {
   const [selected, setSelected] = useState<MetricGroup | "all">("all");
   const shown = groups.filter(({ id }) => selected === "all" || id === selected);
   return (
@@ -25,10 +25,18 @@ export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
         ))}
       </div>
       <div className={styles.metricGrid} id="campaign-metrics" key={selected}>
-        {shown.map((group) => {
+        {shown.map((group, index) => {
           const rows = metrics.filter((metric) => metric.group === group.id);
+          const { office } = group;
           return (
-            <article key={group.id} className={styles.metric} data-track-card="" style={{ "--card-accent": group.color } as CSSProperties}>
+            <Fragment key={group.id}>
+            {selected === "all" && office !== "Membership" && shown[index - 1]?.office !== office && (
+              <div className={styles.officeDisplay} data-office={office}>
+                <h3>{office}</h3>{officeDividers[office]}
+              </div>
+            )}
+            <article className={styles.metric} data-track-card="" style={{ "--card-accent": group.color } as CSSProperties}>
+              {office !== "Membership" && <p className={styles.officeTag}>{office}</p>}
               <h3>{group.title}</h3>
               {rows.length ? <table aria-label={group.title}>
                 <thead><tr><th scope="col">Activity</th><th scope="col">Points</th></tr></thead>
@@ -37,6 +45,7 @@ export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
                 ))}</tbody>
               </table> : <p className={styles.description}>No activities yet.</p>}
             </article>
+            </Fragment>
           );
         })}
       </div>
