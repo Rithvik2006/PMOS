@@ -9,8 +9,8 @@ import { PointerMotion } from "./pointer-motion";
 import { MetricExplorer, StandingsExplorer } from "./explorers";
 
 const timeline = [
-  { date: "7 Dec", label: "Campaign begins", color: "#ddf679" },
-  { date: "7–31 Dec", label: "Hackathon period", color: "#a4eff3" },
+  { date: "9 Dec", label: "Campaign begins", color: "#ddf679" },
+  { date: "9–31 Dec", label: "Hackathon period", color: "#a4eff3" },
   { date: "31 Dec", label: "Campaign concludes", color: "#bfacff" },
   { date: "RnR", label: "Final recognition", color: "#faa596" },
 ];
@@ -38,7 +38,7 @@ export function FinalTrackCampaign({ metrics, standings }: { metrics: Metric[]; 
         </header>
         <div className={styles.heroContent}>
           <div>
-            <p className={styles.eyebrow}>7–31 December 2026</p>
+            <p className={styles.eyebrow}>9–31 December 2026</p>
             <h1>
               <Image className={styles.wordmark} src="/final-track/title.webp" alt="The Final Track" width={1050} height={700} preload />
             </h1>
