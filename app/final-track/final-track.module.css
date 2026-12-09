@@ -5,8 +5,28 @@
 }
 
 .hero {
-  background: linear-gradient(#17132042, #17132055), #191722 url("/final-track/hero.webp") center / cover no-repeat;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #191722;
   border-bottom: 1px solid #504356;
+}
+
+.hero::before, .hero::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.hero::before {
+  inset: -8%;
+  background: url("/final-track/hero.webp") center / cover no-repeat;
+}
+
+.hero::after {
+  inset: 0;
+  background: linear-gradient(105deg, #17132075, #17132035 60%, #17132057);
 }
 
 .nav, .heroContent, .content, .footer {
@@ -125,6 +145,66 @@
 .recognition img { width: min(100%, 14rem); height: auto; justify-self: end; }
 .footer { font-size: .85rem; border-top: 1px solid #514559; color: #d1bfd0; }
 .footer a { gap: .3rem; color: #a4eff3; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.campaign) { scroll-behavior: smooth; }
+
+  .hero::before { animation: spectrum-drift 13s ease-in-out infinite alternate; }
+  .heroContent > div:first-child > * {
+    animation: arrive .72s cubic-bezier(.18,.72,.32,1) backwards;
+  }
+  .heroContent h1 { animation-delay: .12s; }
+  .heroContent .lead { animation-delay: .23s; }
+  .heroContent .heroActions { animation-delay: .32s; }
+  .recordSleeve { animation: sleeve-float 6.5s ease-in-out infinite alternate; }
+  .recordSleeve img { animation: vinyl-spin 16s linear infinite; }
+
+  .primary, .secondary { transition: transform .22s ease, box-shadow .22s ease; }
+  .primary:hover, .secondary:hover { transform: translateY(-3px); }
+  .primary:active, .secondary:active { transform: translateY(0); }
+  .recognition img { animation: prism-float 7s ease-in-out infinite alternate; }
+
+  @supports (animation-timeline: view()) {
+    .sectionIntro, .timeline li, .metric, .standings, .recognition {
+      animation: scroll-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 2% entry 85%;
+    }
+    .timeline li:nth-child(even), .metric:nth-child(even) {
+      animation-range: entry 12% entry 96%;
+    }
+    .metric, .standings { animation-range: entry 0% entry 46%; }
+    .metric:nth-child(even) { animation-range: entry 8% entry 62%; }
+    .section:target :is(.sectionIntro, .timeline li, .metric, .standings),
+    .section :is(.sectionIntro, .timeline li, .metric, .standings):focus-within {
+      animation: none;
+    }
+  }
+}
+
+@keyframes spectrum-drift {
+  from { transform: translate3d(-3%, -2%, 0) scale(1.025) rotate(-2deg); }
+  to { transform: translate3d(3%, 2%, 0) scale(1.13) rotate(2deg); }
+}
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sleeve-float {
+  from { transform: translateY(4px) rotate(-5deg); }
+  to { transform: translateY(-13px) rotate(-1deg); }
+}
+@keyframes vinyl-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes prism-float {
+  from { transform: translateY(2px) rotate(-4deg); }
+  to { transform: translateY(-8px) rotate(4deg); }
+}
+@keyframes scroll-reveal {
+  from { opacity: .28; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 @media (max-width: 42rem) {
   .nav, .heroContent, .content, .footer { width: calc(100% - 2rem); }
