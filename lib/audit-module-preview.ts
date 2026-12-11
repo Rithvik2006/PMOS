@@ -6,7 +6,16 @@ import type { AuditModuleKey } from "@/lib/audit-modules";
 import { shiftPeriod } from "@/lib/period";
 
 type FieldValue = string | number | boolean | null | undefined;
-export type PreviewRow = { title: string; updatedAt: string; fields: { label: string; value: string }[] };
+type PerformanceDetails = { memberId: string; memberName: string; week: string } & (
+  | { kind: "target"; activity: string; target: number | null; achieved: number | null }
+  | { kind: "task"; task: string; completed: boolean }
+);
+export type PreviewRow = {
+  title: string;
+  updatedAt: string;
+  fields: { label: string; value: string }[];
+  performance?: PerformanceDetails;
+};
 const previewLimit = 25;
 
 function entry(title: string, updatedAt: string, fields: Record<string, FieldValue>): PreviewRow {
@@ -25,6 +34,10 @@ async function rows<T>(
   const { data, error } = await query;
   if (error) throw new Error("Could not load the page preview.");
   return (data ?? []).map(map);
+}
+
+function performanceEntry(updatedAt: string, performance: PerformanceDetails): PreviewRow {
+  return { title: performance.memberName, updatedAt, fields: [], performance };
 }
 
 export async function getAuditModulePreview(
@@ -107,10 +120,16 @@ export async function getAuditModulePreview(
         const [targets, tasks] = await Promise.all([
           rows(supabase.from("performance_records").select("team_member_id, target, achieved, week_start_date, updated_at, parameter:performance_parameters(parameter_name)")
             .in("team_member_id", ids).gte("week_start_date", period).lt("week_start_date", nextMonth).order("updated_at", { ascending: false }).limit(limit),
-          (r) => entry(`${nameOf(r.team_member_id)} · Target vs Achieved`, r.updated_at, { Activity: r.parameter?.parameter_name, "Week of": r.week_start_date, Target: r.target, Achieved: r.achieved })),
+          (r) => performanceEntry(r.updated_at, {
+            kind: "target", memberId: r.team_member_id, memberName: nameOf(r.team_member_id), week: r.week_start_date,
+            activity: r.parameter?.parameter_name ?? "Performance activity", target: r.target, achieved: r.achieved,
+          })),
           rows(supabase.from("weekly_tasks").select("team_member_id, task_text, week_start_date, is_completed, updated_at")
             .in("team_member_id", ids).gte("week_start_date", period).lt("week_start_date", nextMonth).order("updated_at", { ascending: false }).limit(limit),
-          (r) => entry(`${nameOf(r.team_member_id)} · Weekly task`, r.updated_at, { Task: r.task_text, "Week of": r.week_start_date, Completed: r.is_completed })),
+          (r) => performanceEntry(r.updated_at, {
+            kind: "task", memberId: r.team_member_id, memberName: nameOf(r.team_member_id), week: r.week_start_date,
+            task: r.task_text, completed: r.is_completed,
+          })),
         ]);
         return [...targets, ...tasks];
       }
