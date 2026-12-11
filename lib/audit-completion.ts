@@ -60,7 +60,7 @@ const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
 // PostgREST filter for R&R entries that count towards a Team Leader's audit:
 // awards to their Junior Managers, or points they claimed for themselves.
-function rnrSubjectFilter(memberIds: string[], teamLeaderId: string): string {
+export function rnrSubjectFilter(memberIds: string[], teamLeaderId: string): string {
   const own = `and(user_id.eq.${teamLeaderId},awarded_by.eq.${teamLeaderId})`;
   return memberIds.length > 0 ? `team_member_id.in.(${memberIds.join(",")}),${own}` : own;
 }
@@ -94,12 +94,12 @@ async function previousCycleDeadline(supabase: SB, period: string, teamLeaderId:
 // or before; one with no recorded time counts as on or before. With no
 // previous cycle the window starts at the cycle's month; without a deadline
 // it ends with the month.
-async function cycleMeetings(supabase: SB, teamId: string, teamLeaderId: string, period: string, deadline?: string) {
+export async function cycleMeetings(supabase: SB, teamId: string, teamLeaderId: string, period: string, deadline?: string) {
   const prevDeadline = await previousCycleDeadline(supabase, period, teamLeaderId);
   const [firstDate, afterTime] = prevDeadline ? istParts(prevDeadline) : [period, null];
   const query = supabase
     .from("engagement_meetings")
-    .select("engagement_type, meeting_date, meeting_time")
+    .select("engagement_type, meeting_date, meeting_time, agenda, qualitative_feedback, updated_at")
     .eq("team_id", teamId)
     .gte("meeting_date", firstDate);
   const afterStart = (m: { meeting_date: string; meeting_time: string | null }) =>

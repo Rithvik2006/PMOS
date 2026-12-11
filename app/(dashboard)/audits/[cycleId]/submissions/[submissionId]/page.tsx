@@ -22,6 +22,7 @@ import {
 import { AUDIT_QUESTION_TYPE_LABELS } from "@/lib/validation/audit";
 import { ReviewForm } from "./review-form";
 import { FinalizeForm } from "./finalize-form";
+import { ModulePreviewDialog } from "./module-preview-dialog";
 import { ExtendCorrectionWindowDialog } from "./extend-correction-window-dialog";
 import { AuditResources } from "../../audit-resources";
 import { FileLink } from "@/components/shared/file-link";
@@ -179,7 +180,7 @@ export default async function AuditSubmissionReviewPage({
             const exempt = exemptModuleKeys.has(key);
             return (
               <div key={key}>
-                <div className="flex items-center justify-between gap-2 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="flex items-center gap-2">
                     <span className={exempt ? "text-muted-foreground" : completion[key] ? "text-success" : "text-destructive"}>
                       {exempt ? "–" : completion[key] ? "✓" : "✗"}
@@ -187,7 +188,10 @@ export default async function AuditSubmissionReviewPage({
                     {AUDIT_MODULE_LABELS[key]}
                     {exempt && <Badge variant="secondary">Relaxed</Badge>}
                   </span>
-                  <span className="text-muted-foreground text-xs">{formatTimestamp(lastUpdated[key])}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-muted-foreground text-xs">{formatTimestamp(lastUpdated[key])}</span>
+                    {!exempt && <ModulePreviewDialog cycleId={cycleId} submissionId={submissionId} moduleKey={key} />}
+                  </div>
                 </div>
                 {instructionsByModule.get(key) && (
                   <p className="text-muted-foreground pl-6 text-xs">{instructionsByModule.get(key)}</p>
