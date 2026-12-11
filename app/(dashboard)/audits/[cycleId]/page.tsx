@@ -63,6 +63,11 @@ const INITIAL_STATUS_VARIANT: Record<string, "outline" | "warning" | "destructiv
   resubmitted: "warning",
 };
 
+const compliancePercent = new Intl.NumberFormat("en-IN", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+
 export default async function AuditCycleConfigurePage({
   params,
 }: {
@@ -223,12 +228,13 @@ export default async function AuditCycleConfigurePage({
 
   let submissionsTable = null;
   let resultsChart = null;
+  let departmentCompliance = null;
   if (user.role !== "senior_manager") {
     const [{ data: allTeams }, { data: allSubmissions }] = await Promise.all([
       supabase
         .from("teams")
         .select(
-          "id, team_leader_id, team_leader:users!teams_team_leader_id_fkey(full_name, is_active), department:departments!teams_department_id_fkey(name)",
+          "id, department_id, team_leader_id, team_leader:users!teams_team_leader_id_fkey(full_name, is_active), department:departments!teams_department_id_fkey(name)",
         )
         .order("team_leader_id"),
       supabase
@@ -246,6 +252,74 @@ export default async function AuditCycleConfigurePage({
     const submissions = (allSubmissions ?? []).filter((s) => activeLeaderIds.has(s.team_leader_id));
 
     const submissionByLeader = new Map((submissions ?? []).map((s) => [s.team_leader_id, s]));
+    const complianceByDepartment = new Map<
+      string,
+      { name: string; leaders: Set<string>; initialPasses: number; finalPasses: number }
+    >();
+    for (const team of teams) {
+      const leaderId = team.team_leader_id;
+      if (hasCycleExemption(exemptionsByTeamLeader.get(leaderId) ?? [])) continue;
+
+      let department = complianceByDepartment.get(team.department_id);
+      if (!department) {
+        department = {
+          name: team.department?.name ?? "Unknown department",
+          leaders: new Set(),
+          initialPasses: 0,
+          finalPasses: 0,
+        };
+        complianceByDepartment.set(team.department_id, department);
+      }
+      if (department.leaders.has(leaderId)) continue;
+      department.leaders.add(leaderId);
+
+      const result = submissionByLeader.get(leaderId)?.audit_results;
+      if (result?.initial_result === "pass") department.initialPasses += 1;
+      if (result?.final_result === "pass") department.finalPasses += 1;
+    }
+
+    departmentCompliance = (
+      <Card>
+        <CardHeader>
+          <CardTitle>Department compliance</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Passes divided by eligible Team Leaders in each department. Pending and missing
+            submissions count toward the total. Cycle-exempt and inactive Team Leaders are excluded.
+          </p>
+        </CardHeader>
+        <CardContent>
+          {complianceByDepartment.size === 0 ? (
+            <p className="text-sm text-muted-foreground">No eligible Team Leaders in this cycle.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Department</TableHead>
+                  <TableHead className="text-right">Initial compliance</TableHead>
+                  <TableHead className="text-right">Final compliance</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {[...complianceByDepartment].sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(
+                  ([id, { name, leaders, initialPasses, finalPasses }]) => (
+                    <TableRow key={id}>
+                      <TableCell className="font-medium">{name}</TableCell>
+                      {([["initial", initialPasses], ["final", finalPasses]] as const).map(([stage, passes]) => (
+                        <TableCell key={stage} className="text-right tabular-nums">
+                          <span className="font-medium">{compliancePercent.format(passes / leaders.size)}</span>
+                          <span className="ml-2 text-muted-foreground">({passes}/{leaders.size})</span>
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ),
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    );
+
     // Cycle-relaxed team leaders never get a pass/fail — exclude them from
     // every count below (bulk-release eligibility, the pass/fail/pending
     // chart) the same way they're excluded from the table's status columns.
@@ -524,6 +598,7 @@ export default async function AuditCycleConfigurePage({
           </Card>
 
           {resultsChart}
+          {departmentCompliance}
           {submissionsTable}
         </>
       )}
