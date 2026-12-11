@@ -31,17 +31,26 @@ export function RevokeAwardForm({ awardId, member, points }: { awardId: string; 
 
 export function AwardForm({ participants, metrics }: { participants: Participant[]; metrics: Metric[] }) {
   const [result, action, pending] = useActionState(awardTrackPoints, initial);
+  const [memberSearch, setMemberSearch] = useState("");
   const [metricId, setMetricId] = useState("");
   const [quantity, setQuantity] = useState("1");
+  const search = memberSearch.trim().toLowerCase();
+  const matchingMembers = participants.filter((member) => member.name.toLowerCase().includes(search));
   const points = metrics.find((metric) => metric.id === metricId)?.points;
   return (
     <form action={action} className="grid gap-4">
-      <label className="grid gap-1.5 text-sm font-medium">Member
-        <select name="participant" className={selectClass} required defaultValue="">
-          <option value="" disabled>Select a member</option>
-          {participants.map((member) => <option key={member.id} value={member.id}>{member.name}{member.department ? ` · ${member.department}` : ""}</option>)}
-        </select>
-      </label>
+      <div className="grid gap-2">
+        <label className="grid gap-1.5 text-sm font-medium">Search members
+          <Input type="search" placeholder="Search by name" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} disabled={pending || !participants.length} />
+        </label>
+        <label className="grid gap-1.5 text-sm font-medium">Member
+          <select key={search} name="participant" aria-label="Member" className={selectClass} required defaultValue="">
+            <option value="" disabled>Select a member</option>
+            {matchingMembers.map((member) => <option key={member.id} value={member.id}>{member.name}{member.department ? ` · ${member.department}` : ""}</option>)}
+          </select>
+        </label>
+        {participants.length > 0 && matchingMembers.length === 0 && <p className="text-muted-foreground text-sm" role="status">No members match this name.</p>}
+      </div>
       <label className="grid gap-1.5 text-sm font-medium">Activity
         <select name="metric" className={selectClass} required value={metricId} onChange={(event) => setMetricId(event.target.value)}>
           <option value="" disabled>Select an activity</option>
@@ -56,7 +65,7 @@ export function AwardForm({ participants, metrics }: { participants: Participant
         <Input name="quantity" type="number" required min={1} max={100} step={1} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
       </label>
       {points !== undefined && <p className="text-muted-foreground text-sm">Total points {(points * Number(quantity)).toLocaleString("en-IN")}</p>}
-      <div><Button type="submit" disabled={pending || !participants.length}>{pending ? "Adding points…" : "Add points"}</Button></div>
+      <div><Button type="submit" disabled={pending || !matchingMembers.length}>{pending ? "Adding points…" : "Add points"}</Button></div>
       {!participants.length && <p className="text-muted-foreground text-sm">There are no active members to award.</p>}
       <Status result={result} />
     </form>
