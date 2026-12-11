@@ -5,6 +5,7 @@ import type { PreviewRow } from "@/lib/audit-module-preview";
 
 type PerformanceRow = NonNullable<PreviewRow["performance"]> & { updatedAt: string };
 const weekFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
+const monthFormat = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 
 function formatUpdate(updatedAt: string) {
   return formatIST(updatedAt, { dateStyle: "short", timeStyle: "short" });
@@ -20,9 +21,10 @@ export function PerformancePreview({ rows }: { rows: PreviewRow[] }) {
       member = { name: memberName, weeks: new Map() };
       members.set(memberId, member);
     }
-    const weekRows = member.weeks.get(week) ?? [];
+    const period = performance.kind === "target" && performance.monthly ? `${week}-month` : week;
+    const weekRows = member.weeks.get(period) ?? [];
     weekRows.push({ ...performance, updatedAt });
-    member.weeks.set(week, weekRows);
+    member.weeks.set(period, weekRows);
   }
 
   return (
@@ -31,7 +33,7 @@ export function PerformancePreview({ rows }: { rows: PreviewRow[] }) {
         <details key={id} open={index === 0} className="rounded-lg border">
           <summary className="bg-muted/45 cursor-pointer rounded-t-lg px-3 py-2.5 font-semibold">
             {member.name}
-            <span className="text-muted-foreground ml-2 text-xs font-normal">{member.weeks.size} {member.weeks.size === 1 ? "week" : "weeks"}</span>
+            <span className="text-muted-foreground ml-2 text-xs font-normal">{member.weeks.size} {member.weeks.size === 1 ? "period" : "periods"}</span>
           </summary>
           <div className="divide-y px-3">
             {[...member.weeks].sort(([a], [b]) => b.localeCompare(a)).map(([week, entries]) => {
@@ -39,7 +41,7 @@ export function PerformancePreview({ rows }: { rows: PreviewRow[] }) {
               const tasks = entries.filter((row) => row.kind === "task");
               return (
                 <section key={week} className="space-y-3 py-3">
-                  <h3 className="text-sm font-semibold">Week of {weekFormat.format(new Date(week))}</h3>
+                  <h3 className="text-sm font-semibold">{week.endsWith("-month") ? monthFormat.format(new Date(week.slice(0, 10))) : `Week of ${weekFormat.format(new Date(week))}`}</h3>
                   {targets.length > 0 && <div className="overflow-hidden rounded-md border">
                     <h4 className="bg-muted/40 border-b px-3 py-2 text-xs font-semibold">Target vs Achieved</h4>
                     <Table>

@@ -41,7 +41,7 @@ export function ModulePreviewDialog({ cycleId, submissionId, moduleKey }: {
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            {moduleKey === "performance" ? "Current targets and tasks grouped by Junior Manager and week." : "Current entries for this audit requirement, newest first."} Entries may have changed since submission.
+            {moduleKey === "performance" ? "Team Leader and Junior Manager Target vs Achieved (TvA), plus weekly tasks." : "Current entries for this audit requirement, newest first."} Entries may have changed since submission.
           </DialogDescription>
         </DialogHeader>
         {pending && <p role="status" className="text-muted-foreground">Loading entries…</p>}
@@ -70,7 +70,9 @@ export function ModulePreviewDialog({ cycleId, submissionId, moduleKey }: {
                 ) : <p className="text-muted-foreground px-3 py-2 text-xs">No preview fields filled in.</p>}
               </article>
             ))}
-            {preview.truncated && <p className="text-muted-foreground text-xs">Showing the 25 most recently updated entries.</p>}
+            {preview.truncated && <p className="text-muted-foreground text-xs">
+              {moduleKey === "performance" ? "Showing up to 25 recent entries each for Team Leader TvA, Junior Manager TvA, and weekly tasks." : "Showing the 25 most recently updated entries."}
+            </p>}
           </div>
         )}
       </DialogContent>

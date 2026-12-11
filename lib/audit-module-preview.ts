@@ -4,10 +4,11 @@ import type { Database } from "@/lib/types/database.types";
 import { cycleMeetings, rnrSubjectFilter } from "@/lib/audit-completion";
 import type { AuditModuleKey } from "@/lib/audit-modules";
 import { shiftPeriod } from "@/lib/period";
+import { weeksInMonth } from "@/lib/week";
 
 type FieldValue = string | number | boolean | null | undefined;
 type PerformanceDetails = { memberId: string; memberName: string; week: string } & (
-  | { kind: "target"; activity: string; target: number | null; achieved: number | null }
+  | { kind: "target"; activity: string; target: number | null; achieved: number | null; leader?: boolean; monthly?: boolean }
   | { kind: "task"; task: string; completed: boolean }
 );
 export type PreviewRow = {
@@ -116,22 +117,30 @@ export async function getAuditModulePreview(
           return entry(nameOf(r.team_member_id), timestamps.sort((a, b) => Date.parse(b) - Date.parse(a))[0], fields);
         });
       case "performance": {
-        if (!ids.length) return [];
-        const [targets, tasks] = await Promise.all([
-          rows(supabase.from("performance_records").select("team_member_id, target, achieved, week_start_date, updated_at, parameter:performance_parameters(parameter_name)")
-            .in("team_member_id", ids).gte("week_start_date", period).lt("week_start_date", nextMonth).order("updated_at", { ascending: false }).limit(limit),
+        const weeks = weeksInMonth(period);
+        const [targets, tasks, leaderTargets] = await Promise.all([
+          ids.length ? rows(supabase.from("performance_records").select("team_member_id, target, achieved, week_start_date, updated_at, parameter:performance_parameters(parameter_name)")
+            .in("team_member_id", ids).in("week_start_date", weeks).order("updated_at", { ascending: false }).limit(limit),
           (r) => performanceEntry(r.updated_at, {
             kind: "target", memberId: r.team_member_id, memberName: nameOf(r.team_member_id), week: r.week_start_date,
             activity: r.parameter?.parameter_name ?? "Performance activity", target: r.target, achieved: r.achieved,
-          })),
-          rows(supabase.from("weekly_tasks").select("team_member_id, task_text, week_start_date, is_completed, updated_at")
-            .in("team_member_id", ids).gte("week_start_date", period).lt("week_start_date", nextMonth).order("updated_at", { ascending: false }).limit(limit),
+          })) : [],
+          ids.length ? rows(supabase.from("weekly_tasks").select("team_member_id, task_text, week_start_date, is_completed, updated_at")
+            .in("team_member_id", ids).in("week_start_date", weeks).order("updated_at", { ascending: false }).limit(limit),
           (r) => performanceEntry(r.updated_at, {
             kind: "task", memberId: r.team_member_id, memberName: nameOf(r.team_member_id), week: r.week_start_date,
             task: r.task_text, completed: r.is_completed,
+          })) : [],
+          rows(supabase.from("sm_tva_records").select("parameter_name, target, achieved, period_date, period_type, updated_at")
+            .eq("senior_manager_id", leaderId)
+            .or(`and(period_type.eq.monthly,period_date.eq.${period}),and(period_type.eq.weekly,period_date.in.(${weeks.join(",")}))`)
+            .order("updated_at", { ascending: false }).limit(limit),
+          (r) => performanceEntry(r.updated_at, {
+            kind: "target", leader: true, monthly: r.period_type === "monthly", memberId: leaderId, memberName: "Team Leader",
+            week: r.period_date, activity: r.parameter_name, target: r.target, achieved: r.achieved,
           })),
         ]);
-        return [...targets, ...tasks];
+        return [...leaderTargets, ...targets, ...tasks];
       }
       case "engagement":
         if (!team) return [];
@@ -154,5 +163,12 @@ export async function getAuditModulePreview(
   }
 
   const data = (await load()).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  if (key === "performance") {
+    const leaderTargets = data.filter((row) => row.performance?.kind === "target" && row.performance.leader);
+    const memberTargets = data.filter((row) => row.performance?.kind === "target" && !row.performance.leader);
+    const tasks = data.filter((row) => row.performance?.kind === "task");
+    const groups = [leaderTargets, memberTargets, tasks];
+    return { rows: groups.flatMap((group) => group.slice(0, previewLimit)), truncated: groups.some((group) => group.length > previewLimit) };
+  }
   return { rows: data.slice(0, previewLimit), truncated: data.length > previewLimit };
 }
