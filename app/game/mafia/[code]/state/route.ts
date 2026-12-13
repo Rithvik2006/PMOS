@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getGuestPlayer } from "@/lib/games/session";
 import { normalizeMafiaCode } from "@/lib/games/mafia";
 import { getMafiaView, takeMafiaSignals } from "@/lib/games/mafia-server";
 
@@ -9,8 +10,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
   // Asked for every moment or so by every player, so it takes the user id
   // Proxy has already verified for this request (see lib/supabase/middleware.ts)
   // instead of loading the whole profile again.
-  const userId = (await headers()).get("x-verified-user-id") || (await getCurrentUser())?.id;
-  if (!userId) return new Response("Not signed in", { status: 401 });
+  const verifiedId = (await headers()).get("x-verified-user-id");
+  const userId = verifiedId || (verifiedId === null ? (await getCurrentUser())?.id : null) || (await getGuestPlayer())?.id;
+  if (!userId) return new Response("Enter your name to play", { status: 401 });
   const code = normalizeMafiaCode((await params).code);
   // A player on the call also collects the call signals waiting for them.
   const onCall = new URL(request.url).searchParams.get("call") === "1";

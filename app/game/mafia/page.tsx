@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getGamePlayer } from "@/lib/games/session";
 import {
   MAFIA_MAX_PLAYERS,
   MAFIA_MIN_PLAYERS,
@@ -36,9 +35,9 @@ const CAST: { seed: string; role: MafiaRole | null; mood: MafiaMood }[] = [
 // everyone who joins is dealt a secret card and the table plays nights
 // (the Mafia, Doctor and Detective act) and days (talk, then vote).
 export default async function MafiaPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  const rooms = await listOpenMafiaRooms();
+  const user = await getGamePlayer();
+  if (!user) return null;
+  const rooms = await listOpenMafiaRooms(user.guest);
 
   return (
     <div className="max-w-5xl space-y-6">

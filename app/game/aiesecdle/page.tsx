@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth/session";
-import { createClient } from "@/lib/supabase/server";
+import { getGamePlayer, getGameSettings } from "@/lib/games/session";
 import { getAiesecdleState } from "@/lib/games/aiesecdle-server";
 import { aiesecdleBoards } from "@/lib/games/leaderboards";
 import { AIESECDLE_MAX_GUESSES, puzzleNumber } from "@/lib/games/aiesecdle";
@@ -13,14 +11,13 @@ import { AiesecdleBoardsCard, AiesecdleStats } from "./aiesecdle-boards";
 // Everyone gets the same word each day (IST); the answer stays on the
 // server until you've finished.
 export default async function AiesecdlePage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const user = await getGamePlayer();
+  if (!user) return null;
 
-  const supabase = await createClient();
-  const [state, boards, { data: settings }] = await Promise.all([
+  const [state, boards, settings] = await Promise.all([
     getAiesecdleState(user.id),
-    aiesecdleBoards(user.id),
-    supabase.from("game_settings").select("hide_from_leaderboards").eq("user_id", user.id).maybeSingle(),
+    aiesecdleBoards(user),
+    getGameSettings(user),
   ]);
 
   return (

@@ -1,6 +1,6 @@
 "use server";
 
-import { requireUser } from "@/lib/auth/guards";
+import { requireGamePlayer } from "@/lib/games/session";
 import { normalizeMafiaCode, parseMafiaSignal, type MafiaChannel, type MafiaResult } from "@/lib/games/mafia";
 import {
   MafiaError,
@@ -16,7 +16,7 @@ import {
   type MafiaState,
   type Rng,
 } from "@/lib/games/mafia-engine";
-import { changeMafiaTable, createMafiaTable, leaveMafiaTable, mafiaIceServers, sendMafiaSignal } from "@/lib/games/mafia-server";
+import { changeMafiaTable, createMafiaTable, getMafiaView, leaveMafiaTable, mafiaIceServers, sendMafiaSignal } from "@/lib/games/mafia-server";
 
 // Mafia moves. Each one checks who is asking, applies the move on the
 // server's copy of the game and returns only that player's view. Refusals
@@ -25,7 +25,7 @@ import { changeMafiaTable, createMafiaTable, leaveMafiaTable, mafiaIceServers, s
 type Move = (state: MafiaState, userId: string, table: { hostId: string }, now: number, rng: Rng) => void;
 
 async function play(rawCode: string, move: Move): Promise<MafiaResult> {
-  const user = await requireUser();
+  const user = await requireGamePlayer();
   const code = normalizeMafiaCode(rawCode);
   if (!code) return { ok: false, error: "That isn't a table code." };
   try {
@@ -42,17 +42,17 @@ const hostOnly = (userId: string, table: { hostId: string }) => {
 };
 
 export async function openMafiaTable(): Promise<{ code: string }> {
-  const user = await requireUser();
+  const user = await requireGamePlayer();
   return { code: await createMafiaTable({ id: user.id, name: user.full_name }) };
 }
 
 export async function joinMafiaTable(code: string): Promise<MafiaResult> {
-  const user = await requireUser();
+  const user = await requireGamePlayer();
   return play(code, (state) => joinMafia(state, { id: user.id, name: user.full_name }));
 }
 
 export async function leaveMafia(rawCode: string): Promise<{ ok: boolean; error?: string }> {
-  const user = await requireUser();
+  const user = await requireGamePlayer();
   const code = normalizeMafiaCode(rawCode);
   if (!code) return { ok: false, error: "That isn't a table code." };
   try {
@@ -98,14 +98,16 @@ export async function mafiaSend(code: string, channel: MafiaChannel, text: strin
 // ---------- The call ----------
 
 // What a browser needs before it joins the table's call.
-export async function mafiaCallConfig(): Promise<Awaited<ReturnType<typeof mafiaIceServers>>> {
-  await requireUser();
+export async function mafiaCallConfig(rawCode: string): Promise<Awaited<ReturnType<typeof mafiaIceServers>>> {
+  const player = await requireGamePlayer();
+  const code = normalizeMafiaCode(rawCode);
+  if (!code || !(await getMafiaView(code, player.id))?.joined) throw new Error("Join the table to start a call.");
   return mafiaIceServers();
 }
 
 // Passes a call setup message to other players at the same table.
 export async function mafiaSignal(rawCode: string, toIds: string[], rawSignal: unknown): Promise<{ ok: boolean }> {
-  const user = await requireUser();
+  const user = await requireGamePlayer();
   const code = normalizeMafiaCode(rawCode);
   const signal = parseMafiaSignal(rawSignal);
   if (!code || !signal || !Array.isArray(toIds) || toIds.length > 32 || toIds.some((id) => typeof id !== "string")) return { ok: false };

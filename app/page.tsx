@@ -82,6 +82,9 @@ export default async function RootPage({
             <Button variant="outline" nativeButton={false} render={<Link href="/newsletters" />}>
               Newsletters
             </Button>
+            <Button variant="outline" nativeButton={false} render={<Link href="/game" />}>
+              Play games
+            </Button>
             <Button nativeButton={false} render={<Link href="/login" />}>Sign in</Button>
           </div>
         </header>

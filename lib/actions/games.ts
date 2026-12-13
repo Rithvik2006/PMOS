@@ -1,15 +1,30 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createGuestSession, getGamePlayer, MAX_GAME_NAME_LENGTH, requireGamePlayer } from "@/lib/games/session";
 import { istToday } from "@/lib/games/ist";
 import { AIESECDLE_MAX_GUESSES } from "@/lib/games/aiesecdle";
 import { todaysWord, toState, type AiesecdleState } from "@/lib/games/aiesecdle-server";
 import type { DeepCutsState } from "@/lib/games/deep-cuts";
 import { evaluate, hasOption, parseRounds, todaysPrompts, toState as toDeepCutsState, type DeepCutsRound } from "@/lib/games/deep-cuts-server";
 import type { DeepCutsPrompt } from "@/lib/games/deep-cuts-prompts";
+
+export async function startGuestSession(_previous: string | null, form: FormData): Promise<string | null> {
+  const rawName = form.get("name");
+  const name = typeof rawName === "string" ? rawName.trim().replace(/\s+/gu, " ") : "";
+  if (!name || name.length > MAX_GAME_NAME_LENGTH || /\p{Cc}/u.test(name)) {
+    return `Enter a name between 1 and ${MAX_GAME_NAME_LENGTH} characters.`;
+  }
+  if (await getGamePlayer()) return null;
+  try {
+    await createGuestSession(name);
+  } catch {
+    return "Couldn't start your guest session. Try again.";
+  }
+  return null;
+}
 
 // ---------- AIESEC Runner ----------
 
@@ -21,7 +36,7 @@ const RUNNER_GRACE_POINTS = 25;
 
 // Called when a run starts; the returned id is needed to submit its score.
 export async function startRunnerRun(): Promise<string> {
-  const user = await requireUser();
+  const user = await requireGamePlayer();
   const admin = createAdminClient();
   // Abandoned runs (tab closed mid-game) never get a score; tidy them up.
   await admin
@@ -36,7 +51,7 @@ export async function startRunnerRun(): Promise<string> {
 }
 
 export async function finishRunnerRun(runId: string, score: number): Promise<{ accepted: boolean }> {
-  const user = await requireUser();
+  const user = await requireGamePlayer();
   if (!Number.isInteger(score) || score < 0) throw new Error("Invalid score");
   const admin = createAdminClient();
   const { data: run } = await admin.from("runner_runs").select("*").eq("id", runId).maybeSingle();
@@ -65,7 +80,7 @@ export async function finishRunnerRun(runId: string, score: number): Promise<{ a
 // ---------- AIESECdle ----------
 
 export async function submitAiesecdleGuess(puzzleDate: string, rawGuess: string): Promise<AiesecdleState> {
-  const user = await requireUser();
+  const user = await requireGamePlayer();
   const today = istToday();
   if (puzzleDate !== today) throw new Error("A new AIESECdle has started — refresh to play today's.");
   const guess = rawGuess.trim().toUpperCase();
@@ -120,7 +135,7 @@ async function playDeepCuts(
   promptIndex: number,
   move: (round: DeepCutsRound, prompt: DeepCutsPrompt) => DeepCutsRound,
 ): Promise<DeepCutsState> {
-  const user = await requireUser();
+  const user = await requireGamePlayer();
   const today = istToday();
   if (puzzleDate !== today) throw new Error("A new Deep Cuts has started — refresh to play today's.");
   const prompts = await todaysPrompts(today);
@@ -181,8 +196,8 @@ export async function bankDeepCuts(puzzleDate: string, promptIndex: number): Pro
 // ---------- Settings ----------
 
 export async function setHideFromLeaderboards(hidden: boolean) {
-  const user = await requireUser();
-  const supabase = await createClient();
+  const user = await requireGamePlayer();
+  const supabase = user.guest ? createAdminClient() : await createClient();
   const { error } = await supabase
     .from("game_settings")
     .upsert({ user_id: user.id, hide_from_leaderboards: hidden, updated_at: new Date().toISOString() });

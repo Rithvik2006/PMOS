@@ -67,6 +67,7 @@ export async function updateSession(request: NextRequest) {
   cookiesSoFar.forEach((cookie) => supabaseResponse.cookies.set(cookie));
 
   const pathname = request.nextUrl.pathname;
+  const isGamePath = pathname === "/game" || pathname.startsWith("/game/");
   const isPublicPath =
     pathname === "/" ||
     pathname === "/final-track" ||
@@ -87,7 +88,7 @@ export async function updateSession(request: NextRequest) {
     return response;
   }
 
-  if (!user && !isPublicPath) {
+  if (!user && !isPublicPath && !isGamePath) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirectTo", pathname);
@@ -107,9 +108,9 @@ export async function updateSession(request: NextRequest) {
   // aren't re-run on client-side navigation. The archived list is cached for a
   // few seconds, and org-manager status is only looked up when a request
   // actually hits an archived path.
-  if (user && !isPublicPath) {
+  if ((user || isGamePath) && !isPublicPath) {
     const archived = await getArchivedHrefs();
-    if (isArchivedPath(pathname, archived) && !(await isOrgManagerUserId(user.id))) {
+    if (isArchivedPath(pathname, archived) && !(user && await isOrgManagerUserId(user.id))) {
       const url = request.nextUrl.clone();
       url.pathname = "/page-not-found";
       url.search = "";

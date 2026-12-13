@@ -117,7 +117,7 @@ export type Database = {
             foreignKeyName: "deep_cuts_plays_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "users"
+            referencedRelation: "game_players"
             referencedColumns: ["id"]
           },
         ]
@@ -167,7 +167,7 @@ export type Database = {
             foreignKeyName: "aiesecdle_plays_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "users"
+            referencedRelation: "game_players"
             referencedColumns: ["id"]
           },
         ]
@@ -1867,6 +1867,38 @@ export type Database = {
           },
         ]
       }
+      game_players: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          id: string
+          member_id: string | null
+          session_hash: string | null
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          member_id?: string | null
+          session_hash?: string | null
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          member_id?: string | null
+          session_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_players_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game_settings: {
         Row: {
           hide_from_leaderboards: boolean
@@ -1888,7 +1920,7 @@ export type Database = {
             foreignKeyName: "game_settings_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
-            referencedRelation: "users"
+            referencedRelation: "game_players"
             referencedColumns: ["id"]
           },
         ]
@@ -2687,7 +2719,7 @@ export type Database = {
             foreignKeyName: "mafia_games_host_id_fkey"
             columns: ["host_id"]
             isOneToOne: false
-            referencedRelation: "users"
+            referencedRelation: "game_players"
             referencedColumns: ["id"]
           },
         ]
@@ -2717,7 +2749,29 @@ export type Database = {
           payload?: Json
           to_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "mafia_signals_code_fkey"
+            columns: ["code"]
+            isOneToOne: false
+            referencedRelation: "mafia_games"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "mafia_signals_from_id_fkey"
+            columns: ["from_id"]
+            isOneToOne: false
+            referencedRelation: "game_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mafia_signals_to_id_fkey"
+            columns: ["to_id"]
+            isOneToOne: false
+            referencedRelation: "game_players"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       term_reset_events: {
         Row: {
@@ -4457,7 +4511,7 @@ export type Database = {
             foreignKeyName: "runner_runs_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "users"
+            referencedRelation: "game_players"
             referencedColumns: ["id"]
           },
         ]
@@ -5912,7 +5966,7 @@ export type Database = {
         }[]
       }
       runner_bests: {
-        Args: { p_since: string | null }
+        Args: { p_guest?: boolean; p_since: string | null }
         Returns: { achieved_at: string; best: number; user_id: string }[]
       }
       tea_export_tables: { Args: never; Returns: { table_name: string; row_count: number }[] }

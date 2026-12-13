@@ -251,7 +251,7 @@ class MafiaCall {
     }
     if (!stream) return null;
     try {
-      const config = await mafiaCallConfig();
+      const config = await mafiaCallConfig(this.code);
       this.ice = config.iceServers;
       this.relay = config.relay;
     } catch {

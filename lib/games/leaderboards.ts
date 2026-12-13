@@ -4,6 +4,7 @@ import { istToday, istWeekStart } from "@/lib/games/ist";
 import { addDays, aiesecdlePoints, streaks } from "@/lib/games/aiesecdle";
 import { deepCutsLegacyScore } from "@/lib/games/deep-cuts";
 import { loadPlayers, loadTeams, viewerTeamId, type Player } from "@/lib/games/players";
+import type { GamePlayer } from "@/lib/games/session";
 
 // Leaderboards for the games page. Built on the server from every player's
 // rows (service role), then trimmed to names/teams. Players who opted out
@@ -79,17 +80,17 @@ export type RunnerBoards = {
   teams: TeamBattle[];
 };
 
-export async function runnerBoards(viewer: { id: string; team_member_id: string | null }): Promise<RunnerBoards> {
+export async function runnerBoards(viewer: GamePlayer): Promise<RunnerBoards> {
   const admin = createAdminClient();
   const week = istWeekStart();
   const [{ data: weekly }, { data: allTime }, myTeamId] = await Promise.all([
-    admin.rpc("runner_bests", { p_since: week.iso }),
-    admin.rpc("runner_bests", { p_since: null }),
-    viewerTeamId(viewer),
+    admin.rpc("runner_bests", { p_since: week.iso, p_guest: viewer.guest }),
+    admin.rpc("runner_bests", { p_since: null, p_guest: viewer.guest }),
+    viewer.guest ? null : viewerTeamId(viewer),
   ]);
   const weekBest = new Map((weekly ?? []).map((r) => [r.user_id, r.best]));
   const allBest = new Map((allTime ?? []).map((r) => [r.user_id, r.best]));
-  const { players, teams } = await loadPlayers([...allBest.keys(), viewer.id]);
+  const { players, teams } = await loadPlayers([...allBest.keys(), viewer.id], viewer.guest);
 
   const board = (bests: Map<string, number>) =>
     topWithYou(
@@ -162,7 +163,7 @@ export type AiesecdleBoards = {
 
 type PlayRow = { user_id: string; puzzle_date: string; guesses: string[]; solved: boolean; finished_at: string | null };
 
-export async function aiesecdleBoards(viewerId: string): Promise<AiesecdleBoards> {
+export async function aiesecdleBoards({ id: viewerId, guest }: GamePlayer): Promise<AiesecdleBoards> {
   const admin = createAdminClient();
   const today = istToday();
   const weekStart = istWeekStart().date;
@@ -172,7 +173,8 @@ export async function aiesecdleBoards(viewerId: string): Promise<AiesecdleBoards
   for (let from = 0; ; from += 1000) {
     const { data } = await admin
       .from("aiesecdle_plays")
-      .select("user_id, puzzle_date, guesses, solved, finished_at")
+      .select("user_id, puzzle_date, guesses, solved, finished_at, game_players!inner()")
+      .filter("game_players.member_id", guest ? "is" : "not.is", null)
       .gte("puzzle_date", since)
       .not("finished_at", "is", null)
       .order("puzzle_date")
@@ -181,7 +183,7 @@ export async function aiesecdleBoards(viewerId: string): Promise<AiesecdleBoards
     plays.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
-  const { players } = await loadPlayers([...plays.map((p) => p.user_id), viewerId]);
+  const { players } = await loadPlayers([...plays.map((p) => p.user_id), viewerId], guest);
 
   // Today: solvers by fewest guesses, then who finished first.
   const todays = plays.filter((p) => p.puzzle_date === today);
@@ -242,7 +244,7 @@ export type DeepCutsBoards = {
 
 type DeepCutsPlayRow = { user_id: string; puzzle_date: string; score: number; finished_at: string | null };
 
-export async function deepCutsBoards(viewerId: string): Promise<DeepCutsBoards> {
+export async function deepCutsBoards({ id: viewerId, guest }: GamePlayer): Promise<DeepCutsBoards> {
   const admin = createAdminClient();
   const today = istToday();
   const weekStart = istWeekStart().date;
@@ -252,7 +254,8 @@ export async function deepCutsBoards(viewerId: string): Promise<DeepCutsBoards> 
   for (let from = 0; ; from += 1000) {
     const { data } = await admin
       .from("deep_cuts_plays")
-      .select("user_id, puzzle_date, score, rev, finished_at")
+      .select("user_id, puzzle_date, score, rev, finished_at, game_players!inner()")
+      .filter("game_players.member_id", guest ? "is" : "not.is", null)
       .gte("puzzle_date", since)
       .not("finished_at", "is", null)
       .order("puzzle_date")
@@ -262,7 +265,7 @@ export async function deepCutsBoards(viewerId: string): Promise<DeepCutsBoards> 
     plays.push(...(data ?? []).map((p) => (p.rev === 0 ? { ...p, score: deepCutsLegacyScore(p.score) } : p)));
     if (!data || data.length < 1000) break;
   }
-  const { players } = await loadPlayers([...plays.map((p) => p.user_id), viewerId]);
+  const { players } = await loadPlayers([...plays.map((p) => p.user_id), viewerId], guest);
 
   // Today: highest score, then who finished first.
   const todays = plays.filter((p) => p.puzzle_date === today);

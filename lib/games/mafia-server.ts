@@ -65,13 +65,14 @@ export async function createMafiaTable(host: { id: string; name: string }): Prom
   throw new Error("Couldn't open a table — try again.");
 }
 
-export async function listOpenMafiaRooms() {
+export async function listOpenMafiaRooms(guest: boolean) {
   const admin = createAdminClient();
   const freshSince = new Date(Date.now() - STALE_MS).toISOString();
   const rooms: { code: string; playerCount: number; full: boolean }[] = [];
   const pageSize = 100;
   for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await admin.from("mafia_games").select("code, state")
+    const { data, error } = await admin.from("mafia_games").select("code, state, game_players!inner()")
+      .filter("game_players.member_id", guest ? "is" : "not.is", null)
       .eq("status", "lobby").gte("updated_at", freshSince).order("updated_at", { ascending: false })
       .order("code").range(offset, offset + pageSize - 1);
     if (error) return null;

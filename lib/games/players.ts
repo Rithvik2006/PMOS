@@ -22,29 +22,53 @@ export type TeamInfo = { id: string; label: string; leaderId: string; leaderName
 const chunk = <T,>(items: T[], size = 150) =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
 
-export async function loadPlayers(userIds: string[]): Promise<{ players: Map<string, Player>; teams: Map<string, TeamInfo> }> {
+export async function loadPlayers(userIds: string[], guest: boolean): Promise<{ players: Map<string, Player>; teams: Map<string, TeamInfo> }> {
   const admin = createAdminClient();
   const ids = [...new Set(userIds)];
+  const settingsQuery = Promise.all(
+    chunk(ids).map((c) => admin.from("game_settings").select("user_id, hide_from_leaderboards").in("user_id", c)),
+  ).then((rs) => new Set(rs.flatMap((r) => (r.data ?? []).filter((s) => s.hide_from_leaderboards).map((s) => s.user_id))));
+
+  if (guest) {
+    const [rows, hidden] = await Promise.all([
+      Promise.all(chunk(ids).map((c) => admin.from("game_players").select("id, display_name").is("member_id", null).in("id", c))),
+      settingsQuery,
+    ]);
+    const players = new Map<string, Player>();
+    for (const { data } of rows) {
+      for (const row of data ?? []) {
+        if (!row.display_name) continue;
+        players.set(row.id, {
+          id: row.id,
+          name: row.display_name,
+          role: "guest",
+          teamId: null,
+          teamLabel: null,
+          isTeamLeader: false,
+          hidden: hidden.has(row.id),
+        });
+      }
+    }
+    return { players, teams: new Map() };
+  }
+
   const users = (
     await Promise.all(
       chunk(ids).map((c) => admin.from("users").select("id, full_name, role, team_member_id, is_active").in("id", c)),
     )
   ).flatMap((r) => r.data ?? []);
   const memberIds = users.map((u) => u.team_member_id).filter((id): id is string => !!id);
-  const [members, ledTeams, settings] = await Promise.all([
+  const [members, ledTeams, hidden] = await Promise.all([
     Promise.all(chunk(memberIds).map((c) => admin.from("team_members").select("id, team_id").in("id", c))).then((rs) =>
       rs.flatMap((r) => r.data ?? []),
     ),
     Promise.all(chunk(ids).map((c) => admin.from("teams").select("id, team_leader_id").in("team_leader_id", c).eq("is_active", true))).then(
       (rs) => rs.flatMap((r) => r.data ?? []),
     ),
-    Promise.all(
-      chunk(ids).map((c) => admin.from("game_settings").select("user_id, hide_from_leaderboards").in("user_id", c)),
-    ).then((rs) => rs.flatMap((r) => r.data ?? [])),
+    settingsQuery,
   ]);
   const teamOfMember = new Map(members.map((m) => [m.id, m.team_id]));
   const teamLedBy = new Map(ledTeams.map((t) => [t.team_leader_id, t.id]));
-  const hidden = new Set(settings.filter((s) => s.hide_from_leaderboards).map((s) => s.user_id));
 
   const teamIds = [
     ...new Set([...users.map((u) => (u.team_member_id ? teamOfMember.get(u.team_member_id) : teamLedBy.get(u.id)))].filter(

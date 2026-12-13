@@ -12,7 +12,7 @@ import { BoardTabs, HideFromLeaderboardsSwitch, RankedList } from "./leaderboard
 
 type Tab = "week" | "all" | "team" | "teams";
 
-export function RunnerArena({ boards, hidden }: { boards: RunnerBoards; hidden: boolean }) {
+export function RunnerArena({ boards, hidden, guest }: { boards: RunnerBoards; hidden: boolean; guest: boolean }) {
   const router = useRouter();
   const runRef = useRef<Promise<string | null> | null>(null);
   const [tab, setTab] = useState<Tab>("week");
@@ -51,7 +51,7 @@ export function RunnerArena({ boards, hidden }: { boards: RunnerBoards; hidden: 
     { value: "week", label: "This week" },
     { value: "all", label: "All time" },
     ...(boards.myTeam ? [{ value: "team" as const, label: "My team" }] : []),
-    { value: "teams", label: "Teams" },
+    ...(!guest ? [{ value: "teams" as const, label: "Teams" }] : []),
   ];
 
   return (

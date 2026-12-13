@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getGamePlayer } from "@/lib/games/session";
 import { normalizeMafiaCode } from "@/lib/games/mafia";
 import { getMafiaView } from "@/lib/games/mafia-server";
 import { Button } from "@/components/ui/button";
@@ -10,8 +9,8 @@ import { MafiaTable } from "./mafia-table";
 // One Mafia table. The page only ever receives the signed-in player's own
 // view of the game; everyone else's cards stay on the server.
 export default async function MafiaTablePage({ params }: { params: Promise<{ code: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const user = await getGamePlayer();
+  if (!user) return null;
 
   const code = normalizeMafiaCode((await params).code);
   const view = code ? await getMafiaView(code, user.id) : null;

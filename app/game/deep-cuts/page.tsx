@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth/session";
-import { createClient } from "@/lib/supabase/server";
+import { getGamePlayer, getGameSettings } from "@/lib/games/session";
 import { getDeepCutsState } from "@/lib/games/deep-cuts-server";
 import { deepCutsBoards } from "@/lib/games/leaderboards";
 import { deepCutsNumber } from "@/lib/games/deep-cuts";
@@ -14,14 +12,13 @@ import { DeepCutsBoardsCard, DeepCutsStats } from "./deep-cuts-boards";
 // a wrong tap can wipe the prompt. Which options are right stays on the
 // server until you tap them.
 export default async function DeepCutsPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const user = await getGamePlayer();
+  if (!user) return null;
 
-  const supabase = await createClient();
-  const [state, boards, { data: settings }] = await Promise.all([
+  const [state, boards, settings] = await Promise.all([
     getDeepCutsState(user.id),
-    deepCutsBoards(user.id),
-    supabase.from("game_settings").select("hide_from_leaderboards").eq("user_id", user.id).maybeSingle(),
+    deepCutsBoards(user),
+    getGameSettings(user),
   ]);
 
   return (
