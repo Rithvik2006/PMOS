@@ -128,7 +128,7 @@ export type MafiaView = {
 // Setup messages two players' browsers pass (through the server) to start
 // or end the voice and video link between them.
 export type MafiaSignal =
-  | { type: "hello" | "ready" | "bye" }
+  | { type: "hello" | "ready" | "bye"; session?: string }
   // `attempt` ties an answer to the offer it replies to.
   | { type: "offer" | "answer"; attempt: string; sdp: string; cam: boolean; mic: boolean }
   | { type: "ice"; attempt: string; candidates: RTCIceCandidateInit[] }
@@ -139,7 +139,12 @@ export type MafiaIncomingSignal = { from: string; signal: MafiaSignal };
 export function parseMafiaSignal(raw: unknown): MafiaSignal | null {
   if (!raw || typeof raw !== "object") return null;
   const s = raw as Record<string, unknown>;
-  if (s.type === "hello" || s.type === "ready" || s.type === "bye") return { type: s.type };
+  if (s.type === "hello" || s.type === "ready" || s.type === "bye") {
+    if (s.session === undefined) return { type: s.type };
+    return typeof s.session === "string" && s.session.length > 0 && s.session.length <= 64
+      ? { type: s.type, session: s.session }
+      : null;
+  }
   if (s.type === "ice") {
     if (typeof s.attempt !== "string" || !s.attempt || s.attempt.length > 64 ||
         !Array.isArray(s.candidates) || s.candidates.length === 0 || s.candidates.length > 32) return null;

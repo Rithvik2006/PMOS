@@ -17,6 +17,7 @@ const MAX_VIDEO_BITRATE = 150_000;
 // Retry links whose offer or answer never arrived.
 const LINK_TIMEOUT_MS = 18_000;
 const RETRIES = 2;
+const HELLO_RETRY_MS = [2_000, 6_000, 12_000];
 
 class MafiaCall {
   active = false;
@@ -29,6 +30,9 @@ class MafiaCall {
   private retries = new Map<string, number>();
   // For each link this player offered: which attempt is current, and when it began.
   private attempts = new Map<string, { id: string; at: number }>();
+  private remoteSessions = new Map<string, string>();
+  private helloTimers: ReturnType<typeof setTimeout>[] = [];
+  private session = "";
   private callUrl: string;
   private startedAt = 0;
   private flags = { cam: true, mic: true };
@@ -196,13 +200,25 @@ class MafiaCall {
     }
   }
 
+  private announce() {
+    return this.send(this.players.filter((id) => id !== this.me && !this.pcs.has(id)), { type: "hello", session: this.session });
+  }
+
   // Signals collected from the server for this player.
   handle(signals: MafiaIncomingSignal[]) {
     if (!this.active) return;
     for (const { from, signal } of signals) {
       if (from === this.me || !this.players.includes(from)) continue;
+      if ((signal.type === "hello" || signal.type === "ready") && signal.session) {
+        const previous = this.remoteSessions.get(from);
+        if (previous && signal.session !== previous) {
+          this.drop(from);
+          this.retries.delete(from);
+        }
+        this.remoteSessions.set(from, signal.session);
+      }
       if (signal.type === "hello") {
-        if (!this.offers(from)) this.send([from], { type: "ready" });
+        if (!this.offers(from)) this.send([from], { type: "ready", session: this.session });
         else if (!this.offering(from)) void this.offer(from);
       } else if (signal.type === "ready") {
         if (this.offers(from) && !this.offering(from)) void this.offer(from);
@@ -229,7 +245,8 @@ class MafiaCall {
       } else if (signal.type === "state") {
         if (this.pcs.has(from)) this.patch(from, { cam: signal.cam, mic: signal.mic });
       } else if (signal.type === "bye") {
-        this.drop(from);
+        const current = this.remoteSessions.get(from);
+        if (!current || current === signal.session) this.drop(from);
       }
     }
   }
@@ -268,9 +285,6 @@ class MafiaCall {
       const config = (await response.json()) as { iceServers: RTCIceServer[]; relay: boolean };
       this.ice = config.iceServers;
       this.relay = config.relay;
-      if (this.generation === generation && !await this.send(this.players.filter((id) => id !== this.me), { type: "hello" })) {
-        throw new Error("Couldn't connect to the call. Try again.");
-      }
     } catch (error) {
       stream.getTracks().forEach((t) => t.stop());
       throw error;
@@ -283,8 +297,12 @@ class MafiaCall {
     stream.getAudioTracks().forEach((track) => { track.enabled = heard; });
     this.flags = { cam: stream.getVideoTracks().length > 0, mic: stream.getAudioTracks().length > 0 };
     for (const track of stream.getVideoTracks()) track.addEventListener("ended", () => this.local === stream && this.onCameraLost());
+    this.session = crypto.randomUUID();
     this.active = true;
     this.startedAt = Date.now();
+    void this.announce();
+    // A lost hello or ready leaves no peer connection for the link timer to retry.
+    this.helloTimers = HELLO_RETRY_MS.map((ms) => setTimeout(() => { void this.announce(); }, ms));
     return { camera: stream.getVideoTracks().length > 0, microphone: stream.getAudioTracks().length > 0 };
   }
 
@@ -292,11 +310,14 @@ class MafiaCall {
     this.generation++;
     if (!this.active) return;
     this.active = false;
-    this.send([...this.pcs.keys()], { type: "bye" });
+    for (const timer of this.helloTimers) clearTimeout(timer);
+    this.helloTimers = [];
+    this.send([...this.pcs.keys()], { type: "bye", session: this.session });
     for (const pc of this.pcs.values()) pc.close();
     this.pcs.clear();
     this.retries.clear();
     this.attempts.clear();
+    this.remoteSessions.clear();
     this.queuedIce.clear();
     this.local?.getTracks().forEach((t) => t.stop());
     this.local = null;
@@ -307,6 +328,7 @@ class MafiaCall {
   setPlayers(ids: string[]) {
     this.players = ids;
     for (const id of [...this.pcs.keys()]) if (!ids.includes(id)) this.drop(id);
+    for (const id of this.remoteSessions.keys()) if (!ids.includes(id)) this.remoteSessions.delete(id);
   }
 
   // Turns this player's own microphone and camera on or off. `heard` is
