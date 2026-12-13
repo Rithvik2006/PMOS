@@ -4,7 +4,7 @@
 import {
   MAFIA_CHAT_MAX,
   MAFIA_DAY_MS,
-  MAFIA_MAX_PLAYERS,
+  MAFIA_DEFAULT_CAPACITY,
   MAFIA_MIN_PLAYERS,
   MAFIA_NIGHT_MIN_MS,
   MAFIA_NIGHT_MS,
@@ -12,6 +12,7 @@ import {
   MAFIA_SKIP,
   MAFIA_VOTE_MS,
   mafiaRoleCounts,
+  type MafiaCapacity,
   type MafiaChannel,
   type MafiaChatMessage,
   type MafiaEvent,
@@ -25,6 +26,8 @@ import {
 export type MafiaPlayer = { id: string; name: string; role: MafiaRole | null; alive: boolean };
 
 export type MafiaState = {
+  // Tables saved before room sizes were introduced have no capacity field.
+  capacity?: MafiaCapacity;
   players: MafiaPlayer[];
   phase: MafiaPhase;
   round: number;
@@ -54,8 +57,9 @@ export type Rng = (n: number) => number;
 
 const CHAT_KEEP = 200;
 
-export function newMafiaState(host: { id: string; name: string }, now: number): MafiaState {
+export function newMafiaState(host: { id: string; name: string }, now: number, capacity: MafiaCapacity = MAFIA_DEFAULT_CAPACITY): MafiaState {
   return {
+    capacity,
     players: [{ id: host.id, name: host.name, role: null, alive: true }],
     phase: "lobby",
     round: 0,
@@ -96,7 +100,8 @@ function mustBePlaying(state: MafiaState, userId: string, phase: MafiaPhase): Ma
 export function joinMafia(state: MafiaState, user: { id: string; name: string }) {
   if (find(state, user.id)) return;
   if (state.phase !== "lobby") throw new MafiaError("This game has already started. Ask the host for the next one.");
-  if (state.players.length >= MAFIA_MAX_PLAYERS) throw new MafiaError(`This table is full (${MAFIA_MAX_PLAYERS} players).`);
+  const capacity = state.capacity ?? MAFIA_DEFAULT_CAPACITY;
+  if (state.players.length >= capacity) throw new MafiaError(`This table is full (${capacity} players).`);
   state.players.push({ id: user.id, name: user.name, role: null, alive: true });
 }
 
@@ -402,6 +407,7 @@ export function mafiaView(
 
   return {
     code: table.code,
+    capacity: state.capacity ?? MAFIA_DEFAULT_CAPACITY,
     rev: table.rev,
     phase: state.phase,
     round: state.round,

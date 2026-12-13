@@ -1,12 +1,15 @@
 import "server-only";
 import { randomInt } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/types/database.types";
 import {
   MAFIA_CODE_ALPHABET,
   MAFIA_CODE_LENGTH,
+  MAFIA_DEFAULT_CAPACITY,
   MAFIA_MAX_PLAYERS,
   parseMafiaSignal,
+  type MafiaCapacity,
   type MafiaIncomingSignal,
   type MafiaSignal,
   type MafiaView,
@@ -48,14 +51,17 @@ async function save(table: Table): Promise<boolean> {
   return !!data?.length;
 }
 
-export async function createMafiaTable(host: { id: string; name: string }): Promise<string> {
+export async function createMafiaTable(host: { id: string; name: string }, capacity: MafiaCapacity): Promise<string> {
   const admin = createAdminClient();
   await admin.from("mafia_games").delete().lt("updated_at", new Date(Date.now() - STALE_MS).toISOString());
-  // Someone who already has a table waiting in the lobby gets that one back.
-  const { data: open } = await admin.from("mafia_games").select("code").eq("host_id", host.id).eq("status", "lobby").limit(1);
-  if (open?.[0]) return open[0].code;
+  // Reuse a waiting table of the selected size, including older 16-seat tables.
+  const { data: open, error: lookupError } = await admin.from("mafia_games")
+    .select("code, state").eq("host_id", host.id).eq("status", "lobby");
+  if (lookupError) throw new Error(lookupError.message);
+  const matching = open.find((row) => ((row.state as unknown as MafiaState).capacity ?? MAFIA_DEFAULT_CAPACITY) === capacity);
+  if (matching) return matching.code;
 
-  const state = newMafiaState(host, Date.now());
+  const state = newMafiaState(host, Date.now(), capacity);
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = Array.from({ length: MAFIA_CODE_LENGTH }, () => MAFIA_CODE_ALPHABET[randomInt(MAFIA_CODE_ALPHABET.length)]).join("");
     const { error } = await admin.from("mafia_games").insert({ code, host_id: host.id, state: state as unknown as Json });
@@ -68,7 +74,7 @@ export async function createMafiaTable(host: { id: string; name: string }): Prom
 export async function listOpenMafiaRooms(guest: boolean) {
   const admin = createAdminClient();
   const freshSince = new Date(Date.now() - STALE_MS).toISOString();
-  const rooms: { code: string; playerCount: number; full: boolean }[] = [];
+  const rooms: { code: string; playerCount: number; capacity: MafiaCapacity }[] = [];
   const pageSize = 100;
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await admin.from("mafia_games").select("code, state, game_players!inner()")
@@ -79,7 +85,7 @@ export async function listOpenMafiaRooms(guest: boolean) {
     for (const row of data) {
       const state = row.state as unknown as MafiaState;
       if (state.phase !== "lobby") continue;
-      rooms.push({ code: row.code, playerCount: state.players.length, full: state.players.length >= MAFIA_MAX_PLAYERS });
+      rooms.push({ code: row.code, playerCount: state.players.length, capacity: state.capacity ?? MAFIA_DEFAULT_CAPACITY });
     }
     if (data.length < pageSize) return rooms;
   }
@@ -107,14 +113,19 @@ export async function changeMafiaTable(
   userId: string,
   move: (state: MafiaState, table: { hostId: string }, now: number, rng: Rng) => void,
 ): Promise<MafiaView | null> {
-  for (let attempt = 0; attempt < 6; attempt++) {
+  let maxAttempts = 6;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const table = await load(code);
     if (!table) return null;
+    const largeTable = table.state.capacity === MAFIA_MAX_PLAYERS;
+    maxAttempts = largeTable ? 12 : 6;
     const now = Date.now();
     advanceMafia(table.state, now, rng);
     move(table.state, table, now, rng);
     advanceMafia(table.state, now, rng);
     if (await save(table)) return mafiaView(table.state, { ...table, rev: table.rev + 1 }, userId, now);
+    // Give simultaneous joins and votes at larger tables time to spread out.
+    if (largeTable && attempt + 1 < maxAttempts) await delay(randomInt(25, 50 * (attempt + 1)));
   }
   throw new Error("The table is busy — try again.");
 }

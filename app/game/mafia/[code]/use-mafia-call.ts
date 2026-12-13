@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { mafiaCallConfig, mafiaSignal } from "@/lib/actions/mafia";
-import type { MafiaIncomingSignal, MafiaSignal } from "@/lib/games/mafia";
+import { mafiaTablePath, type MafiaIncomingSignal, type MafiaSignal } from "@/lib/games/mafia";
 
 // The table's voice and video call. Every player on the call links straight
 // to every other player's browser; the server only carries the few setup
@@ -12,7 +11,7 @@ import type { MafiaIncomingSignal, MafiaSignal } from "@/lib/games/mafia";
 export type MafiaCallPeer = { stream: MediaStream | null; connected: boolean; cam: boolean; mic: boolean; failed?: boolean };
 type Peers = Record<string, MafiaCallPeer>;
 
-// Small, light video: up to 15 other players are sending theirs too.
+// Keep each video stream small because it is sent to each peer.
 const VIDEO: MediaTrackConstraints = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } };
 const MAX_VIDEO_BITRATE = 150_000;
 // Retry links whose offer or answer never arrived.
@@ -30,22 +29,31 @@ class MafiaCall {
   private retries = new Map<string, number>();
   // For each link this player offered: which attempt is current, and when it began.
   private attempts = new Map<string, { id: string; at: number }>();
-  private players: string[] = [];
+  private callUrl: string;
   private startedAt = 0;
   private flags = { cam: true, mic: true };
 
   constructor(
-    private code: string,
+    code: string,
     private me: string,
+    private players: string[],
     private onPeers: (update: (peers: Peers) => Peers) => void,
     // Called if the camera stops on its own (unplugged, or taken by another app).
     private onCameraLost: () => void,
-  ) {}
+  ) {
+    this.callUrl = `${mafiaTablePath(code)}/call`;
+  }
 
   private send(to: string[], signal: MafiaSignal) {
-    if (to.length === 0) return;
-    mafiaSignal(this.code, to, signal).catch(() => {
+    if (to.length === 0) return Promise.resolve(true);
+    return fetch(this.callUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ toIds: to, signal }),
+      keepalive: signal.type === "bye",
+    }).then((response) => response.ok).catch(() => {
       // A lost setup message only delays that one link; the retry covers it.
+      return false;
     });
   }
 
@@ -238,7 +246,9 @@ class MafiaCall {
   // table. Returns what was granted, or null if neither was.
   async start(heard: boolean): Promise<{ camera: boolean; microphone: boolean } | null> {
     if (this.active) return null;
-    if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") return null;
+    if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
+      throw new Error("Open Mafia in a browser that supports calls over HTTPS.");
+    }
     const generation = this.generation;
     let stream: MediaStream | null = null;
     for (const wanted of [{ audio: true, video: VIDEO }, { audio: true }, { video: VIDEO }] as MediaStreamConstraints[]) {
@@ -251,12 +261,19 @@ class MafiaCall {
     }
     if (!stream) return null;
     try {
-      const config = await mafiaCallConfig(this.code);
+      const response = await fetch(this.callUrl, { cache: "no-store" });
+      if (response.status === 401) throw new Error("Your game session expired. Refresh the page to rejoin.");
+      if (response.status === 403) throw new Error("Take a seat at the table to join the call.");
+      if (!response.ok) throw new Error("Couldn't connect to the call. Try again.");
+      const config = (await response.json()) as { iceServers: RTCIceServer[]; relay: boolean };
       this.ice = config.iceServers;
       this.relay = config.relay;
-    } catch {
+      if (this.generation === generation && !await this.send(this.players.filter((id) => id !== this.me), { type: "hello" })) {
+        throw new Error("Couldn't connect to the call. Try again.");
+      }
+    } catch (error) {
       stream.getTracks().forEach((t) => t.stop());
-      return null;
+      throw error;
     }
     if (this.generation !== generation) {
       stream.getTracks().forEach((track) => track.stop());
@@ -268,10 +285,6 @@ class MafiaCall {
     for (const track of stream.getVideoTracks()) track.addEventListener("ended", () => this.local === stream && this.onCameraLost());
     this.active = true;
     this.startedAt = Date.now();
-    this.send(
-      this.players.filter((id) => id !== this.me),
-      { type: "hello" },
-    );
     return { camera: stream.getVideoTracks().length > 0, microphone: stream.getAudioTracks().length > 0 };
   }
 
@@ -313,7 +326,7 @@ export function useMafiaCall(code: string, youId: string, playerIds: string[], h
   const [camOn, setCamOn] = useState(true);
   const [call] = useState(
     () =>
-      new MafiaCall(code, youId, setPeers, () => {
+      new MafiaCall(code, youId, playerIds, setPeers, () => {
         setCameraLive(false);
         setCamOn(false);
         toast.message("Your camera stopped, so the others now see your character. Leave and rejoin the call to try it again.");
@@ -323,11 +336,6 @@ export function useMafiaCall(code: string, youId: string, playerIds: string[], h
   const [starting, setStarting] = useState(false);
   const [micOn, setMicOn] = useState(true);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-
-  const playerKey = playerIds.join(",");
-  useEffect(() => {
-    call.setPlayers(playerKey ? playerKey.split(",") : []);
-  }, [call, playerKey]);
 
   useEffect(() => {
     call.setTracks(micOn, camOn, heard);
@@ -352,6 +360,8 @@ export function useMafiaCall(code: string, youId: string, playerIds: string[], h
       setActive(true);
       if (!granted.camera) toast.message("No camera found, so you've joined with sound only.");
       else if (!granted.microphone) toast.message("No microphone found, so you've joined with video only.");
+    } catch (error) {
+      toast.error(error instanceof Error && !(error instanceof TypeError) ? error.message : "Couldn't connect to the call. Try again.");
     } finally {
       setStarting(false);
     }

@@ -3,7 +3,9 @@
 // mafia-server.ts; a MafiaView is one player's slice of it.
 
 export const MAFIA_MIN_PLAYERS = 5;
-export const MAFIA_MAX_PLAYERS = 16;
+export const MAFIA_DEFAULT_CAPACITY = 16;
+export const MAFIA_MAX_PLAYERS = 32;
+export type MafiaCapacity = typeof MAFIA_DEFAULT_CAPACITY | typeof MAFIA_MAX_PLAYERS;
 export const MAFIA_NIGHT_MS = 45_000;
 // A night never ends faster than this, so a quick night doesn't give away
 // that few people had something to do.
@@ -48,7 +50,7 @@ export const MAFIA_ROLES: Record<MafiaRole, { label: string; side: string; blurb
 
 // How many of each role a table of `players` is dealt.
 export function mafiaRoleCounts(players: number): Record<MafiaRole, number> {
-  const mafia = players >= 11 ? 3 : players >= 7 ? 2 : 1;
+  const mafia = players > MAFIA_DEFAULT_CAPACITY ? Math.floor(players / 4) : players >= 11 ? 3 : players >= 7 ? 2 : 1;
   const jester = players >= 8 ? 1 : 0;
   return { mafia, detective: 1, doctor: 1, jester, villager: Math.max(0, players - mafia - 2 - jester) };
 }
@@ -97,6 +99,7 @@ export type MafiaNightView = {
 
 export type MafiaView = {
   code: string;
+  capacity: MafiaCapacity;
   rev: number;
   phase: MafiaPhase;
   round: number;

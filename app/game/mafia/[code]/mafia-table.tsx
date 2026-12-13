@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Copy, Crosshair, Crown, Mic, MicOff, Moon, PhoneOff, Send, Sun, ThumbsUp, Users, Video, VideoOff, Vote } from "lucide-react";
@@ -18,7 +18,7 @@ import {
 } from "@/lib/actions/mafia";
 import {
   MAFIA_CHAT_MAX,
-  MAFIA_MAX_PLAYERS,
+  MAFIA_DEFAULT_CAPACITY,
   MAFIA_MIN_PLAYERS,
   MAFIA_ROLES,
   MAFIA_SKIP,
@@ -140,13 +140,14 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
   );
   const { call } = rtc;
 
-  function accept(next: MafiaView) {
+  const accept = useCallback((next: MafiaView) => {
     // Answers can arrive out of order; never step back to an older one.
     if (next.rev < revRef.current) return;
     revRef.current = next.rev;
     skewRef.current = next.now - Date.now();
+    call.setPlayers(next.players.map((p) => p.id));
     setView(next);
-  }
+  }, [call]);
 
   useEffect(() => {
     let stopped = false;
@@ -176,7 +177,7 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
       clearTimeout(next);
       clearInterval(ticking);
     };
-  }, [code, call]);
+  }, [accept, call, code]);
 
   const lastChatId = view.chat.at(-1)?.id;
   useEffect(() => {
@@ -285,8 +286,8 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
     headline = view.joined ? "Waiting for everyone to sit down." : "A table is waiting for you.";
     detail =
       players.length < MAFIA_MIN_PLAYERS
-        ? `${players.length} at the table. ${MAFIA_MIN_PLAYERS - players.length} more needed to start.`
-        : `${players.length} at the table: ${mafiaRoleSummary(players.length)}.`;
+        ? `${players.length} / ${view.capacity} seats filled. ${MAFIA_MIN_PLAYERS - players.length} more needed to start.`
+        : `${players.length} / ${view.capacity} seats filled. ${mafiaRoleSummary(players.length)}.`;
   } else if (phase === "night") {
     if (!you) headline = "Night. A game is under way.";
     else if (!you.alive) [headline, detail] = ["You're a ghost.", "Watch the night unfold. The living can't hear you."];
@@ -329,6 +330,7 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
   if (serverNow !== null) for (const m of view.chat) if (serverNow - m.at < BUBBLE_MS) bubbles.set(m.from, m);
 
   // Seats go round the table with you at the bottom.
+  const grid = view.capacity > MAFIA_DEFAULT_CAPACITY;
   const n = Math.max(players.length, phase === "lobby" ? MAFIA_MIN_PLAYERS : 0);
   const youIndex = Math.max(
     0,
@@ -416,7 +418,7 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
           </p>
         )}
         {/* The room */}
-        <div className="relative aspect-[4/5] w-full overflow-hidden sm:aspect-[16/11]" style={{ background: scene }}>
+        <div className={cn("relative w-full overflow-hidden", grid ? "px-3 py-5 sm:px-5" : "aspect-[4/5] sm:aspect-[16/11]")} style={{ background: scene }}>
           {phase === "night" && (
             <>
               {STARS.map((s, i) => (
@@ -442,9 +444,12 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
           )}
 
           {/* The table */}
-          <div className="absolute top-[24%] left-[19%] h-[48%] w-[62%] rounded-[50%] bg-black/30 blur-md" style={{ transform: "translateY(7%)" }} />
+          {!grid && <div className="absolute top-[24%] left-[19%] h-[48%] w-[62%] rounded-[50%] bg-black/30 blur-md" style={{ transform: "translateY(7%)" }} />}
           <div
-            className="absolute top-[24%] left-[19%] flex h-[48%] w-[62%] flex-col items-center justify-center rounded-[50%] border-[6px] border-[#6B4226] px-[9%] text-center text-white shadow-[inset_0_0_40px_rgba(0,0,0,0.45)] sm:border-8"
+            className={cn(
+              "flex flex-col items-center justify-center text-center text-white shadow-[inset_0_0_40px_rgba(0,0,0,0.45)]",
+              grid ? "relative rounded-lg border-2 border-[#6B4226] p-3" : "absolute top-[24%] left-[19%] h-[48%] w-[62%] rounded-[50%] border-[6px] border-[#6B4226] px-[9%] sm:border-8",
+            )}
             style={{
               background: phase === "night" ? "radial-gradient(circle at 50% 40%, #1F5A41, #0E3324)" : "radial-gradient(circle at 50% 35%, #3FA873, #1D6B48)",
             }}
@@ -459,16 +464,17 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
             )}
           </div>
 
-          <ul aria-label="Players">
+          <ul aria-label="Players" className={grid ? "relative mt-5 grid grid-cols-4 gap-x-2 gap-y-4 sm:grid-cols-6 xl:grid-cols-8" : undefined}>
             {Array.from({ length: n }, (_, i) => {
               const p = players[i];
               const spot = place(i);
+              const seatStyle = grid ? undefined : { left: `${spot.left}%`, top: `${spot.top}%`, width: seatWidth };
               if (!p)
                 return (
                   <li
                     key={`empty-${i}`}
-                    className="absolute -translate-x-1/2 -translate-y-1/2 text-center"
-                    style={{ left: `${spot.left}%`, top: `${spot.top}%`, width: seatWidth }}
+                    className={cn("text-center", grid ? "mx-auto w-full max-w-16" : "absolute -translate-x-1/2 -translate-y-1/2")}
+                    style={seatStyle}
                     aria-hidden
                   >
                     <span className="mx-auto flex aspect-square w-[78%] items-center justify-center rounded-full border-2 border-dashed border-white/50 font-mono text-lg text-white/60">
@@ -495,8 +501,8 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
               return (
                 <li
                   key={p.id}
-                  className={cn("absolute -translate-x-1/2 -translate-y-1/2", isYou && "z-10")}
-                  style={{ left: `${spot.left}%`, top: `${spot.top}%`, width: seatWidth }}
+                  className={cn(grid ? "relative mx-auto w-full min-w-0 max-w-20" : "absolute -translate-x-1/2 -translate-y-1/2", isYou && "z-10")}
+                  style={seatStyle}
                 >
                   {bubble && (
                     <span
@@ -504,7 +510,7 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
                       className={cn(
                         "mafia-pop absolute bottom-[calc(100%-0.25rem)] z-20 w-max max-w-40 rounded-2xl px-2.5 py-1 text-left text-xs leading-snug shadow-lg",
                         bubble.channel === "mafia" ? "bg-[#D93025] text-white" : bubble.channel === "ghost" ? "bg-white/70 text-slate-800 italic" : "bg-white text-slate-900",
-                        spot.left < 30 ? "left-0 rounded-bl-sm" : spot.left > 70 ? "right-0 rounded-br-sm" : "left-1/2 -translate-x-1/2",
+                        grid ? "inset-x-0 w-auto break-words" : spot.left < 30 ? "left-0 rounded-bl-sm" : spot.left > 70 ? "right-0 rounded-br-sm" : "left-1/2 -translate-x-1/2",
                       )}
                     >
                       <span className="line-clamp-3">{bubble.text}</span>
@@ -616,7 +622,7 @@ export function MafiaTable({ initial }: { initial: MafiaView }) {
             <button
               type="button"
               className={ACTION}
-              disabled={pending || players.length >= MAFIA_MAX_PLAYERS}
+              disabled={pending || players.length >= view.capacity}
               onClick={() => run(() => joinMafiaTable(code), "You're in.")}
             >
               Take a seat

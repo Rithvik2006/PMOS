@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { joinMafiaTable, openMafiaTable } from "@/lib/actions/mafia";
-import { MAFIA_CODE_LENGTH, MAFIA_MAX_PLAYERS, mafiaTablePath, normalizeMafiaCode } from "@/lib/games/mafia";
+import { MAFIA_CODE_LENGTH, MAFIA_DEFAULT_CAPACITY, MAFIA_MAX_PLAYERS, mafiaTablePath, normalizeMafiaCode, type MafiaCapacity } from "@/lib/games/mafia";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -13,15 +13,16 @@ const ACTION =
   "border-foreground/80 bg-primary text-primary-foreground hover:bg-primary/90 border-2 px-5 py-3 font-mono text-sm font-semibold tracking-[0.2em] uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 // The way in: open a new table, or join one with its code.
-export function MafiaDoor({ rooms }: { rooms: { code: string; playerCount: number; full: boolean }[] | null }) {
+export function MafiaDoor({ rooms }: { rooms: { code: string; playerCount: number; capacity: MafiaCapacity }[] | null }) {
   const router = useRouter();
   const [code, setCode] = useState("");
+  const [capacity, setCapacity] = useState<MafiaCapacity>(MAFIA_DEFAULT_CAPACITY);
   const [pending, startTransition] = useTransition();
 
   function open() {
     startTransition(async () => {
       try {
-        const { code: opened } = await openMafiaTable();
+        const { code: opened } = await openMafiaTable(capacity);
         router.push(mafiaTablePath(opened));
       } catch {
         toast.error("Couldn't open a table — try again.");
@@ -60,6 +61,18 @@ export function MafiaDoor({ rooms }: { rooms: { code: string; playerCount: numbe
         <p className={cn(LABEL, "text-primary")}>Host</p>
         <p className="font-mono text-2xl leading-tight font-bold tracking-wider uppercase">Open a table</p>
         <p className="text-muted-foreground text-sm">You get a code to share. You deal the cards once everyone is in.</p>
+        <label className="w-full space-y-1.5">
+          <span className="text-muted-foreground text-sm">Table size</span>
+          <select
+            className="border-foreground/80 bg-background block w-full border-2 px-3 py-2 font-mono text-sm focus-visible:ring-2"
+            value={capacity}
+            disabled={pending}
+            onChange={(e) => setCapacity(Number(e.target.value) === MAFIA_MAX_PLAYERS ? MAFIA_MAX_PLAYERS : MAFIA_DEFAULT_CAPACITY)}
+          >
+            <option value={MAFIA_DEFAULT_CAPACITY}>Up to {MAFIA_DEFAULT_CAPACITY} players</option>
+            <option value={MAFIA_MAX_PLAYERS}>Up to {MAFIA_MAX_PLAYERS} players</option>
+          </select>
+        </label>
         <button type="button" className={cn(ACTION, "mt-auto")} disabled={pending} onClick={open}>
           Open a table
         </button>
@@ -93,16 +106,21 @@ export function MafiaDoor({ rooms }: { rooms: { code: string; playerCount: numbe
       {rooms === null ? <p className="text-muted-foreground text-sm">Couldn&apos;t load rooms. Select Refresh to try again.</p>
         : rooms.length === 0 ? <p className="text-muted-foreground text-sm">No rooms are waiting for players.</p>
         : <ul className="divide-y">
-          {rooms.map((room) => <li key={room.code} className="flex items-center justify-between gap-3 py-2">
-            <div>
-              <p className="font-mono font-semibold tracking-wider">{room.code}</p>
-              <p className="text-muted-foreground text-sm">{room.playerCount} / {MAFIA_MAX_PLAYERS} seats</p>
-            </div>
-            <Button size="sm" disabled={pending || room.full} onClick={() => joinRoom(room.code)}
-              aria-label={room.full ? `Room ${room.code} is full` : `Join room ${room.code}`}>
-              {room.full ? "Full" : "Join"}
-            </Button>
-          </li>)}
+          {rooms.map((room) => {
+            const full = room.playerCount >= room.capacity;
+            return (
+              <li key={room.code} className="flex items-center justify-between gap-3 py-2">
+                <div>
+                  <p className="font-mono font-semibold tracking-wider">{room.code}</p>
+                  <p className="text-muted-foreground text-sm">{room.playerCount} / {room.capacity} seats</p>
+                </div>
+                <Button size="sm" disabled={pending || full} onClick={() => joinRoom(room.code)}
+                  aria-label={full ? `Room ${room.code} is full` : `Join room ${room.code}`}>
+                  {full ? "Full" : "Join"}
+                </Button>
+              </li>
+            );
+          })}
         </ul>}
     </section>
     </>
